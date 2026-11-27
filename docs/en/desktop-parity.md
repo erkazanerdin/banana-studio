@@ -39,7 +39,7 @@ The hosted web workspace uses the same React workspace. Image generation and are
 | Model provider preferences | Saved in the local workspace | Saved to the account and synced across devices |
 | GPT Image 2.5 Codex / ChatGPT plan | Local Codex CLI sign-in | Unavailable; use an OpenAI API key on web |
 | Media and Library data | Files and SQLite on this computer | Private cloud Storage and database; no shared desktop gallery |
-| Meta Instagram scheduling | Unavailable | Post, Reel and Story queue; automatic publishing rules per connected professional account |
+| Meta Instagram scheduling | Unavailable | Schedule posts, Reels and Stories to one or more accounts; automatic publishing rules per connected professional account |
 | Shareable folders and multi-user access | Unavailable | Available; the workspace owner manages access |
 
 A web deployment does not run the desktop binary in a browser: it needs cloud database, storage, API functions and queue configuration. The [web deployment guide](deploy.md) covers each setup step.

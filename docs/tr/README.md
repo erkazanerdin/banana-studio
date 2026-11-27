@@ -91,7 +91,7 @@ MiniMax H3 Max modları: **Text to Video Max · Image to Video Max · Reference 
 | **İşler ve geçmiş** | İlerleme, bildirimler, tamamlanan sonuçlar ve kurtarılabilen iş bilgileri; webde OpenAI görsel işleri kalıcı kuyruk kullanır. |
 | **Üretim detayları** | Mevcut prompt, referans, boyut, model, kalite, maliyet, süre, hazırlama modeli/düşünme seviyesi ve kayıtlı edit katmanları/kaynağı. Eski kayıtlarda bazı alanlar bulunmayabilir. |
 | **İndirme ve paylaşım** | Görsel/video indir. Web alanında tamamlanmış görselleri görmek ve indirmek için süreli herkese açık klasör bağlantıları da oluşturulabilir. |
-| **Instagram yayınlama** | Web alanında profesyonel Instagram hesapları bağla; görselleri gönderi/Hikâye, videoları Reels/Hikâye olarak zamanla veya bağlı her hesap için ayrı kural kullanarak yeni üretimleri otomatik kuyruğa al. Sunucu özel galeri medyasından yayınlar ve Meta işleme durumunu takip eder. |
+| **Instagram yayınlama** | Web alanında profesyonel Instagram hesapları bağla; gönderi/Reels/Hikâye'yi tek işlemde bir veya daha fazla hesaba zamanla veya bağlı her hesap için ayrı kuralla yeni üretimleri otomatik kuyruğa al. Sunucu özel galeri medyasından yayınlar ve Meta işleme durumunu takip eder. |
 | **Çalışma alanı yönetimi** | Webde hesap erişimi ve sahip/yönetici kontrolleri; bağımsız masaüstü uygulamasında yerel çalışma alanı. |
 
 [Görselli kullanım rehberini aç →](guide.md)

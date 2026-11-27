@@ -22,13 +22,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (data !== true) return res.status(409).json({ error: 'This post is already being published or has finished.' });
     return res.status(200).json({ ok: true });
   }
-  const { accountId, generationId, mediaType, caption, scheduledAt } = body || {};
-  if (typeof accountId !== 'string' || typeof generationId !== 'string' || !['POST','REEL','STORY'].includes(mediaType)
+  const { generationId, mediaType, caption, scheduledAt } = body || {};
+  const accountIds: unknown = Array.isArray(body?.accountIds) ? body.accountIds : typeof body?.accountId === 'string' ? [body.accountId] : null;
+  if (!Array.isArray(accountIds) || accountIds.length < 1 || accountIds.length > 20
+    || accountIds.some(id => typeof id !== 'string' || !id) || new Set(accountIds).size !== accountIds.length
+    || typeof generationId !== 'string' || !['POST','REEL','STORY'].includes(mediaType)
     || typeof caption !== 'string' || caption.length > 2200 || typeof scheduledAt !== 'string' || !Number.isFinite(Date.parse(scheduledAt))) {
-    return res.status(400).json({ error: 'Enter a valid account, media, caption and schedule time.' });
+    return res.status(400).json({ error: 'Choose one or more unique accounts and enter valid media, caption and schedule details.' });
   }
-  const { data, error } = await db.rpc('create_meta_publish_job', {
-    p_user_id: user.id, p_account_id: accountId, p_generation_id: generationId,
+  const { data, error } = await db.rpc('create_meta_publish_jobs', {
+    p_user_id: user.id, p_account_ids: accountIds, p_generation_id: generationId,
     p_media_type: mediaType, p_caption: caption, p_scheduled_at: new Date(scheduledAt).toISOString(),
   });
   if (error) {
@@ -43,5 +46,5 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const message = allowedErrors.find(candidate => error.message?.includes(candidate));
     return res.status(400).json({ error: message || 'The media or schedule is not eligible for publishing.' });
   }
-  return res.status(201).json({ id: data });
+  return res.status(201).json({ ids: data, id: Array.isArray(data) ? data[0] : null });
 }

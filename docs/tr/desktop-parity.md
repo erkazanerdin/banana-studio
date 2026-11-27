@@ -40,7 +40,7 @@ Web kurulumu da aynı React çalışma alanını kullanır. Görsel üretimi ve 
 | Model sağlayıcı tercihleri | Yerel çalışma alanında saklanır | Hesapta saklanır ve cihazlar arasında eşitlenir |
 | GPT Image 2.5 Codex / ChatGPT planı | Yerel Codex CLI oturumuyla | Yok; webde OpenAI API anahtarı kullanılır |
 | Medya ve Library verisi | Bu bilgisayardaki dosyalar/SQLite | Buluttaki özel Storage ve veritabanı; masaüstüyle ortak galeri yok |
-| Meta Instagram yayın planlama | Yok | Gönderi, Reels ve Hikâye kuyruğu; bağlı her profesyonel hesap için ayrı otomatik yayın kuralı |
+| Meta Instagram yayın planlama | Yok | Gönderi, Reels ve Hikâye'yi bir veya daha fazla hesaba zamanlama; bağlı her profesyonel hesap için ayrı otomatik yayın kuralı |
 | Paylaşılabilir klasör ve çok kullanıcılı erişim | Yok | Var; sunucu sahibi erişimi yönetir |
 
 Web dağıtımı, masaüstü ikilisini tarayıcıda çalıştırmak değildir: bulut veritabanı, depolama, API sunucusu ve kuyruk yapılandırması ister. [Web dağıtım rehberi](deploy.md) her kurulum adımını açıklar.
