@@ -116,6 +116,20 @@ const requireArchive = (value: any): value is TransferBundle => value?.format ==
   && typeof value.archiveId === 'string' && Array.isArray(value.folders) && Array.isArray(value.generations)
   && Array.isArray(value.templates) && Array.isArray(value.referenceGallery) && Array.isArray(value.savedPeople);
 
+const validateArchiveAssets = (value: any, zip: JSZip, referenced: Set<string>): void => {
+  if (Array.isArray(value)) { value.forEach(item => validateArchiveAssets(item, zip, referenced)); return; }
+  if (!value || typeof value !== 'object') return;
+  if (isAssetRef(value)) {
+    const path = value[MARKER];
+    if (!/^assets\/\d{1,6}$/.test(path) || !zip.file(path) || typeof value.mimeType !== 'string' || value.mimeType.length > 128) {
+      throw new Error('The workspace archive is incomplete or contains invalid media references.');
+    }
+    referenced.add(path);
+    return;
+  }
+  Object.values(value).forEach(child => validateArchiveAssets(child, zip, referenced));
+};
+
 const restoreDataUrl = async (url: string): Promise<string> => {
   const response = await fetch(url);
   if (!response.ok) throw new Error('A saved reference could not be restored from the archive.');
@@ -167,6 +181,9 @@ export async function importWorkspaceArchive(file: File, onProgress?: (progress:
     expandedSize += size;
     if (expandedSize > MAX_ARCHIVE_BYTES) throw new Error('The uncompressed workspace exceeds 1.5 GB.');
   }
+  const referencedAssets = new Set<string>();
+  validateArchiveAssets(manifest, zip, referencedAssets);
+  if (referencedAssets.size !== assets.length) throw new Error('The workspace archive contains missing or unused media files.');
   const userId = await getCurrentUserId();
   if (!userId) throw new Error('Sign in to the web workspace before importing.');
   const objectUrls: string[] = [];
