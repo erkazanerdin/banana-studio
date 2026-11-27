@@ -15,7 +15,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
     const { data, error } = await db.rpc('list_meta_publish_jobs_page', {
       p_user_id: user.id,
-      p_before_scheduled_at: before ? new Date(before).toISOString() : null,
+      // Preserve database timestamp precision: converting through JS Date would
+      // truncate PostgreSQL microseconds and could repeat rows at page boundaries.
+      p_before_scheduled_at: before,
       p_before_id: beforeId,
       p_limit: 100,
     });
