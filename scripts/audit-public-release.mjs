@@ -58,6 +58,20 @@ export async function auditPublicRelease(root, { history = false } = {}) {
     if (stat.isSymbolicLink()) { findings.push({ path: name, rule: 'unreviewed-symlink' }); continue; }
     findings.push(...inspectContent(name, await fs.readFile(path.join(root, name))));
   }
+  const migrations = files.filter(name => name.startsWith('supabase/migrations/') && name.endsWith('.sql')).sort();
+  for (const guide of ['docs/en/deploy.md', 'docs/tr/deploy.md']) {
+    const guidePath = path.join(root, guide);
+    let contents;
+    try { contents = await fs.readFile(guidePath, 'utf8'); }
+    catch { findings.push({ path: guide, rule: 'missing-database-setup-guide' }); continue; }
+    let previousPosition = -1;
+    for (const migration of migrations) {
+      const position = contents.indexOf(`../../${migration}`);
+      if (position < 0) findings.push({ path: guide, migration: path.posix.basename(migration), rule: 'undocumented-database-migration' });
+      else if (position < previousPosition) findings.push({ path: guide, migration: path.posix.basename(migration), rule: 'out-of-order-database-migration' });
+      if (position >= 0) previousPosition = position;
+    }
+  }
   let historyBlobs = 0;
   if (history) {
     const historicNames=execFileSync('git',['log','--all','--name-only','--format=','-z'],{cwd:root,encoding:'utf8'}).split('\0').map(name=>name.trim()).filter(Boolean);
