@@ -106,10 +106,10 @@ export async function hasPublishCapacity(job: any, token: string): Promise<boole
   const limit = await request(limitUrl.toString(), { headers: { Authorization: `Bearer ${token}` } }) as { data?: Array<{ quota_usage?: number; config?: { quota_total?: number } }> };
   const quota = limit.data?.[0];
   if (!quota || !Number.isFinite(Number(quota.quota_usage))) throw new MetaPublishError('Instagram publishing quota could not be read.', 502);
-  // Use Meta's reported quota when available. The current Content Publishing
-  // guide documents 100 API-published posts per rolling 24-hour period.
+  // Prefer Meta's current endpoint config (quota_total is currently 50).
+  // Keep the fallback conservative if that field is missing.
   const configuredTotal = Number(quota.config?.quota_total);
-  const total = Number.isSafeInteger(configuredTotal) && configuredTotal > 0 ? configuredTotal : 100;
+  const total = Number.isSafeInteger(configuredTotal) && configuredTotal > 0 ? configuredTotal : 50;
   return Number(quota.quota_usage) < total;
 }
 
@@ -131,6 +131,15 @@ export async function publishReadyContainer(db: any, job: any, token: string, co
   }
   if (status.status_code === 'ERROR' || status.status_code === 'EXPIRED') throw new MetaPublishError('Instagram could not process this media. Try another file.', 422, false);
   if (status.status_code !== 'FINISHED') throw new MetaPublishError('Instagram returned an unknown media status.', 502);
+  // Meta enforces the rolling publishing limit at media_publish. Recheck here
+  // because a container may have been created before the account reached quota.
+  if (!await hasPublishCapacity(job, token)) {
+    const { error } = await db.rpc('update_meta_publish_job', {
+      p_id: job.id, p_status: 'scheduled', p_error: null, p_retry_seconds: 600,
+    });
+    if (error) throw new MetaPublishError('Instagram publishing limit wait could not be saved.', 503);
+    return 'waiting';
+  }
   const result = await request(graphUrl(`${encodeURIComponent(job.instagram_user_id)}/media_publish`), {
     method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({ creation_id: containerId }),
