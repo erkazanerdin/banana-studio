@@ -8,7 +8,7 @@ import { GeneratedMedia, GenerationConfig, ReferenceImage, ReferenceVideo, Refer
 import { getGeminiClient, getOpenAITextClient, Modality, ThinkingLevel, type TextTaskOptions } from "./geminiClient";
 import { createTaskDeadline, waitForTask } from '../lib/shared/asyncTask';
 import { compressBase64Image } from "./imageCompression";
-import { generateOpenAIImage, type ImageGenerationContext } from "./openaiImageService";
+import type { ImageGenerationContext } from "./openaiImageService";
 import { getSunburstReferences, SUNBURST_MODEL } from "../lib/images/openaiImage";
 import { assembleSunburstBrainstormIdea, buildReferenceGenerationRule, buildSunburstGuidance, prepareImagePromptResult, buildYouTubeCameraGazeRule, buildYouTubeWardrobeRule, buildYouTubeEditorialRule, buildYouTubeStyleReferenceRule, describeSunburstReference, getSunburstEditIntent, isYouTubeChannelBannerPrompt, isYouTubeThumbnailPrompt, normalizeSunburstPrompt, preserveSunburstEditBrief, preserveSunburstSourceBrief, preserveSunburstThumbnailBrief, stripLegacyOutputCanvas, type ImagePromptSettings } from "../lib/images/imagePrompting";
 import { logUsage } from "./authService";
@@ -884,6 +884,7 @@ export const generateMedia = async (
 
   const requestPrompt = config.prompt.trim() || (selectedImageModel !== SUNBURST_MODEL && config.referenceImages?.length
     ? 'Create a new image using the attached references.' : config.prompt);
+  const { generateOpenAIImage } = await import('./openaiImageService');
   return generateOpenAIImage({ ...config, imageModel: selectedImageModel }, normalizeSunburstPrompt(requestPrompt, config.referenceImages || []), context, onProgress);
 };
 

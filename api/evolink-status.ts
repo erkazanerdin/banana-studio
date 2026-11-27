@@ -2,6 +2,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { describeEvoLinkFailure } from './_lib/evolink-errors.js';
 import { applyCors, requireUser } from './_lib/auth.js';
 import { requireProviderTask } from './_lib/providerTasks.js';
+import { providerKeyForUser } from './_lib/providerSecrets.js';
 
 const EVOLINK_BASE = 'https://api.evolink.ai';
 
@@ -32,7 +33,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const user = await requireUser(req, res);
   if (!user) return;
 
-  const apiKey = process.env.EVOLINK_API_KEY;
+  const apiKey = await providerKeyForUser(user.id, 'evolink');
   if (!apiKey) return res.status(500).json({ error: 'EvoLink API key not configured' });
 
   const taskId = req.query.taskId as string;

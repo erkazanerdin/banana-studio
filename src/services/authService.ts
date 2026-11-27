@@ -1,5 +1,6 @@
 import { createClient, Session, SupabaseClient } from '@supabase/supabase-js';
 import { getCloudPublicConfig, getWorkspaceConfig } from '../lib/config/runtimeConfig';
+import { supabaseCompatibleFetch } from '../lib/config/supabaseFetch';
 import { createLocalWorkspaceClient } from '../../desktop/shared/browserClient';
 import { createSessionReader, isTransientReadError, retryTransientRead } from '../lib/shared/transientRead';
 import { buildAdminUsageSummary } from '../lib/admin/adminUsage';
@@ -17,7 +18,7 @@ const SUPABASE_ANON_KEY = workspaceConfig?.supabasePublishableKey;
 // Single shared Supabase client instance
 export const supabase: SupabaseClient = runtime.mode === 'local'
   ? createLocalWorkspaceClient(runtime) as unknown as SupabaseClient
-  : createClient(SUPABASE_URL, SUPABASE_ANON_KEY!, { auth: { storageKey: AUTH_STORAGE_KEY } });
+  : createClient(SUPABASE_URL, SUPABASE_ANON_KEY!, { auth: { storageKey: AUTH_STORAGE_KEY }, global: { fetch: supabaseCompatibleFetch(SUPABASE_ANON_KEY!) } });
 
 // --- Auth Methods ---
 

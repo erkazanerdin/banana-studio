@@ -28,7 +28,7 @@ test('the success message names what was deleted', () => {
 });
 
 // Runs the exact App handleDeleteMultiple source with the real helper.
-const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
+const app = readFileSync(new URL('../src/AuthorizedWorkspace.tsx', import.meta.url), 'utf8');
 const start = app.indexOf('  const handleDeleteMultiple = async');
 const handler = transformSync(`module.exports = env => { const { generatedMedia, setGeneratedMedia, deleteImages, toast, deletedMediaIdsRef, describeMediaCount } = env;
 ${app.slice(start, app.indexOf('  const handleToggleFavorite', start))}return handleDeleteMultiple; };`, { loader: 'ts', format: 'cjs' }).code;

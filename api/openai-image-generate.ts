@@ -1,4 +1,4 @@
-import { chooseProvider, providerKey } from './_lib/providerConfiguration.js';
+import { chooseProviderForUser, providerKeyForUser } from './_lib/providerSecrets.js';
 import { PROVIDER_LABELS, type AIProvider } from '../src/lib/providers.js';
 import { imageProviderModel, requestImage } from './_lib/imageProviders.js';
 import { isReferenceUrl, providerImageUrl } from './_lib/providerMedia.js';
@@ -55,8 +55,8 @@ export async function executeOpenAIImage(req:VercelRequest,res:VercelResponse,co
   if (!['1:1', '4:3', '3:4', '16:9', '9:16'].includes(body.aspectRatio) || !['1K', '2K', '4K'].includes(body.resolution)) return res.status(400).json({ error: 'Invalid ratio or resolution.' });
   if (body.options != null && (typeof body.options !== 'object' || Array.isArray(body.options))) return res.status(400).json({ error: 'Invalid image options.' });
   let provider: AIProvider;
-  try { provider = chooseProvider(body.model, body.provider ?? (context.guard && body.model === SUNBURST_MODEL ? 'openai' : 'auto')); } catch (error) { return res.status(503).json({ error: (error as Error).message }); }
-  const key = providerKey(provider) || '';
+  try { provider = await chooseProviderForUser(user.id, body.model, body.provider ?? (context.guard && body.model === SUNBURST_MODEL ? 'openai' : 'auto')); } catch (error) { return res.status(503).json({ error: (error as Error).message }); }
+  const key = provider === 'codex' ? '' : (await providerKeyForUser(user.id, provider)) || '';
   const options = getOpenAIImageOptions(body.model === SUNBURST_MODEL ? body.options : undefined);
   let size = getOpenAIImageSize({ ...body, openaiImageOptions: options });
   const optionError = validateOpenAIImageOptions(options) || validateOpenAIImageSize(size);

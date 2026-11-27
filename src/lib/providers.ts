@@ -25,9 +25,10 @@ export const MODEL_ROUTES: Record<string, readonly AIProvider[]> = {
   'minimax-h3': ['fal'],
 };
 export type ProviderAvailability = Partial<Record<AIProvider, boolean>>;
-export function resolveProvider(model: string, choice: unknown, available: ProviderAvailability): AIProvider {
-  const routes = MODEL_ROUTES[model];
-  if (!Array.isArray(routes)) throw new Error('Unsupported model.');
+export function resolveProvider(model: string, choice: unknown, available: ProviderAvailability, excludedProviders: readonly AIProvider[] = []): AIProvider {
+  const allRoutes = MODEL_ROUTES[model];
+  if (!Array.isArray(allRoutes)) throw new Error('Unsupported model.');
+  const routes = allRoutes.filter(provider => !excludedProviders.includes(provider));
   if (choice != null && choice !== 'auto') {
     if (!routes.includes(choice as AIProvider)) throw new Error('This provider does not serve the selected model.');
     if (!available[choice as AIProvider]) { const setup = providerSetup(choice as AIProvider); throw new Error(`${setup[0].toUpperCase()}${setup.slice(1)}, or choose Auto in AI settings.`); }

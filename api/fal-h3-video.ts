@@ -6,6 +6,7 @@ import { buildH3MaxInput, H3_MAX_ENDPOINTS } from '../src/lib/video/h3Max.js';
 import { fetchFalRequestCosts } from './_lib/falBillingCosts.js';
 import { recordH3Usage } from './_lib/h3Usage.js';
 import { estimateH3MaxCost } from '../src/lib/video/h3MaxPricing.js';
+import { providerKeyForUser } from './_lib/providerSecrets.js';
 import type { GenerationConfig } from '../src/types.js';
 
 const FAL_QUEUE_BASE = 'https://queue.fal.run';
@@ -135,8 +136,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const user = await requireUser(req, res);
   if (!user) return;
 
-  const apiKey = process.env.FAL_KEY;
-  if (!apiKey) return res.status(500).json({ error: 'FAL_KEY not configured on server' });
+  const apiKey = await providerKeyForUser(user.id, 'fal');
+  if (!apiKey) return res.status(503).json({ error: 'Add a fal.ai key in Provider keys or ask your workspace owner to configure one.' });
 
   let guard: PaidRequest = null;
   try {

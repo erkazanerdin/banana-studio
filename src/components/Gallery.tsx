@@ -31,6 +31,7 @@ import { collectBatchDownload, describeBatchDownloadFailure } from '../lib/galle
 import { buildBatchManifest, loadManifestMedia } from '../lib/gallery/batchManifest';
 import { useMountedRef } from './useMountedRef';
 import { FolderPreview } from './FolderPreview';
+import { MetaPublishDialog } from './MetaPublishDialog';
 import { buildFolderPreviewIndex } from './folderPreviews';
 import { describeBatchDelete } from '../lib/gallery/deleteConfirmation';
 import { groupBrainstormImages } from './galleryOrdering';
@@ -3601,6 +3602,7 @@ export const Gallery: React.FC<GalleryProps> = ({
             </div>
 
             <div className="p-6 border-t border-gray-800 space-y-3 bg-[#161b22] sticky bottom-0">
+              {!isReadOnly && !isLocalWorkspace() && selectedMedia.status === 'completed' && selectedMedia.storagePath && <MetaPublishDialog key={selectedMedia.id} media={selectedMedia} />}
               {isComparableImage(selectedMedia) && <button type="button" aria-label="Preview thumbnail on YouTube" onClick={() => setIsYouTubePreviewOpen(true)}
                 className="w-full py-3 bg-gray-800 text-gray-200 rounded-xl flex items-center justify-center gap-2 hover:bg-gray-700 transition-colors border border-gray-700 font-medium">
                 <Play className="w-4 h-4 text-red-400" /> YouTube Preview

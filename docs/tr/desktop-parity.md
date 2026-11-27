@@ -27,6 +27,22 @@ Library; People grupları, referanslar ve şablonlarla birlikte yerelde saklanı
 
 Yerel farklar: Mac AppKit/WKWebView, Keychain ve imzalı Sparkle güncellemelerini kullanır. Windows WinForms/WebView2, Credential Manager ve GitHub'dan elle güncellemeyi kullanır. Windows zip'inde .NET, Node ve görsel codec'i bulunur; Microsoft WebView2 Runtime gerekir. Masaüstü galerileri birbirine veya web galerisine otomatik eşitlenmez.
 
+## Masaüstü ve web yetenekleri
+
+Web kurulumu da aynı React çalışma alanını kullanır. Görsel üretimi ve alan editi, video üretimi, Enhance, Brainstorm, YouTube araştırması/önizlemesi, Library (People, referanslar ve şablonlar), galeri, yeniden oluşturma ve varyasyon akışları ortak arayüzden gelir. Webde bu kayıtlar hesaba bağlı Supabase veritabanı ve özel medya alanında tutulur; masaüstü dosyaları otomatik aktarılmaz.
+
+| Yetenek | Masaüstü | Web çalışma alanı |
+| --- | --- | --- |
+| Görsel, video, edit, Enhance, Brainstorm, YouTube ve Library | Evet | Evet; sağlayıcı hesabı/anahtarı ve sunucu kurulumu gerekir |
+| Sağlayıcı anahtarları | macOS Keychain veya Windows Credential Manager | Hesaba özel, sunucuda şifreli kasa veya yönetici workspace anahtarı |
+| Model sağlayıcı tercihleri | Yerel çalışma alanında saklanır | Hesapta saklanır ve cihazlar arasında eşitlenir |
+| GPT Image 2.5 Codex / ChatGPT planı | Yerel Codex CLI oturumuyla | Yok; webde OpenAI API anahtarı kullanılır |
+| Medya ve Library verisi | Bu bilgisayardaki dosyalar/SQLite | Buluttaki özel Storage ve veritabanı; masaüstüyle ortak galeri yok |
+| Meta Instagram yayın planlama | Yok | Bağlı profesyonel hesapla gönderi, Reels ve Hikâye kuyruğu |
+| Paylaşılabilir klasör ve çok kullanıcılı erişim | Yok | Var; sunucu sahibi erişimi yönetir |
+
+Web dağıtımı, masaüstü ikilisini tarayıcıda çalıştırmak değildir: bulut veritabanı, depolama, API sunucusu ve kuyruk yapılandırması ister. [Web dağıtım rehberi](deploy.md) her kurulum adımını açıklar.
+
 ## Doğrulama
 
 Ortak testler pano görselinin iki koleksiyondan okunmasını, çift eklenmemesini, yerel komutları, Library kalıcılığını, yeniden başlatma sonrası görsel adreslerini, veri erişim sınırlarını, video range ve kalıcı işleri kontrol eder. Mac ve Windows CI paketlenmiş sunucuda sentetik üretim ve alan editi çalıştırır; seçimin dışındaki her pikseli kontrol eder. Sağlayıcı taklit edilir, ücretli istek yapılmaz. Windows'ta test için ayrı bir Credential Manager kaydı eklenip kaldırılır. Mac'in iki işlemci sürümü de CI'da derlenir.

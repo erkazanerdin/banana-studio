@@ -8,7 +8,7 @@ import { transformSync } from 'esbuild';
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
 const slice = (src, from, to) => { const i = src.indexOf(from); return src.slice(i, src.indexOf(to, i)); };
 const storage = read('../src/services/storageService.ts');
-const app = read('../src/App.tsx');
+const app = read('../src/AuthorizedWorkspace.tsx');
 const code = transformSync(`module.exports = env => { const { supabase, bindMediaSession, MEDIA_BUCKET_NAME, STORE_NAME, openDB, getOriginalStoragePath, getThumbnailStoragePath, PENDING_DELETIONS_KEY, localStorage, mediaSessionUserId,
   generatedMedia, setGeneratedMedia, toast, deletedMediaIdsRef, describeMediaCount } = env;
 ${slice(storage, 'const deleteImagesFromIndexedDb', 'const clearImagesFromIndexedDb')}

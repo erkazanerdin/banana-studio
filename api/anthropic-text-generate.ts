@@ -6,6 +6,7 @@ import { createTaskDeadline, waitForTask } from '../src/lib/shared/asyncTask.js'
 import { DEFAULT_OPENROUTER_REASONING, isOpenRouterReasoningEffort } from '../src/lib/prompts/openrouterText.js';
 import { ANTHROPIC_MODELS, anthropicErrorMessage, calculateAnthropicTextCost } from '../src/lib/prompts/anthropicText.js';
 import { buildBrainstormOutputFormat, brainstormOutputInstruction, isBrainstormCount, YOUTUBE_ANALYSIS_FORMAT, normalizeBrainstormOutput } from './_lib/textOutputFormats.js';
+import { providerKeyForUser } from './_lib/providerSecrets.js';
 
 export const config = { maxDuration: 300 };
 const ACTIONS = ['enhance', 'video_enhance', 'brainstorm', 'variation'];
@@ -19,8 +20,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const auth = createTaskDeadline(15_000);
   const user = await requireUser(req, res, auth.signal).finally(() => auth.dispose());
   if (!user) return;
-  const key = process.env.ANTHROPIC_API_KEY?.trim();
-  if (!key) return res.status(503).json({ error: 'ANTHROPIC_API_KEY sunucuda tanımlı değil. Yönetici Anthropic anahtarını eklemeli.' });
+  const key = await providerKeyForUser(user.id, 'anthropic');
+  if (!key) return res.status(503).json({ error: 'Provider keys bölümüne Anthropic anahtarı ekle veya workspace yöneticinden ortak bir anahtar iste.' });
   let body: any;
   try { body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body; }
   catch { return res.status(400).json({ error: 'Invalid JSON body' }); }

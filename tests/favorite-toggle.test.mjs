@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { transform } from 'esbuild';
 
 // Exercise the application's real handler without rendering unrelated providers.
-const source=fs.readFileSync(new URL('../src/App.tsx',import.meta.url),'utf8');
+const source=fs.readFileSync(new URL('../src/AuthorizedWorkspace.tsx',import.meta.url),'utf8');
 const start=source.indexOf('  const handleToggleFavorite = async');
 const end=source.indexOf('  const handleMoveImages = async',start);
 assert.ok(start>0&&end>start);

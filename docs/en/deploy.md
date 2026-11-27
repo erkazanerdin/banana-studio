@@ -39,6 +39,12 @@ Use an empty project reserved for this application. The baseline creates tables 
 3. Paste the SQL and select **Run**. Run the baseline once on the new project.
 4. In **Table Editor**, check for tables such as `profiles`, `generations`, `folders` and `authorized_emails`.
 5. In **Storage**, check that the `media` bucket exists and is **private**. Keep its policies and the table access rules from the migration.
+6. After the baseline, run the full [`20261127190000_user_provider_keys.sql`](../../supabase/migrations/20261127190000_user_provider_keys.sql) file as a separate SQL Editor query. It creates the per-user key vault.
+7. To connect Instagram, also run [`20261127193000_meta_instagram_accounts.sql`](../../supabase/migrations/20261127193000_meta_instagram_accounts.sql) as a separate query. It stores Meta tokens encrypted in a private table.
+8. To schedule publishing, also run [`20261127200000_meta_publish_jobs.sql`](../../supabase/migrations/20261127200000_meta_publish_jobs.sql). It stores publishing jobs and their state.
+9. To sync web provider choices across devices, run [`20261127203000_user_provider_preferences.sql`](../../supabase/migrations/20261127203000_user_provider_preferences.sql). It stores model/provider names only; API keys remain in the separate encrypted vault.
+10. To queue Instagram posts automatically when generation completes, run [`20261127210000_meta_publish_automation.sql`](../../supabase/migrations/20261127210000_meta_publish_automation.sql). Automation starts disabled.
+11. To handle Meta data deletion requests by removing the Instagram connection and its scheduled posts, run [`20261127211000_meta_data_deletion.sql`](../../supabase/migrations/20261127211000_meta_data_deletion.sql).
 
 **Checkpoint:** SQL Editor reports success, the tables exist, and `media` is private. A CLI-based migration path is also possible for developers; do not apply both methods to the same schema without reconciling migration history.
 
@@ -66,6 +72,12 @@ An environment variable is a named setting supplied to the application by Vercel
 | `SUPABASE_URL` | Your project's URL from its Connect dialog | Yes |
 | `SUPABASE_PUBLISHABLE_KEY` | Your project's publishable key; a legacy `anon` key is also accepted | Yes |
 | `SUPABASE_SERVICE_ROLE_KEY` | Your Supabase backend credential: a server secret key or legacy `service_role` key; this is the app's existing variable name | Yes, for server-owned jobs and tasks |
+| `BANANA_USER_KEYS_ENCRYPTION_KEY` | Base64 value of 32 random bytes | Required to encrypt saved provider keys and Meta tokens |
+| `META_INSTAGRAM_APP_ID` | Instagram app ID from Meta for Developers | For Instagram connection |
+| `META_INSTAGRAM_APP_SECRET` | App secret from Meta for Developers | For Instagram connection; server-only Secret |
+| `META_INSTAGRAM_REDIRECT_URI` | `https://<your-domain>/api/meta/callback` | Must exactly match the URI in the Meta dashboard |
+| `META_GRAPH_API_VERSION` | `v27.0` | Optional Graph API version |
+| `APP_URL` | App root, e.g. `https://<your-domain>` | OAuth return redirect |
 | `CRON_SECRET` | A fresh random secret, preferably at least 32 characters, generated with your password manager | Yes |
 | `OPENAI_API_KEY` | OpenAI key | For GPT Image 2.5 and/or GPT-6.1 Sol |
 | `OPENROUTER_API_KEY` | OpenRouter key | For Opus 5.5, the initial creative default |
@@ -77,11 +89,11 @@ An environment variable is a named setting supplied to the application by Vercel
 
 The Supabase Connect dialog and **Settings → API Keys** provide the project credentials. Keep the backend secret/service-role credential server-only. The app deliberately returns only the project origin and publishable key to its frontend. See [Supabase key types](https://supabase.com/docs/guides/getting-started/api-keys).
 
-Store provider keys and `CRON_SECRET` as **Secret** environment variables where the dashboard offers that type. Never rename them with a `VITE_` prefix: that prefix exposes values to frontend builds. Leave unneeded providers unset. Optional admin billing variables in [.env.example](../../.env.example) are not required to start. See [Vercel environment variables](https://vercel.com/docs/environment-variables).
+Generate `BANANA_USER_KEYS_ENCRYPTION_KEY` in a terminal with `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"` and store it in Vercel as a **Secret**. Keep a secure backup; losing it makes saved user keys unreadable. Store provider keys and `CRON_SECRET` as **Secret** environment variables too. Never rename them with a `VITE_` prefix: that prefix exposes values to frontend builds. Workspace provider keys are optional when users add their own. Optional admin billing variables in [.env.example](../../.env.example) are not required to start. See [Vercel environment variables](https://vercel.com/docs/environment-variables).
 
 Select **Deploy**. Note your final address, for example `https://your-workspace.vercel.app`. Later changes to environment variables require a new deployment; saving a value alone does not change an existing deployment. If you also use Preview or Development, configure separate test credentials for those environments.
 
-**Checkpoint:** the application opens at your Vercel URL. If it shows **Workspace setup is required**, check the Supabase URL/public key and redeploy before continuing.
+**Checkpoint:** the application opens at your Vercel URL. If it shows **Workspace setup is required**, check the Supabase URL/public key and redeploy before continuing. Users can then save keys in AI settings → Provider keys.
 
 ## 6. Connect Google sign-in
 
@@ -104,6 +116,10 @@ Here, **origin** means the beginning of your site address, such as `https://your
 Use [Supabase's Google setup instructions](https://supabase.com/docs/guides/auth/social-login/auth-google) for current dashboard labels. These OAuth credentials are separate from Gemini and YouTube API keys. Do not add them to public frontend code.
 
 **Checkpoint:** you can sign in with Google at your deployed app. Application access may still be denied at this stage: the next step authorizes the first owner.
+
+## Connect an Instagram account
+
+Create a Meta for Developers app, add Instagram API with Instagram Login, and register the exact Vercel callback URL ending in `/api/meta/callback` as its OAuth Redirect URI. In Meta app settings, add a privacy policy URL and set **Data Deletion Request URL** to `https://<your-domain>/api/meta/data-deletion`. The endpoint verifies Meta's signed request, removes the linked Instagram credentials and their publishing jobs, then returns a status link and confirmation code. Add your account as an Instagram tester/app role. Production access to accounts outside your own app roles requires the applicable Advanced Access and App Review approvals. Instagram Login supports professional Business or Creator accounts. Add the Meta variables above in Vercel and redeploy, then connect from AI settings → Instagram accounts. Grant `instagram_business_basic` and `instagram_business_content_publish`. After applying all migrations and enabling Vercel Cron, open a gallery item and select **Schedule Instagram** to plan an individual image post, Reel or Story. Under **Automatic publishing**, choose an account, image/video formats, delay and default caption template to automatically queue future completed generations; this starts disabled and queued work can be cancelled before publishing. At the scheduled time the web app starts publishing and checks the container until Meta finishes processing. The gallery file remains private; Meta receives time-limited signed access when the job runs. If the connected professional account has a linked Facebook Page that requires Page Publishing Authorization (PPA), complete it with Meta; if that Page requires two-factor authentication, complete that too. Publishing can be rejected even when the token and permissions are correct until those requirements are met.
 
 ## 7. Activate your owner account
 
@@ -139,6 +155,6 @@ Your web workspace is now usable from its URL on Windows, Mac and mobile browser
 | “Set your verified, lowercase owner email” | Replace the placeholder in the SQL Editor copy, using lowercase and no extra spaces. |
 | Missing provider / rejected model | Match the selected model to the [provider table](models.md); check account credits and model access. |
 | Job remains queued or cannot save | Check the queue, Cron, service-role/server secret setting and Vercel function errors. Keep `media` private and preserve the migration's policies. |
-| Nothing changed after saving a key | Redeploy the web app. On Mac, use Provider keys → Save instead. |
+| Provider key save fails | Confirm the latest migration is applied and `BANANA_USER_KEYS_ENCRYPTION_KEY` plus `SUPABASE_SERVICE_ROLE_KEY` are set in Vercel. Saving a personal key does not require a redeploy. |
 
 For code-level work, logs and schema changes, continue with the [developer guide](development.md). See [SECURITY.md](../../SECURITY.md) before sharing logs or screenshots. The app's server configuration and [baseline](../../supabase/migrations/20261019123903_banana_studio_baseline.sql) are the source of truth for its required settings.

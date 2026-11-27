@@ -18,7 +18,7 @@ const bundle = await build({ entryPoints: ['src/services/openaiImageService.ts']
 } }] });
 const { generateOpenAIImage } = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].text).toString('base64'));
 // Keep the actual App handler and the actual enqueue/deduplication/queue code.
-const source = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
+const source = readFileSync(new URL('../src/AuthorizedWorkspace.tsx', import.meta.url), 'utf8');
 const start = source.indexOf('  const handleGenerateVariation = async');
 const end = source.indexOf('  // The limit is checked', start);
 const compiled = transformSync(`module.exports = env => {

@@ -1,0 +1,146 @@
+import sharp from 'sharp';
+import { decryptServerSecret, encryptServerSecret } from './secretEncryption.js';
+
+const graphVersion = () => process.env.META_GRAPH_API_VERSION?.trim() || 'v27.0';
+const graphUrl = (path: string) => `https://graph.instagram.com/${graphVersion()}/${path}`;
+const request = async (url: string, init?: RequestInit) => {
+  const response = await fetch(url, { ...init, signal: AbortSignal.timeout(12_000) });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new MetaPublishError(typeof data?.error?.message === 'string' ? data.error.message : 'Meta rejected the publishing request.', response.status);
+  return data;
+};
+
+export class MetaPublishError extends Error {
+  constructor(message: string, readonly status?: number, readonly retryable = status === undefined || status === 408 || status === 429 || status >= 500) { super(message); }
+}
+
+export async function resolveMetaToken(db: any, job: any): Promise<string> {
+  let token = decryptServerSecret(`meta-instagram:${job.user_id}:${job.instagram_user_id}:v1`, {
+    ciphertext: job.token_ciphertext, nonce: job.token_nonce, auth_tag: job.token_auth_tag,
+  });
+  const expiresAt = Date.parse(job.token_expires_at);
+  if (!Number.isFinite(expiresAt) || expiresAt <= Date.now()) throw new MetaPublishError('Instagram access expired. Reconnect the account.', 401, false);
+  // Long lived tokens are refreshable after 24 hours. Refresh two days before expiry.
+  const issuedAt = expiresAt - 60 * 24 * 60 * 60_000;
+  if (expiresAt - Date.now() < 2 * 24 * 60 * 60_000 && Date.now() - issuedAt >= 24 * 60 * 60_000) {
+    const url = new URL('https://graph.instagram.com/refresh_access_token');
+    url.search = new URLSearchParams({ grant_type: 'ig_refresh_token', access_token: token }).toString();
+    const refreshed = await request(url.toString()) as { access_token?: string; expires_in?: number };
+    if (!refreshed.access_token || !refreshed.expires_in) throw new MetaPublishError('Instagram token refresh response was incomplete.', 502, false);
+    token = refreshed.access_token;
+    const encrypted = encryptServerSecret(`meta-instagram:${job.user_id}:${job.instagram_user_id}:v1`, token);
+    const { error } = await db.rpc('refresh_meta_instagram_token', {
+      p_user_id: job.user_id, p_account_id: job.account_id, p_ciphertext: encrypted.ciphertext,
+      p_nonce: encrypted.nonce, p_auth_tag: encrypted.auth_tag,
+      p_token_expires_at: new Date(Date.now() + refreshed.expires_in * 1000).toISOString(),
+    });
+    if (error) throw new MetaPublishError('Refreshed Instagram token could not be saved.', 503);
+  }
+  return token;
+}
+
+export async function ensurePublishContainer(db: any, job: any, token: string): Promise<string> {
+  if (job.container_id) return job.container_id;
+  const storage = db.storage.from('media');
+  const { data: signed, error: signedUrlError } = await storage.createSignedUrl(job.media_path, 6 * 60 * 60);
+  if (signedUrlError || !signed?.signedUrl) throw new MetaPublishError('Saved media could not be opened for publishing.', 404, false);
+  let mediaUrl = signed.signedUrl;
+  const isVideo = /\.(mp4|mov|m4v|webm)(?:$|\?)/i.test(job.media_path);
+  if (job.media_type !== 'REEL' && !isVideo) {
+    const imageResponse = await fetch(mediaUrl, { signal: AbortSignal.timeout(15_000) });
+    if (!imageResponse.ok) throw new MetaPublishError('Saved image could not be read for publishing.', imageResponse.status);
+    const imageBytes = Buffer.from(await imageResponse.arrayBuffer());
+    // Apply EXIF orientation before reading dimensions: metadata() reports the
+    // stored pixel dimensions, while rotate() swaps them for portrait photos.
+    // Cropping with the pre-rotation dimensions can otherwise select outside
+    // the normalized image and fail the scheduled post.
+    const orientedBytes = await sharp(imageBytes).rotate().toBuffer();
+    const source = sharp(orientedBytes);
+    const imageSize = await source.metadata();
+    if (!imageSize.width || !imageSize.height) throw new MetaPublishError('Image dimensions could not be read.', 422, false);
+    const ratio = imageSize.width / imageSize.height;
+    let normalized = source;
+    if (job.media_type === 'POST' && ratio < 0.8) {
+      const cropHeight = Math.max(1, Math.floor(imageSize.width / 0.8));
+      normalized = source.extract({ left: 0, top: Math.max(0, Math.floor((imageSize.height - cropHeight) / 2)), width: imageSize.width, height: Math.min(imageSize.height, cropHeight) });
+    } else if (job.media_type === 'POST' && ratio > 1.91) {
+      const cropWidth = Math.max(1, Math.floor(imageSize.height * 1.91));
+      normalized = source.extract({ left: Math.max(0, Math.floor((imageSize.width - cropWidth) / 2)), top: 0, width: Math.min(imageSize.width, cropWidth), height: imageSize.height });
+    }
+    const jpeg = await normalized.resize({ width: 1440, height: job.media_type === 'STORY' ? 2560 : 1800, fit: 'inside', withoutEnlargement: true })
+      .jpeg({ quality: 86, mozjpeg: true }).toBuffer();
+    if (jpeg.length > 8 * 1024 * 1024) throw new MetaPublishError('Instagram images must be 8 MB or smaller after conversion.', 413, false);
+    const jpegPath = `meta-publish/${job.id}.jpg`;
+    const { error: uploadError } = await storage.upload(jpegPath, jpeg, { contentType: 'image/jpeg', upsert: true, cacheControl: '3600' });
+    if (uploadError) throw new MetaPublishError('Instagram image could not be prepared.', 503);
+    const { data: jpegSigned, error: signError } = await storage.createSignedUrl(jpegPath, 6 * 60 * 60);
+    if (signError || !jpegSigned?.signedUrl) throw new MetaPublishError('Prepared Instagram image could not be opened.', 503);
+    mediaUrl = jpegSigned.signedUrl;
+  }
+  const fields = new URLSearchParams();
+  if (job.media_type === 'POST') { fields.set('media_type', 'IMAGE'); fields.set('image_url', mediaUrl); }
+  else if (job.media_type === 'REEL') { fields.set('media_type', 'REELS'); fields.set('video_url', mediaUrl); fields.set('share_to_feed', 'true'); }
+  else {
+    fields.set('media_type', 'STORIES');
+    fields.set(isVideo ? 'video_url' : 'image_url', mediaUrl);
+  }
+  fields.set('is_ai_generated', 'true');
+  if (job.caption && job.media_type !== 'STORY') fields.set('caption', job.caption);
+  const created = await request(graphUrl(`${encodeURIComponent(job.instagram_user_id)}/media`), {
+    method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/x-www-form-urlencoded' }, body: fields,
+  }) as { id?: string };
+  if (!created.id) throw new MetaPublishError('Meta did not create a media container.', 502);
+  const { error: persistError } = await db.rpc('update_meta_publish_job', {
+    p_id: job.id, p_status: 'processing', p_container_id: created.id, p_container_created_at: new Date().toISOString(),
+    p_error: null, p_retry_seconds: 60,
+  });
+  if (persistError) throw new MetaPublishError('Instagram media container could not be recorded.', 503);
+  return created.id;
+}
+
+/** Check quota before creating a container because Meta counts containers in
+ * the rolling quota, including a job's own pending container. */
+export async function hasPublishCapacity(job: any, token: string): Promise<boolean> {
+  const limitUrl = new URL(graphUrl(`${encodeURIComponent(job.instagram_user_id)}/content_publishing_limit`));
+  limitUrl.search = new URLSearchParams({ fields: 'quota_usage,config' }).toString();
+  const limit = await request(limitUrl.toString(), { headers: { Authorization: `Bearer ${token}` } }) as { data?: Array<{ quota_usage?: number; config?: { quota_total?: number } }> };
+  const quota = limit.data?.[0];
+  if (!quota || !Number.isFinite(Number(quota.quota_usage))) throw new MetaPublishError('Instagram publishing quota could not be read.', 502);
+  // This endpoint counts containers and documents quota_total=50 per rolling
+  // 24-hour period; use that value if Meta omits its config object.
+  const configuredTotal = Number(quota.config?.quota_total);
+  const total = Number.isSafeInteger(configuredTotal) && configuredTotal > 0 ? configuredTotal : 50;
+  return Number(quota.quota_usage) < total;
+}
+
+export async function publishReadyContainer(db: any, job: any, token: string, containerId: string): Promise<'waiting'|'completed'> {
+  const statusUrl = new URL(graphUrl(encodeURIComponent(containerId)));
+  statusUrl.search = new URLSearchParams({ fields: 'status_code,status' }).toString();
+  const status = await request(statusUrl.toString(), { headers: { Authorization: `Bearer ${token}` } }) as { status_code?: string };
+  if (status.status_code === 'PUBLISHED') {
+    const { error } = await db.rpc('update_meta_publish_job', { p_id: job.id, p_status: 'completed', p_error: null });
+    if (error) throw new MetaPublishError('Published status could not be saved.', 503);
+    return 'completed';
+  }
+  if (status.status_code === 'IN_PROGRESS') {
+    const age = job.container_created_at ? Date.now() - Date.parse(job.container_created_at) : 0;
+    if (age > 5 * 60_000) throw new MetaPublishError('Instagram media processing timed out. Try scheduling this post again.', 422, false);
+    const { error } = await db.rpc('update_meta_publish_job', { p_id: job.id, p_status: 'scheduled', p_retry_seconds: 60, p_error: null });
+    if (error) throw new MetaPublishError('Media processing status could not be saved.', 503);
+    return 'waiting';
+  }
+  if (status.status_code === 'ERROR' || status.status_code === 'EXPIRED') throw new MetaPublishError('Instagram could not process this media. Try another file.', 422, false);
+  if (status.status_code !== 'FINISHED') throw new MetaPublishError('Instagram returned an unknown media status.', 502);
+  const result = await request(graphUrl(`${encodeURIComponent(job.instagram_user_id)}/media_publish`), {
+    method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ creation_id: containerId }),
+  }) as { id?: string };
+  if (!result.id) throw new MetaPublishError('Instagram did not confirm the published post.', 502);
+  const { error } = await db.rpc('update_meta_publish_job', { p_id: job.id, p_status: 'completed', p_post_id: result.id, p_error: null });
+  if (error) throw new MetaPublishError('Published status could not be saved.', 503);
+  return 'completed';
+}
+
+export async function cleanupPreparedImage(db: any, jobId: string) {
+  await db.storage.from('media').remove([`meta-publish/${jobId}.jpg`]).catch(() => undefined);
+}

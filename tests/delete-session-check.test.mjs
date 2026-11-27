@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { transformSync } from 'esbuild';
 
-// Run the real session wrapper and the two delete handlers from App.tsx; only the session lookup, storage calls and UI are faked.
-const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
+// Run the real session wrapper and the two delete handlers from AuthorizedWorkspace.tsx; only the session lookup, storage calls and UI are faked.
+const app = readFileSync(new URL('../src/AuthorizedWorkspace.tsx', import.meta.url), 'utf8');
 const slice = (from, to) => { const i = app.indexOf(from); return app.slice(i, app.indexOf(to, i)); };
 const code = transformSync(`module.exports = env => { const { getSession, workspaceActive, userId, workspaceStorage, generatedMedia, setGeneratedMedia, toast, deletedMediaIdsRef, describeMediaCount } = env;
 ${slice('/** The workspace session check failed.', 'export default function App')}

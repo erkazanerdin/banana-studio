@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 
-const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
+const app = readFileSync(new URL('../src/AuthorizedWorkspace.tsx', import.meta.url), 'utf8');
 const start = app.indexOf('  const handleSelectTemplate =');
 const compiled = await build({ stdin: { contents: `
   import { getActiveImageModel } from './src/types';

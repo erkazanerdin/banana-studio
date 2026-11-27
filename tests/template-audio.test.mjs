@@ -95,7 +95,7 @@ test('an account change during local audio preparation cannot save the template'
 
 // Exercise the real create/update handlers: the visible list must use the
 // durable snapshot returned by storage, not the original picker URLs.
-const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
+const app = readFileSync(new URL('../src/AuthorizedWorkspace.tsx', import.meta.url), 'utf8');
 const start = app.indexOf('  const handleSaveTemplate = async');
 const end = app.indexOf('  const handleDeleteTemplate = async', start);
 assert.ok(start > 0 && end > start);

@@ -8,11 +8,13 @@ Banana Studio yaratıcı bir projenin adımlarını aynı yerde toplar: referans
 
 Mac'te kişisel kullanım için [bağımsız uygulamayı indir](desktop.md). Yerel bir galeri açar, yalnızca kullanacağın servislerin anahtarlarını ister. Banana Studio hesabı açman veya veritabanı kurman gerekmez.
 
-Windows kullanıcılarının da erişeceği ortak bir alan için [web sürümünü kur](deploy.md). Alan sahibi Google girişini, erişimi ve sunucu anahtarlarını yönetir. Masaüstü ve web galerileri ayrıdır; aralarında otomatik aktarım yoktur.
+Windows kullanıcılarının da erişeceği ortak bir alan için [web sürümünü kur](deploy.md). Alan sahibi Google girişini, erişimi ve workspace ayarlarını yönetir; her kullanıcı kendi sağlayıcı anahtarlarını **AI settings → Provider keys** bölümünden hesabına kaydedebilir. Masaüstü ve web galerileri ayrıdır; aralarında otomatik aktarım yoktur.
+
+Instagram yayınlamak için önce [Meta uygulama kurulumunu](deploy.md#instagram-hesabını-bağla) tamamla, sonra **AI settings → Instagram accounts** bölümünden profesyonel hesabını bağla. Galeride tamamlanmış bir medyayı açıp **Schedule Instagram** ile görsel gönderisi/Hikâyesi veya video Reels/Hikâyesi planla. Yeni üretimleri otomatik kuyruğa almak için **Automatic publishing** ayarını aç; görsel ve video formatlarını, hesabı, gecikmeyi ve istersen açıklama şablonunu seç. Otomasyon başlangıçta kapalıdır; açıldığında seçtiğin türe uyan her yeni sonuç, batch üretimindeki her görsel dahil, gecikme sonunda yayın sırasına girer. Mevcut galeri öğeleri etkilenmez ve sıradaki işleri yayın öncesinde iptal edebilirsin. Web sunucusu planlanan saatte işi başlatır; yayın onayı için Instagram'ın medya işlemesini bekler. AI settings içindeki **Scheduled Instagram posts** bölümünden sıradaki işleri gör veya iptal et.
 
 ## İlk görselini üret
 
-1. Mac'te **Provider keys** bölümünü aç; webde alan sahibinden servisi ayarlamasını iste.
+1. Masaüstünde veya webde **Provider keys** bölümünü aç.
 2. İlgili anahtarı ekle. Örneğin GPT Image 2.5, OpenAI anahtarı kullanır.
 3. Görsel üretimini ve anahtarını eklediğin modeli seç.
 4. İstediğini yaz: “Gün doğumunda bir dağ evinin sıcak tonlarda editoryal illüstrasyonu; sade şekiller, geniş kompozisyon.”

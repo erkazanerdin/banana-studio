@@ -39,6 +39,12 @@ Bu uygulamaya ayrılmış boş bir proje kullan. Başlangıç SQL'i sabit adlarl
 3. SQL'i yapıştır ve **Run** seç. Başlangıç dosyasını yeni projede bir kez çalıştır.
 4. **Table Editor** bölümünde `profiles`, `generations`, `folders`, `authorized_emails` gibi tabloları kontrol et.
 5. **Storage** bölümünde `media` alanının oluştuğunu ve **private / özel** olduğunu kontrol et. Dosyanın oluşturduğu erişim kurallarını koru.
+6. Başlangıç şemasından sonra [`20261127190000_user_provider_keys.sql`](../../supabase/migrations/20261127190000_user_provider_keys.sql) dosyasının tamamını ayrı bir SQL Editor sorgusunda çalıştır. Bu adım kullanıcı anahtar kasasını oluşturur.
+7. Instagram bağlantısı kullanacaksan [`20261127193000_meta_instagram_accounts.sql`](../../supabase/migrations/20261127193000_meta_instagram_accounts.sql) dosyasını da ayrı bir sorguda çalıştır. Bu şema Meta token'larını özel tabloda şifreli saklar.
+8. Zamanlanmış paylaşım için [`20261127200000_meta_publish_jobs.sql`](../../supabase/migrations/20261127200000_meta_publish_jobs.sql) dosyasını ayrıca çalıştır. Bu kuyruk gönderi durumlarını ve yayın denemelerini saklar.
+9. Webde sağlayıcı tercihlerini cihazlar arasında eşitlemek için [`20261127203000_user_provider_preferences.sql`](../../supabase/migrations/20261127203000_user_provider_preferences.sql) dosyasını çalıştır. Bu tabloda sadece model/sağlayıcı adları tutulur; anahtarlar ayrı şifreli kasadadır.
+10. Üretim tamamlandığında otomatik Instagram kuyruğu için [`20261127210000_meta_publish_automation.sql`](../../supabase/migrations/20261127210000_meta_publish_automation.sql) dosyasını çalıştır. Otomasyon varsayılan olarak kapalıdır.
+11. Meta'dan gelen kullanıcı verisi silme taleplerini hesabın bağlantısını ve planlanmış yayınlarını da kaldırarak karşılamak için [`20261127211000_meta_data_deletion.sql`](../../supabase/migrations/20261127211000_meta_data_deletion.sql) dosyasını çalıştır.
 
 **Kontrol:** SQL başarıyla çalıştı, tablolar var, `media` özel. Geliştiriciler CLI migration yolunu da kullanabilir; migration geçmişini eşleştirmeden aynı şemaya iki yöntemi birden uygulama.
 
@@ -66,6 +72,12 @@ Ortam değişkeni, Vercel'in uygulamaya verdiği isimli bir ayardır. Kurulum ek
 | `SUPABASE_URL` | Projenin Connect penceresindeki URL'si | Evet |
 | `SUPABASE_PUBLISHABLE_KEY` | Publishable anahtar; eski `anon` anahtarı da kabul edilir | Evet |
 | `SUPABASE_SERVICE_ROLE_KEY` | Supabase sunucu kimlik bilgisi: server secret veya eski `service_role` anahtarı; uygulamadaki değişken adı budur | Sunucunun iş ve görevleri için evet |
+| `BANANA_USER_KEYS_ENCRYPTION_KEY` | 32 rastgele baytın Base64 değeri | Kullanıcı API anahtarları ve Meta belirteçlerini şifrelemek için zorunlu |
+| `META_INSTAGRAM_APP_ID` | Meta geliştirici panelindeki Instagram uygulama kimliği | Instagram bağlantısı için |
+| `META_INSTAGRAM_APP_SECRET` | Meta geliştirici panelindeki uygulama sırrı | Instagram bağlantısı için; yalnızca sunucuda Secret olarak |
+| `META_INSTAGRAM_REDIRECT_URI` | `https://<alan-adın>/api/meta/callback` | Meta paneline birebir aynı URL olarak kaydedilmeli |
+| `META_GRAPH_API_VERSION` | `v27.0` | İsteğe bağlı Graph API sürümü |
+| `APP_URL` | Uygulamanın kök adresi, ör. `https://<alan-adın>` | OAuth dönüş yönlendirmesi için |
 | `CRON_SECRET` | Parola yöneticinle ürettiğin yeni rastgele sır; tercihen en az 32 karakter | Evet |
 | `OPENAI_API_KEY` | OpenAI anahtarı | GPT Image 2.5 ve/veya GPT-6.1 Sol için |
 | `OPENROUTER_API_KEY` | OpenRouter anahtarı | Başlangıç yaratıcı modeli Opus 5.5 için |
@@ -77,11 +89,11 @@ Ortam değişkeni, Vercel'in uygulamaya verdiği isimli bir ayardır. Kurulum ek
 
 Supabase Connect penceresi ve **Settings → API Keys** bölümünden bilgileri al. Server secret/service-role anahtarı yalnızca sunucuda kalır. Uygulama arayüze yalnızca proje adresi ve publishable anahtarını verir. [Supabase anahtar türleri](https://supabase.com/docs/guides/getting-started/api-keys).
 
-Panel tür seçtiriyorsa sağlayıcı anahtarları ile `CRON_SECRET` için **Secret** kullan. İsimlerin başına `VITE_` ekleme; bu önek değerleri arayüz paketine açar. Kullanmayacağın sağlayıcıyı boş bırak. [.env.example](../../.env.example) içindeki isteğe bağlı yönetici faturalama ayarları başlangıç için gerekmez. [Vercel ortam değişkenleri](https://vercel.com/docs/environment-variables).
+`BANANA_USER_KEYS_ENCRYPTION_KEY` için terminalde `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"` çalıştırıp değeri Vercel'de **Secret** olarak sakla. Değerin yedeğini güvenli yerde tut; kaybolursa kullanıcıların saklı anahtarları çözülemez. Sağlayıcı anahtarları ve `CRON_SECRET` için de **Secret** kullan. İsimlerin başına `VITE_` ekleme; bu önek değerleri arayüz paketine açar. Workspace sağlayıcı anahtarları isteğe bağlıdır; kullanıcılar kendi anahtarlarını web uygulamasına kaydedebilir. [.env.example](../../.env.example) içindeki isteğe bağlı yönetici faturalama ayarları başlangıç için gerekmez. [Vercel ortam değişkenleri](https://vercel.com/docs/environment-variables).
 
 **Deploy** seç. Son adresini not al; örneğin `https://your-workspace.vercel.app`. Daha sonra değişken değiştirirsen yeniden deploy et; yalnızca kaydetmek mevcut yayını değiştirmez. Preview veya Development da kullanacaksan bunlar için ayrı test bilgileri ayarla.
 
-**Kontrol:** Vercel adresinde uygulama açılıyor. **Workspace setup is required** görürsen Supabase URL/public anahtarını kontrol et ve devam etmeden yeniden deploy et.
+**Kontrol:** Vercel adresinde uygulama açılıyor. **Workspace setup is required** görürsen Supabase URL/public anahtarını kontrol et ve devam etmeden yeniden deploy et. Sonra AI settings → Provider keys içinden hesap anahtarlarını kaydet.
 
 ## 6. Google girişini bağla
 
@@ -104,6 +116,10 @@ Burada **origin**, sayfa yolu olmadan sitenin başlangıç adresidir; örneğin 
 Güncel panel adımları için [Supabase Google rehberi](https://supabase.com/docs/guides/auth/social-login/auth-google). OAuth bilgileri Gemini/YouTube API anahtarlarından ayrıdır; public arayüz koduna yazılmaz.
 
 **Kontrol:** sitede Google ile giriş yapabiliyorsun. Bu aşamada uygulama erişimi hâlâ reddedilebilir; sıradaki adım ilk sahibini yetkilendirir.
+
+## Instagram hesabını bağla
+
+Meta for Developers'ta bir uygulama oluştur, Instagram API with Instagram Login ürününü ekle ve OAuth Redirect URI alanına Vercel adresinin `/api/meta/callback` yolunu tam olarak yaz. Meta uygulama ayarlarında bir gizlilik politikası URL'si ve **Data Deletion Request URL** olarak `https://<alan-adın>/api/meta/data-deletion` kaydet. İkinci URL imzalı silme isteğini doğrular, bağlı Instagram kimlik bilgisini ve ona ait yayın kuyruğunu kaldırır, ardından durum bağlantısı ve onay kodu döndürür. Uygulamanın Instagram test kullanıcıları/rollerine hesabını ekle; üretimde başka kişilerin hesaplarına erişim için Meta'nın gerekli Advanced Access ve App Review onaylarını al. Instagram Login profesyonel (Business veya Creator) hesapları içindir. Vercel'e yukarıdaki Meta değişkenlerini ekleyip deploy et; sonra AI settings → Instagram accounts bölümünden bağlan. `instagram_business_basic` ve `instagram_business_content_publish` izinlerini ver. Uygulanan tüm migration'lar ve Vercel Cron etkin olduğunda galeride bir görseli açıp **Schedule Instagram** ile tekil gönderi, Reels veya Hikâye planlayabilirsin. **Automatic publishing** ayarında hedef hesabı, görsel/video formatlarını, gecikmeyi ve varsayılan açıklama şablonunu seçersen yeni tamamlanan üretimler de otomatik kuyruğa girer; bu seçenek başlangıçta kapalıdır ve kuyruktaki işi yayın öncesinde iptal edebilirsin. Web uygulaması yayın zamanında işi başlatır; Meta medyayı işleyene kadar durumunu kontrol eder. Özel galeri dosyası saklı kalır, Meta için zaman sınırlı imzalı erişim kullanılır. Bağlı profesyonel hesabın bir Facebook Sayfası varsa ve bu Sayfa yayın yetkisi (PPA) istiyorsa, Meta üzerinden PPA'yı tamamla; Sayfada iki aşamalı doğrulama zorunluysa hesapta da tamamlanmış olmalı. Bu koşullar sağlanmadığında token ve izinler doğru olsa bile yayın reddedilebilir.
 
 ## 7. Yönetici hesabını etkinleştir
 
@@ -139,6 +155,6 @@ Web alanın artık adresinden Windows, Mac ve mobil tarayıcılarla kullanılabi
 | “Set your verified, lowercase owner email” | SQL Editor kopyasında örnek adresi değiştir; küçük harf ve boşluksuz doğru e-posta kullan. |
 | Eksik sağlayıcı / reddedilen model | [Tablodan](models.md) modelin servisini bul; bakiye ve model erişimini kontrol et. |
 | İş kuyrukta kalıyor veya kaydedilemiyor | Kuyruk, Cron, sunucu secret/service-role ayarı ve Vercel fonksiyon hatalarını kontrol et. `media` özel kalsın, migration erişim kuralları korunsun. |
-| Anahtarı kaydettin ama değişmedi | Webi yeniden deploy et. Mac'te Provider keys → Save kullanılır. |
+| Provider keys kaydı hata veriyor | Son migration'ın uygulandığını ve `BANANA_USER_KEYS_ENCRYPTION_KEY` ile `SUPABASE_SERVICE_ROLE_KEY` Vercel'de tanımlı olduğunu doğrula. Kişisel anahtar kaydı yeni deploy gerektirmez. |
 
 Kod, log ve şema geliştirme için [geliştirici rehberine](development.md) devam et. Log/ekran görüntüsü paylaşmadan önce [SECURITY.md](../../SECURITY.md) dosyasını oku. Gereken ayarların doğruluk kaynağı uygulamanın sunucu kodu ve [başlangıç şemasıdır](../../supabase/migrations/20261019123903_banana_studio_baseline.sql).

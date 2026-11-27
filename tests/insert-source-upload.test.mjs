@@ -21,7 +21,7 @@ const h3 = await build({ entryPoints: [fileURLToPath(new URL('../src/components/
 const { getH3MaxUIState } = await import('data:text/javascript;base64,' + Buffer.from(h3.outputFiles[0].text).toString('base64'));
 const referenceModule = await build({ entryPoints: [fileURLToPath(new URL('../src/lib/images/imageReferences.ts', import.meta.url))], bundle: true, write: false, format: 'esm', platform: 'node' });
 const { getReferenceImageLimit } = await import('data:text/javascript;base64,' + Buffer.from(referenceModule.outputFiles[0].text).toString('base64'));
-const appSource = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+const appSource = readFileSync(new URL('../src/AuthorizedWorkspace.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const templateStart = appSource.indexOf('  const handleSelectTemplate =');
 const templateCode = transformSync(`module.exports = env => {
   const { config, resolveImageModel, mergePersonReferenceInputs, SUNBURST_MODEL, recreateLoadIdRef, recreateLoadingRef, setIsRecreateLoading, setConfig, setPromptLoadVersion, getH3MaxUIState, getReferenceImageLimit, toast } = env;

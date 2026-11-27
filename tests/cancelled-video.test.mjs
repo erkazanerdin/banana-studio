@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 // Runs the exact App persistCompletedVideo, resumeVideoPolling and handleDelete source.
 // The provider result is gated so the delete always lands first.
 import { transformSync } from 'esbuild';
-const src = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
+const src = readFileSync(new URL('../src/AuthorizedWorkspace.tsx', import.meta.url), 'utf8');
 const a = src.indexOf('  const persistCompletedVideo = async');
 const b = src.indexOf('  const handleRecoverVideo = ', a);
 const hd = src.indexOf('  const handleDelete = async');

@@ -4,6 +4,7 @@ import { applyCors, requireUser } from './_lib/auth.js';
 import { startPaidRequest, type PaidRequest } from './_lib/openaiGuard.js';
 import { isGenerationId, prepareTaskRegistry, registerProviderTask, requireSavedVideo, saveGenerationTask } from './_lib/providerTasks.js';
 import { isReferenceUrl } from './_lib/providerMedia.js';
+import { providerKeyForUser } from './_lib/providerSecrets.js';
 
 const EVOLINK_BASE = 'https://api.evolink.ai';
 
@@ -63,7 +64,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const user = await requireUser(req, res);
   if (!user) return;
 
-  const apiKey = process.env.EVOLINK_API_KEY;
+  const apiKey = await providerKeyForUser(user.id, 'evolink');
   if (!apiKey) return res.status(500).json({ error: 'EvoLink API key not configured' });
 
   let acceptedTaskId: string | undefined;

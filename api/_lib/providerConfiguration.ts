@@ -1,6 +1,6 @@
 export const missingProviderMessage = (provider: string, variable: string): string => process.env.BANANA_RUNTIME === 'local'
   ? `Open Provider keys and add your ${provider} API key before using this feature.`
-  : `${provider} is not configured. The workspace owner must add ${variable} to the server environment.`;
+  : `${provider} is not configured. Add a personal key in Provider keys or ask the workspace owner to configure ${variable}.`;
 import { PROVIDER_KEYS, resolveProvider, type AIProvider, type ProviderAvailability } from '../../src/lib/providers.js';
 import { codexAvailable } from './codexImage.js';
 

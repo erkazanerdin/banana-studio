@@ -8,7 +8,7 @@ These tables describe the app's configured routes. Provider availability, accoun
 
 ## Choose accounts, not mandatory bundles
 
-Add **one or more** provider keys in **Provider keys** on Mac or Windows. In **AI settings → Provider routing**, choose **Auto** or pin a provider for each model. The generation bar and edit composer show that choice too. Auto tries the configured routes in the table's order **before** sending a request. Missing keys are skipped; they are not required setup steps.
+Add **one or more** provider keys in **Provider keys** on desktop or web. In **AI settings → Provider routing**, choose **Auto** or pin a provider for each model. The generation bar and edit composer show that choice too. Auto tries the configured routes in the table's order **before** sending a request. Missing keys are skipped; they are not required setup steps. Web keys are stored in an encrypted vault tied to your account; provider charges go to your provider account.
 
 Once accepted, an image job keeps its provider across reloads and app restarts. Changing settings affects new work. Removing a key does not switch a saved job to another account/provider. Restore its original key to recover it. Ambiguous timeouts are never automatically submitted elsewhere. Routing preferences are saved in the desktop workspace database, or per account in this browser for hosted web installations.
 
@@ -57,7 +57,7 @@ Official contracts: [OpenRouter images](https://openrouter.ai/docs/guides/overvi
 
 ## Create a key
 
-Create an account with the provider, open its key dashboard, create a key and copy it into the matching **Provider keys** field on Mac or Windows. For the web version, the installation owner saves the same value under the environment variable above in Vercel, then redeploys.
+Create an account with the provider, open its key dashboard, create a key and copy it into the matching **Provider keys** field on desktop or web. Web users save keys to their own accounts. A workspace owner can also configure a shared provider account with the corresponding Vercel environment variable; personal keys take priority when present.
 
 | Provider | Start here | Official instructions |
 | --- | --- | --- |
@@ -86,6 +86,6 @@ For YouTube, create/select your own Google Cloud project, enable **YouTube Data 
 
 The app's estimates are not a provider balance or invoice. Charges can include text reasoning, references, output quality, video duration and preprocessing. Set spending limits with your providers and review their usage dashboards.
 
-Provider keys belong in **macOS Keychain / Windows Credential Manager** on desktop or **server environment variables** for web. Do not put them in a prompt, screenshot, GitHub issue, public repo or `VITE_*` variable. You do not need administrator-level billing keys to generate content. `FAL_ADMIN_KEY`, `OPENAI_ADMIN_KEY` and `OPENAI_PROJECT_ID` are optional hosted billing-report settings, not starter requirements.
+Provider keys belong in **macOS Keychain / Windows Credential Manager** on desktop or an encrypted, server-side account vault on web. Shared workspace keys remain in server environment variables. Do not put keys in a prompt, screenshot, GitHub issue, public repo or `VITE_*` variable. You do not need administrator-level billing keys to generate content. `FAL_ADMIN_KEY`, `OPENAI_ADMIN_KEY` and `OPENAI_PROJECT_ID` are optional hosted billing-report settings, not starter requirements.
 
 Developer source of truth: [route registry](../../src/lib/providers.ts), [model choices](../../src/types.ts), [image routing](../../src/services/geminiService.ts), [video routing](../../src/services/runwayService.ts), [YouTube extraction](../../src/services/youtubeBriefService.ts), [native key fields](../../desktop/macos/Sources/BananaStudio/KeyVault.swift).

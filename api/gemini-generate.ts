@@ -3,6 +3,7 @@ import { GoogleGenAI } from '@google/genai';
 import { applyCors, requireUser } from './_lib/auth.js';
 import { startPaidRequest } from './_lib/openaiGuard.js';
 import { createTaskDeadline, waitForTask } from '../src/lib/shared/asyncTask.js';
+import { providerKeyForUser } from './_lib/providerSecrets.js';
 
 interface GeminiGenerateRequest {
   model: string;
@@ -52,9 +53,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const user = await requireUser(req, res, auth.signal).finally(() => auth.dispose());
   if (!user) return;
 
-  const apiKey = process.env.GEMINI_API_KEY;
+  const apiKey = await providerKeyForUser(user.id, 'gemini');
   if (!apiKey) {
-    return res.status(500).json({ error: 'GEMINI_API_KEY not configured on server' });
+    return res.status(503).json({ error: 'Add a Google Gemini key in Provider keys or ask your workspace owner to configure one.' });
   }
 
   let body: GeminiGenerateRequest;

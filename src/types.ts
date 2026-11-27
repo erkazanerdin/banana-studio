@@ -605,6 +605,8 @@ export interface GeneratedMedia {
   videoPromptExpansionMode?: VideoPromptExpansionMode;
   /** Measured/provider output length; requested duration remains separate for billing. */
   videoOutputDuration?: number;
+  /** Exact bytes persisted for a generated video, when known. */
+  videoOutputSizeBytes?: number;
   h3MaxMode?: H3MaxMode;
   h3MaxOptions?: Partial<H3MaxOptions>;
   generationCost?: VideoCost;

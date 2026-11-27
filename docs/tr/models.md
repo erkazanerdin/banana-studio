@@ -8,7 +8,7 @@ Tablolar uygulamanın kullandığı bağlantıları gösterir. Model erişimi, f
 
 ## Bütün servislerde hesap açman gerekmez
 
-Mac veya Windows'ta **Provider keys** bölümüne kullanacağın **bir veya birkaç** anahtarı ekle. **AI settings → Provider routing** içinde model başına **Auto** veya belirli sağlayıcı seç. Üretim barında ve edit prompt kutusunda da seçim görünür. Auto, tabloda soldan sağa doğru tanımlı anahtarı olan ilk bağlantıyı **istek gönderilmeden önce** seçer. Eksik anahtarlar zorunlu kurulum adımı değildir.
+Masaüstünde veya webde **Provider keys** bölümüne kullanacağın **bir veya birkaç** anahtarı ekle. **AI settings → Provider routing** içinde model başına **Auto** veya belirli sağlayıcı seç. Üretim barında ve edit prompt kutusunda da seçim görünür. Auto, tabloda soldan sağa doğru tanımlı anahtarı olan ilk bağlantıyı **istek gönderilmeden önce** seçer. Eksik anahtarlar zorunlu kurulum adımı değildir. Web anahtarları hesabına bağlı şifreli kasada saklanır; her kullanıcı kendi sağlayıcı faturasından sorumludur.
 
 Kabul edilen görsel işi, sayfa yenilense veya uygulama yeniden açılsa da sağlayıcısını korur. Ayar değişikliği yeni işleri etkiler. Anahtarı kaldırmak işi başka serviste tekrar başlatmaz; kurtarmak için ilk sağlayıcının anahtarını geri ekle. Sonucu belirsiz ücretli istekler otomatik tekrarlanmaz. Yönlendirme tercihleri masaüstünde yerel veritabanında, webde bu tarayıcıda hesap başına saklanır.
 
@@ -57,7 +57,7 @@ Resmî bağlantılar: [OpenRouter görsel](https://openrouter.ai/docs/guides/ove
 
 ## Anahtar oluştur
 
-Sağlayıcıda hesap aç, anahtar panelinden yeni anahtar oluştur ve Mac veya Windows'ta **Provider keys** içindeki doğru kutuya yapıştır. Web sürümünde kurulumu yapan kişi aynı değeri Vercel'de yukarıdaki isimle ortam değişkenine kaydeder, ardından yeniden deploy eder.
+Sağlayıcıda hesap aç, anahtar panelinden yeni anahtar oluştur ve masaüstünde veya webde **Provider keys** içindeki doğru kutuya yapıştır. Web kullanıcıları anahtarı kendi hesaplarına kaydeder. Workspace sahibi paylaşılan sağlayıcı hesabı vermek isterse anahtarı Vercel'deki ilgili sunucu değişkenine ekleyebilir; kullanıcı anahtarları varsa kişisel anahtar önceliklidir.
 
 | Sağlayıcı | Başlangıç | Resmî açıklama |
 | --- | --- | --- |
@@ -86,6 +86,6 @@ YouTube için kendi Google Cloud projeni oluştur/seç, **YouTube Data API v3** 
 
 Uygulamadaki tahmin sağlayıcı bakiyesi veya fatura değildir. Metin düşünmesi, referanslar, kalite, video süresi ve ön işlem ayrıca maliyete etki edebilir. Harcama sınırlarını sağlayıcılardan belirle, kullanım panellerini takip et.
 
-Anahtarlar masaüstünde **macOS Anahtar Zinciri / Windows Credential Manager'a**, webde **sunucu ortam değişkenlerine** aittir. Prompt, ekran görüntüsü, GitHub issue'su, public repo veya `VITE_*` değişkenine koyma. Üretim için yönetici seviyesinde faturalama anahtarları gerekmez. `FAL_ADMIN_KEY`, `OPENAI_ADMIN_KEY` ve `OPENAI_PROJECT_ID`, web sürümünün isteğe bağlı faturalama raporu ayarlarıdır.
+Anahtarlar masaüstünde **macOS Anahtar Zinciri / Windows Credential Manager'a**, webde sunucuda şifrelenerek kullanıcı hesabına ait kasaya kaydedilir. Workspace sahibinin paylaşılan anahtarları sunucu ortam değişkenlerinde kalır. Prompt, ekran görüntüsü, GitHub issue'su, public repo veya `VITE_*` değişkenine anahtar koyma. Üretim için yönetici seviyesinde faturalama anahtarları gerekmez. `FAL_ADMIN_KEY`, `OPENAI_ADMIN_KEY` ve `OPENAI_PROJECT_ID`, web sürümünün isteğe bağlı faturalama raporu ayarlarıdır.
 
 Geliştiriciler için doğruluk kaynağı: [sağlayıcı kaydı](../../src/lib/providers.ts), [model seçenekleri](../../src/types.ts), [görsel yönlendirme](../../src/services/geminiService.ts), [video yönlendirme](../../src/services/runwayService.ts), [YouTube analizi](../../src/services/youtubeBriefService.ts), [yerel anahtar alanları](../../desktop/macos/Sources/BananaStudio/KeyVault.swift).

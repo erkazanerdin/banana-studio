@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { build, transform } from 'esbuild';
 
 // Run the app's real handlers and the real draft helpers; only the I/O around them is faked.
-const source = fs.readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
+const source = fs.readFileSync(new URL('../src/AuthorizedWorkspace.tsx', import.meta.url), 'utf8');
 const start = source.indexOf('  const handleRecreate = async');
 const end = source.indexOf('  const handleGenerateVariation = async', start);
 assert.ok(start > 0 && end > start);

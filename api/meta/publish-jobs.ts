@@ -1,0 +1,47 @@
+import type { VercelRequest, VercelResponse } from '@vercel/node';
+import { applyCors, createServiceRoleClient, requireUser } from '../_lib/auth.js';
+
+export default async function handler(req: VercelRequest, res: VercelResponse) {
+  applyCors(res); res.setHeader('Cache-Control', 'private, no-store');
+  if (req.method === 'OPTIONS') return res.status(200).end();
+  if (!['GET','POST'].includes(req.method || '')) return res.status(405).json({ error: 'Method not allowed' });
+  const user = await requireUser(req, res); if (!user) return;
+  const db = createServiceRoleClient(); if (!db) return res.status(503).json({ error: 'Publishing storage is unavailable.' });
+  if (req.method === 'GET') {
+    const { data, error } = await db.rpc('list_meta_publish_jobs', { p_user_id: user.id });
+    if (error) return res.status(503).json({ error: 'Publishing schedule could not be loaded.' });
+    return res.status(200).json({ jobs: data || [] });
+  }
+  let body: any;
+  try { body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body; }
+  catch { return res.status(400).json({ error: 'Invalid JSON body.' }); }
+  if (body?.action === 'cancel') {
+    if (typeof body?.id !== 'string') return res.status(400).json({ error: 'Invalid scheduled post.' });
+    const { data, error } = await db.rpc('cancel_meta_publish_job', { p_user_id: user.id, p_id: body.id });
+    if (error) return res.status(503).json({ error: 'Scheduled post could not be cancelled.' });
+    if (data !== true) return res.status(409).json({ error: 'This post is already being published or has finished.' });
+    return res.status(200).json({ ok: true });
+  }
+  const { accountId, generationId, mediaType, caption, scheduledAt } = body || {};
+  if (typeof accountId !== 'string' || typeof generationId !== 'string' || !['POST','REEL','STORY'].includes(mediaType)
+    || typeof caption !== 'string' || caption.length > 2200 || typeof scheduledAt !== 'string' || !Number.isFinite(Date.parse(scheduledAt))) {
+    return res.status(400).json({ error: 'Enter a valid account, media, caption and schedule time.' });
+  }
+  const { data, error } = await db.rpc('create_meta_publish_job', {
+    p_user_id: user.id, p_account_id: accountId, p_generation_id: generationId,
+    p_media_type: mediaType, p_caption: caption, p_scheduled_at: new Date(scheduledAt).toISOString(),
+  });
+  if (error) {
+    const allowedErrors = [
+      'Instagram Story videos must be 3 to 60 seconds long.',
+      'Instagram Reels must be 3 seconds to 15 minutes long.',
+      'Instagram Reels must be 15 minutes or shorter.',
+      'Instagram video publishing requires an MP4 or MOV file.',
+      'Instagram Story videos must be 100 MB or smaller.',
+      'Instagram Reels must be 1 GB or smaller.',
+    ];
+    const message = allowedErrors.find(candidate => error.message?.includes(candidate));
+    return res.status(400).json({ error: message || 'The media or schedule is not eligible for publishing.' });
+  }
+  return res.status(201).json({ id: data });
+}

@@ -28,6 +28,22 @@ Library records and original media are saved locally, including grouped People a
 
 Native differences remain intentional: macOS uses AppKit/WKWebView, Keychain and signed Sparkle updates. Windows uses WinForms/WebView2, Credential Manager and a manual GitHub download update. The Windows zip includes .NET, Node and the image codec; it needs the Microsoft WebView2 Runtime. Neither desktop app syncs to another computer or the hosted gallery automatically.
 
+## Desktop and web capabilities
+
+The hosted web workspace uses the same React workspace. Image generation and area editing, video generation, Enhance, Brainstorm, YouTube research/preview, Library (People, references and templates), gallery, recreate and variation flows share the same interface. Web records live in the account's Supabase database and private media storage; desktop files do not transfer automatically.
+
+| Capability | Desktop | Hosted web workspace |
+| --- | --- | --- |
+| Image, video, edit, Enhance, Brainstorm, YouTube and Library | Yes | Yes; provider credentials and server setup required |
+| Provider keys | macOS Keychain or Windows Credential Manager | Encrypted account vault on the server or administrator workspace keys |
+| Model provider preferences | Saved in the local workspace | Saved to the account and synced across devices |
+| GPT Image 2.5 Codex / ChatGPT plan | Local Codex CLI sign-in | Unavailable; use an OpenAI API key on web |
+| Media and Library data | Files and SQLite on this computer | Private cloud Storage and database; no shared desktop gallery |
+| Meta Instagram scheduling | Unavailable | Post, Reel and Story queue for a connected professional account |
+| Shareable folders and multi-user access | Unavailable | Available; the workspace owner manages access |
+
+A web deployment does not run the desktop binary in a browser: it needs cloud database, storage, API functions and queue configuration. The [web deployment guide](deploy.md) covers each setup step.
+
 ## Verification
 
 Shared tests exercise clipboard fallback/duplicate handling, shell messages, Library persistence, thumbnail/source URL refresh, query and storage boundaries, video ranges and durable jobs. Mac and Windows CI run the packaged server through a synthetic image generation and area edit, checking every pixel outside the selection. The provider is mocked; these checks make no paid requests. Windows also tests an isolated Credential Manager entry and removal. Both Mac architectures are built in CI.

@@ -1,6 +1,7 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { applyCors, requireUser } from './_lib/auth.js';
 import { requireProviderTask } from './_lib/providerTasks.js';
+import { providerKeyForUser } from './_lib/providerSecrets.js';
 
 const FAL_QUEUE_BASE = 'https://queue.fal.run';
 
@@ -65,8 +66,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const user = await requireUser(req, res);
   if (!user) return;
 
-  const apiKey = process.env.FAL_KEY;
-  if (!apiKey) return res.status(500).json({ error: 'FAL_KEY not configured on server' });
+  const apiKey = await providerKeyForUser(user.id, 'fal');
+  if (!apiKey) return res.status(503).json({ error: 'Restore the fal.ai key in Provider keys to recover this task.', retryable: true });
 
   const requestId = req.query.requestId as string;
   const endpoint = req.query.endpoint as string;

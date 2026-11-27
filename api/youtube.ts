@@ -1,5 +1,6 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { applyCors, requireUser } from './_lib/auth.js';
+import { providerKeyForUser } from './_lib/providerSecrets.js';
 
 const YOUTUBE_API_BASE = 'https://www.googleapis.com/youtube/v3';
 
@@ -75,9 +76,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const user = await requireUser(req, res);
   if (!user) return;
 
-  const apiKey = process.env.YOUTUBE_API_KEY;
+  const apiKey = await providerKeyForUser(user.id, 'youtube');
   if (!apiKey) {
-    return res.status(500).json({ error: 'YOUTUBE_API_KEY not configured on server' });
+    return res.status(503).json({ error: 'Add a YouTube Data API key in Provider keys or ask your workspace owner to configure one.' });
   }
 
   let body: YoutubeProxyRequest;

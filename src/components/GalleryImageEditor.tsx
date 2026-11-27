@@ -1,4 +1,4 @@
-import { ProviderRouteControl, useProviderRoute } from './ProviderRoutingSettings';
+import { ProviderRouteControl, useProviderRoute } from './ProviderRouteControl';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { getClipboardImages } from '../lib/references/clipboardImages';
 import { AlertTriangle, ArrowRight, Check, Expand, Image as ImageIcon, ImagePlus, Loader2, Pencil, RotateCcw, Sparkles, SquareDashedMousePointer, Wand2, X } from 'lucide-react';

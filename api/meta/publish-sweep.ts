@@ -1,0 +1,69 @@
+import { randomUUID, timingSafeEqual } from 'node:crypto';
+import type { VercelRequest, VercelResponse } from '@vercel/node';
+import { createServiceRoleClient } from '../_lib/auth.js';
+import { cleanupPreparedImage, ensurePublishContainer, hasPublishCapacity, MetaPublishError, publishReadyContainer, resolveMetaToken } from '../_lib/metaPublisher.js';
+
+export const config = { maxDuration: 60 };
+const update = (db: any, id: string, status: 'scheduled'|'failed', error: string, retry?: number) => db.rpc('update_meta_publish_job', {
+  p_id: id, p_status: status, p_error: error.slice(0, 500), p_retry_seconds: retry ?? null,
+});
+
+export default async function handler(req: VercelRequest, res: VercelResponse) {
+  res.setHeader('Cache-Control','no-store');
+  const expected = process.env.CRON_SECRET ? Buffer.from(`Bearer ${process.env.CRON_SECRET}`) : null;
+  const actual = Buffer.from(typeof req.headers?.authorization === 'string' ? req.headers.authorization : '');
+  if (!expected || actual.length !== expected.length || !timingSafeEqual(actual, expected)) return res.status(401).json({ error: 'Unauthorized' });
+  if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });
+  if (process.env.VERCEL_ENV && process.env.VERCEL_ENV !== 'production') return res.status(503).json({ error: 'Production scheduler only' });
+  const db = createServiceRoleClient(); if (!db) return res.status(503).json({ error: 'Publishing storage unavailable' });
+  const { data: jobs, error } = await db.rpc('claim_meta_publish_jobs', { p_limit: 12 });
+  if (error || !Array.isArray(jobs)) return res.status(503).json({ error: 'Publishing queue unavailable' });
+  const outcomes = await Promise.allSettled(jobs.map(async (job: any) => {
+    try {
+      const leaseToken = randomUUID();
+      const { data: locked, error: lockError } = await db.rpc('acquire_meta_publish_account_lease', {
+        p_account_id: job.account_id, p_lease_token: leaseToken,
+      });
+      if (lockError) throw new MetaPublishError('Instagram account publishing lock is unavailable.', 503);
+      if (locked !== true) {
+        const deferred = await db.rpc('update_meta_publish_job', { p_id: job.id, p_status: 'scheduled', p_retry_seconds: 60, p_error: null });
+        if (deferred.error) throw new MetaPublishError('Publishing job could not be deferred.', 503);
+        return 'waiting';
+      }
+      try {
+        const token = await resolveMetaToken(db, job);
+        if (!job.container_id && !await hasPublishCapacity(job, token)) {
+          const saved = await db.rpc('update_meta_publish_job', { p_id: job.id, p_status: 'scheduled', p_retry_seconds: 600, p_error: null });
+          if (saved.error) throw new MetaPublishError('Publishing limit wait could not be saved.', 503);
+          return 'waiting';
+        }
+        const container = await ensurePublishContainer(db, job, token);
+        // Keep media preparation and status polling in separate minute-based
+        // invocations so video creation cannot consume the worker's full limit.
+        if (!job.container_id) return 'waiting';
+        const outcome = await publishReadyContainer(db, job, token, container);
+        if (outcome === 'completed') await cleanupPreparedImage(db, job.id);
+        return outcome;
+      } finally {
+        // If a function is terminated before release, the two-minute lease
+        // expires automatically. Token matching avoids releasing a newer lock.
+        try {
+          const { error: releaseError } = await db.rpc('release_meta_publish_account_lease', { p_account_id: job.account_id, p_lease_token: leaseToken });
+          if (releaseError) console.error('Instagram publishing lease release failed; it will expire automatically.');
+        } catch {
+          console.error('Instagram publishing lease release failed; it will expire automatically.');
+        }
+      }
+    } catch (error) {
+      const failure = error instanceof MetaPublishError ? error : new MetaPublishError('Publishing could not be completed.');
+      const retry = failure.retryable && job.attempts < 8;
+      const saved = await update(db, job.id, retry ? 'scheduled' : 'failed', failure.message, retry ? Math.min(600, job.attempts * 45) : undefined);
+      if (saved.error) throw new Error('Publishing job state could not be saved.');
+      if (!retry) await cleanupPreparedImage(db, job.id);
+      if (retry) throw failure;
+      return 'failed';
+    }
+  }));
+  const failed = outcomes.filter(result => result.status === 'rejected').length;
+  return res.status(failed ? 503 : 200).json({ checked: jobs.length, published: outcomes.filter(result => result.status === 'fulfilled' && result.value === 'completed').length, deferred: outcomes.filter(result => result.status === 'fulfilled' && result.value === 'waiting').length, retried: failed });
+}

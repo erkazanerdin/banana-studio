@@ -93,6 +93,7 @@ MiniMax H3 Max modes: **Text to Video Max · Image to Video Max · Reference to 
 | **Jobs and history** | Progress, notifications, completed results and recoverable task information; hosted OpenAI image jobs use a durable queue. |
 | **Generation details** | Available prompts, references, dimensions, model, quality, cost, generation time, preparation model/reasoning and saved edit layers/source. Older records may have fewer fields. |
 | **Export and sharing** | Download images/videos. Hosted web workspaces also support expiring public folder links for viewing and downloading completed images. |
+| **Instagram publishing** | Hosted web workspaces can schedule generated media as image posts, Reels or Stories, or opt in to automatically queue future image/video generations for a selected account. The server publishes from private gallery storage and tracks Meta processing. |
 | **Workspace administration** | Hosted account access and owner/admin controls; standalone desktop keeps its own local workspace. |
 
 [Read the illustrated user guide →](docs/en/guide.md)
@@ -104,7 +105,7 @@ MiniMax H3 Max modes: **Text to Video Max · Image to Video Max · Reference to 
 | Mac with Apple Silicon | Standalone app, macOS 13.5+ | [Download](https://github.com/orkunisitmak/banana-studio/releases/download/v0.1.2/Banana-Studio-0.1.2-macos-arm64.zip) · [Installation guide](docs/en/desktop.md) |
 | Mac with Intel | Standalone app, macOS 13.5+ | [Download](https://github.com/orkunisitmak/banana-studio/releases/download/v0.1.2/Banana-Studio-0.1.2-macos-x64.zip) · [Installation guide](docs/en/desktop.md) |
 | Windows 10/11, 64-bit Intel/AMD | Standalone portable app | [Download](https://github.com/orkunisitmak/banana-studio/releases/download/v0.1.2/Banana-Studio-0.1.2-windows-x64.zip) · [Installation guide](docs/en/desktop.md#windows-download-and-open) |
-| Other computers, phones and tablets | Web version in a browser | Open a deployed workspace; its owner manages access and provider keys. |
+| Other computers, phones and tablets | Web version in a browser | Open a deployed workspace, sign in with Google and add provider keys to your account. |
 
 **Desktop quick start:** download → unzip → open (Mac: move to Applications first) → **Provider keys** → add the key for your model → generate. Both standalone apps need **no Supabase, Vercel, Google sign-in or separate Node installation**. The gallery stays on your computer. API keys stay in macOS Keychain or Windows Credential Manager. Keep the app open while jobs run; minimizing is fine. [First-open permissions, updates and backups →](docs/en/desktop.md)
 
@@ -139,7 +140,7 @@ Selected prompts and references go to the provider handling the task. Desktop an
 
 ## Deploy your own web workspace
 
-Want a browser workspace for Windows, Mac, mobile and your team? Fork the repository, create your own Supabase project and deploy the fork to Vercel. Add your Supabase configuration and provider keys as **server environment variables**, configure Google sign-in and activate the first administrator. The one-minute Cron schedule requires a Vercel plan that supports it; the frontend alone is insufficient.
+Want a browser workspace for Windows, Mac, mobile and your team? Fork the repository, create your own Supabase project and deploy the fork to Vercel. Add your Supabase configuration and the provider-key encryption secret, configure Google sign-in and activate the first administrator. Each user can save their own provider keys; workspace-wide provider keys remain optional server environment variables. The one-minute Cron schedule requires a Vercel plan that supports it; the frontend alone is insufficient.
 
 The tutorial includes a browser-only SQL Editor route, the required variable table, verification checkpoints and troubleshooting. No existing Banana Studio database or personal account is included.
 

@@ -1,0 +1,22 @@
+import { supabase } from './authService';
+
+export interface MetaInstagramAccount { id: string; instagram_user_id: string; username: string; account_type: string; token_expires_at: string; permissions: string[]; }
+export interface MetaPublishJob { id: string; account_id: string; username: string; generation_id: string; media_type: 'POST'|'REEL'|'STORY'; caption: string; scheduled_at: string; status: 'scheduled'|'processing'|'completed'|'failed'|'cancelled'; source: 'manual'|'automatic'; post_id?: string | null; error?: string | null; created_at: string; }
+export interface MetaPublishAutomation { account_id: string | null; enabled: boolean; image_media_type: 'POST'|'STORY'|null; video_media_type: 'REEL'|'STORY'|null; delay_minutes: number; caption_template: string; }
+const request = async (path: string, init?: RequestInit) => {
+  const { data } = await supabase.auth.getSession();
+  const token = data.session?.access_token;
+  if (!token) throw new Error('Sign in again to manage Instagram accounts.');
+  const response = await fetch(path, { ...init, headers: { Authorization: `Bearer ${token}`, ...(init?.headers || {}) }, cache: 'no-store' });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(payload.error || 'Instagram account request failed.');
+  return payload;
+};
+export const listMetaAccounts = async (): Promise<MetaInstagramAccount[]> => (await request('/api/meta/accounts')).accounts;
+export const startMetaConnect = async (): Promise<string> => (await request('/api/meta/connect')).url;
+export const disconnectMetaAccount = async (id: string): Promise<void> => { await request('/api/meta/accounts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'disconnect', id }) }); };
+export const listMetaPublishJobs = async (): Promise<MetaPublishJob[]> => (await request('/api/meta/publish-jobs')).jobs;
+export const createMetaPublishJob = async (input: { accountId: string; generationId: string; mediaType: MetaPublishJob['media_type']; caption: string; scheduledAt: string }): Promise<string> => (await request('/api/meta/publish-jobs', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input) })).id;
+export const cancelMetaPublishJob = async (id: string): Promise<void> => { await request('/api/meta/publish-jobs', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'cancel', id }) }); };
+export const getMetaPublishAutomation = async (): Promise<MetaPublishAutomation> => (await request('/api/meta/automation')).settings;
+export const saveMetaPublishAutomation = async (settings: MetaPublishAutomation): Promise<MetaPublishAutomation> => (await request('/api/meta/automation', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ settings }) })).settings;

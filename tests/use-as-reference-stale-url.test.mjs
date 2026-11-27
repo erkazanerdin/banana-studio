@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { transformSync } from 'esbuild';
 
-const source = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
+const source = readFileSync(new URL('../src/AuthorizedWorkspace.tsx', import.meta.url), 'utf8');
 const start = source.indexOf('  const handleUseAsReference = async');
 const end = source.indexOf('  // --- Template Handlers ---', start);
 assert.ok(start >= 0 && end > start);

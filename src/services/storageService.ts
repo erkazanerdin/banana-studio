@@ -736,6 +736,7 @@ const mapRowToMedia = (row: any): GeneratedMedia => {
     h3MaxMode: modernH3Mode,
     h3MaxOptions: meta.h3MaxOptions,
     videoOutputDuration: meta.videoOutputDuration,
+    videoOutputSizeBytes: meta.videoOutputSizeBytes,
     generationCost,
     generationTime: timestampGenerationTime ?? meta.generationTime,
     generationStartedAt,
@@ -1206,7 +1207,7 @@ const mergeVideoMetadata = (existing: Record<string, any>, incoming: Record<stri
 };
 
 // A retry after a failed row save reuses the stored file instead of moving the video again.
-const completedVideoTransfers = new Map<string, { source: string; storagePath: string; thumbnailPath: string | null; pendingThumbnail?: Blob }>();
+const completedVideoTransfers = new Map<string, { source: string; storagePath: string; sizeBytes: number; thumbnailPath: string | null; pendingThumbnail?: Blob }>();
 // Overlapping transfers of one generation can leave either source in the stored file, so none of them records it.
 const activeVideoTransfers = new Map<string, Set<{ overlapped: boolean }>>();
 // Acquire this before session lookup: the generation ID is globally unique and userId is asynchronous.
@@ -1231,7 +1232,7 @@ const acquireVideoSave = async (mediaId: string): Promise<() => void> => {
 const saveVideoWithoutQueue = async (
   media: GeneratedMedia,
   expectedUserId?: string,
-): Promise<{ publicUrl: string; thumbnailUrl?: string; storagePath: string; thumbnailPath: string } | undefined> => {
+): Promise<{ publicUrl: string; thumbnailUrl?: string; storagePath: string; thumbnailPath: string; storageSizeBytes?: number } | undefined> => {
   if (!supabase) return undefined;
 
   try {
@@ -1247,11 +1248,12 @@ const saveVideoWithoutQueue = async (
     const videoUrl = media.url;
     if (!videoUrl) { console.warn('saveVideo: no videoUrl'); return undefined; }
 
-    const storagePath = `${userId}/${media.id}.mp4`;
+    let storagePath = `${userId}/${media.id}.mp4`;
     const thumbnailPath = `${userId}/${media.id}_thumb.png`;
 
     let publicUrl = videoUrl;
     let uploadedStoragePath: string | null = null;
+    let storageSizeBytes: number | undefined;
     let thumbnailUrl = media.thumbnailUrl;
     let uploadedThumbnailPath: string | null = media.thumbnailPath || null;
 
@@ -1263,6 +1265,7 @@ const saveVideoWithoutQueue = async (
     if (previousTransfer && reusedUrl) {
       publicUrl = reusedUrl;
       uploadedStoragePath = previousTransfer.storagePath;
+      storageSizeBytes = previousTransfer.sizeBytes;
       await assertSameUser();
       // The poster is optional: retry a failed poster upload, but never block the video row on it.
       try {
@@ -1295,6 +1298,12 @@ const saveVideoWithoutQueue = async (
           throw new Error(`Video download returned ${responseType || 'a non-video response'}`);
         }
         const videoBlob = await response.blob();
+        storageSizeBytes = videoBlob.size;
+        const containerBrand = videoBlob.size >= 12
+          ? String.fromCharCode(...new Uint8Array(await videoBlob.slice(8, 12).arrayBuffer()))
+          : '';
+        const isQuickTime = /video\/quicktime/i.test(videoBlob.type || responseType) || containerBrand === 'qt  ';
+        storagePath = `${userId}/${media.id}.${isQuickTime ? 'mov' : 'mp4'}`;
 
         let thumbnailBlob: Blob | null = null;
         try {
@@ -1335,7 +1344,7 @@ const saveVideoWithoutQueue = async (
         const { error: uploadError } = await supabase.storage
           .from(MEDIA_BUCKET_NAME)
           .upload(storagePath, videoBlob, {
-            contentType: 'video/mp4',
+            contentType: isQuickTime ? 'video/quicktime' : 'video/mp4',
             cacheControl: '0',
             upsert: true,
           });
@@ -1349,7 +1358,7 @@ const saveVideoWithoutQueue = async (
         }
         publicUrl = storagePublicUrl;
         uploadedStoragePath = storagePath;
-        if (!transfer.overlapped) completedVideoTransfers.set(transferKey, { source: videoUrl, storagePath, thumbnailPath: null, ...(thumbnailBlob ? { pendingThumbnail: thumbnailBlob } : {}) });
+        if (!transfer.overlapped) completedVideoTransfers.set(transferKey, { source: videoUrl, storagePath, sizeBytes: videoBlob.size, thumbnailPath: null, ...(thumbnailBlob ? { pendingThumbnail: thumbnailBlob } : {}) });
 
         if (thumbnailBlob) {
           await assertSameUser();
@@ -1367,7 +1376,7 @@ const saveVideoWithoutQueue = async (
             if (savedThumbnailUrl) {
               thumbnailUrl = savedThumbnailUrl;
               uploadedThumbnailPath = thumbnailPath;
-              if (!transfer.overlapped) completedVideoTransfers.set(transferKey, { source: videoUrl, storagePath, thumbnailPath });
+              if (!transfer.overlapped) completedVideoTransfers.set(transferKey, { source: videoUrl, storagePath, sizeBytes: videoBlob.size, thumbnailPath });
             }
           }
         }
@@ -1541,6 +1550,7 @@ const saveVideoWithoutQueue = async (
       thumbnailUrl,
       storagePath: uploadedStoragePath || storagePath,
       thumbnailPath: uploadedThumbnailPath || thumbnailPath,
+      storageSizeBytes,
     };
   } catch (e: any) {
     console.error("saveVideo exception:", e.message || e);
@@ -1551,7 +1561,7 @@ const saveVideoWithoutQueue = async (
 export const saveVideo = async (
   media: GeneratedMedia,
   expectedUserId?: string,
-): Promise<{ publicUrl: string; thumbnailUrl?: string; storagePath: string; thumbnailPath: string } | undefined> => {
+): Promise<{ publicUrl: string; thumbnailUrl?: string; storagePath: string; thumbnailPath: string; storageSizeBytes?: number } | undefined> => {
   if (!supabase) return undefined;
   const release = await acquireVideoSave(media.id);
   try {

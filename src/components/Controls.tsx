@@ -1,10 +1,12 @@
 import { brainstormSummary } from '../lib/brainstorm/brainstormLabels';
 import { submitOnEnter } from './submitOnEnter';
 import { getReferenceImageLimit } from '../lib/images/imageReferences';
-import { useProviderRoute, ProviderRouteControl } from './ProviderRoutingSettings';
+import { useProviderRoute, ProviderRouteControl } from './ProviderRouteControl';
 import { seedanceProviderError } from '../lib/video/seedanceProviders';
 import { SavedReferenceImages } from './SavedReferenceImages';
 import { getClipboardImages } from '../lib/references/clipboardImages';
+import { galleryVideoDuration, readAudioDuration, readVideoDuration } from '../lib/video/mediaDuration';
+export { galleryVideoDuration } from '../lib/video/mediaDuration';
 import { displayReferencePrompt, storeReferencePrompt } from '../lib/references/dynamicReferences';
 import { getStableImageTag } from '../lib/references/referenceTokens';
 import { personColor } from './PersonAssignment';
@@ -109,39 +111,6 @@ const readFileAsBase64 = (file: File | Blob, mimeType?: string): Promise<string>
     reader.readAsDataURL(mimeType && file.type !== mimeType ? new Blob([file], { type: mimeType }) : file);
   });
 };
-
-const readMediaDuration = (url: string, kind: 'video' | 'audio'): Promise<number | undefined> => {
-  return new Promise(resolve => {
-    const media = document.createElement(kind);
-    let settled = false;
-    let timeout = 0;
-    const finish = (duration?: number) => {
-      if (settled) return;
-      settled = true;
-      window.clearTimeout(timeout);
-      media.onloadedmetadata = null;
-      media.onerror = null;
-      media.removeAttribute('src');
-      media.load();
-      resolve(duration);
-    };
-    timeout = window.setTimeout(() => finish(), 5000);
-    media.preload = 'metadata';
-    media.onloadedmetadata = () => finish(
-      Number.isFinite(media.duration) && media.duration > 0 ? media.duration : undefined
-    );
-    media.onerror = () => finish();
-    media.src = url;
-  });
-};
-
-const readVideoDuration = (url: string): Promise<number | undefined> => readMediaDuration(url, 'video');
-// A saved Video Edit result has no length of its own (-1 = source length), so measure it like an uploaded file.
-export const galleryVideoDuration = async (media: { url: string; videoOutputDuration?: number; videoDuration?: number }): Promise<number | undefined> => {
-  const known = media.videoOutputDuration != null && media.videoOutputDuration > 0 ? media.videoOutputDuration : media.videoDuration;
-  return known && known > 0 ? known : readVideoDuration(media.url);
-};
-const readAudioDuration = (url: string): Promise<number | undefined> => readMediaDuration(url, 'audio');
 
 const uploadReferenceVideo = async (file: File, allowNativeWebm = false): Promise<ReferenceVideo> => {
   const mimeType = getMimeType(file, file.name);

@@ -1,6 +1,6 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { applyCors, requireUser, createUserScopedClient } from './_lib/auth.js';
-import { chooseProvider, providerKey } from './_lib/providerConfiguration.js';
+import { chooseProviderForUser, providerKeyForUser } from './_lib/providerSecrets.js';
 import { seedanceProviderError, falSeedanceInput, openRouterSeedanceInput } from '../src/lib/video/seedanceProviders.js';
 import { isReferenceUrl } from './_lib/providerMedia.js';
 import { startPaidRequest, type PaidRequest } from './_lib/openaiGuard.js';
@@ -21,7 +21,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (req.method === 'POST') {
       const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body;
       let provider;
-      try { provider = chooseProvider(body?.videoModel, body?.provider); }
+      try { provider = await chooseProviderForUser(user.id, body?.videoModel, body?.provider); }
       catch (error) { return res.status(400).json({ error:(error as Error).message }); }
       const error = seedanceProviderError(provider, body);
       if (error) return res.status(400).json({ error });
@@ -38,7 +38,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       if (!guard) return;
       const fal = falSeedanceInput(body);
       const response = await fetch(provider === 'fal' ? `https://queue.fal.run/${fal.endpoint}` : 'https://openrouter.ai/api/v1/videos', {
-        method: 'POST', redirect: 'error', signal: AbortSignal.timeout(55_000), headers: { Authorization: `${provider === 'fal' ? 'Key' : 'Bearer'} ${providerKey(provider)}`, 'Content-Type':'application/json' },
+        method: 'POST', redirect: 'error', signal: AbortSignal.timeout(55_000), headers: { Authorization: `${provider === 'fal' ? 'Key' : 'Bearer'} ${await providerKeyForUser(user.id, provider)}`, 'Content-Type':'application/json' },
         body: JSON.stringify(provider === 'fal' ? fal.input : openRouterSeedanceInput(body)),
       });
       await guard.finish(response.ok ? 'completed' : 'failed', null, response.status);
@@ -59,7 +59,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (!match) return res.status(400).json({ error: 'Invalid video task.' });
     const [,provider,model,id] = match;
     if (!await requireProviderTask(req,res,provider as 'fal' | 'openrouter',taskId)) return;
-    const key = process.env[provider === 'fal' ? 'FAL_KEY' : 'OPENROUTER_API_KEY'];
+    const key = await providerKeyForUser(user.id, provider as 'fal' | 'openrouter');
     if (!key) return res.status(503).json({ error: 'Restore the original provider key to recover this video.', retryable: true });
     const headers = { Authorization: `${provider === 'fal' ? 'Key' : 'Bearer'} ${key}` };
     const base = provider === 'fal' ? `https://queue.fal.run/bytedance/${model}/requests/${encodeURIComponent(id)}` : `https://openrouter.ai/api/v1/videos/${encodeURIComponent(id)}`;

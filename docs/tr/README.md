@@ -91,6 +91,7 @@ MiniMax H3 Max modları: **Text to Video Max · Image to Video Max · Reference 
 | **İşler ve geçmiş** | İlerleme, bildirimler, tamamlanan sonuçlar ve kurtarılabilen iş bilgileri; webde OpenAI görsel işleri kalıcı kuyruk kullanır. |
 | **Üretim detayları** | Mevcut prompt, referans, boyut, model, kalite, maliyet, süre, hazırlama modeli/düşünme seviyesi ve kayıtlı edit katmanları/kaynağı. Eski kayıtlarda bazı alanlar bulunmayabilir. |
 | **İndirme ve paylaşım** | Görsel/video indir. Web alanında tamamlanmış görselleri görmek ve indirmek için süreli herkese açık klasör bağlantıları da oluşturulabilir. |
+| **Instagram yayınlama** | Web alanında profesyonel Instagram hesabı bağla; görselleri gönderi/Hikâye, videoları Reels/Hikâye olarak zamanla veya yeni üretimleri otomatik kuyruğa almak için açıkça etkinleştir. Sunucu özel galeri medyasından yayınlar ve Meta işleme durumunu takip eder. |
 | **Çalışma alanı yönetimi** | Webde hesap erişimi ve sahip/yönetici kontrolleri; bağımsız masaüstü uygulamasında yerel çalışma alanı. |
 
 [Görselli kullanım rehberini aç →](guide.md)
@@ -102,7 +103,7 @@ MiniMax H3 Max modları: **Text to Video Max · Image to Video Max · Reference 
 | Apple Silicon işlemcili Mac | Bağımsız uygulama, macOS 13.5+ | [İndir](https://github.com/orkunisitmak/banana-studio/releases/download/v0.1.2/Banana-Studio-0.1.2-macos-arm64.zip) · [Kurulum rehberi](desktop.md) |
 | Intel işlemcili Mac | Bağımsız uygulama, macOS 13.5+ | [İndir](https://github.com/orkunisitmak/banana-studio/releases/download/v0.1.2/Banana-Studio-0.1.2-macos-x64.zip) · [Kurulum rehberi](desktop.md) |
 | Windows 10/11, 64-bit Intel/AMD | Bağımsız taşınabilir uygulama | [İndir](https://github.com/orkunisitmak/banana-studio/releases/download/v0.1.2/Banana-Studio-0.1.2-windows-x64.zip) · [Kurulum rehberi](desktop.md#windows-indir-ve-aç) |
-| Diğer bilgisayarlar, telefon ve tablet | Tarayıcı üzerinden web sürümü | Kurulmuş web adresini aç; erişimi ve servis anahtarlarını web alanının sahibi yönetir. |
+| Diğer bilgisayarlar, telefon ve tablet | Tarayıcı üzerinden web sürümü | Kurulmuş web adresini aç; Google ile giriş yap ve kendi servis anahtarlarını hesabına kaydet. |
 
 **Masaüstünde hızlı başlangıç:** indir → zip'i ayıkla → aç (Mac'te önce Uygulamalar'a taşı) → **Provider keys** → modelin anahtarını gir → üret. Bağımsız uygulamada **Supabase, Vercel, Google ile giriş veya ayrıca Node kurulumu gerekmez**. Galeri bilgisayarında; anahtarlar Mac'te Anahtar Zinciri'nde, Windows'ta Credential Manager'da tutulur. Üretim sürerken uygulamayı açık tut; pencereyi küçültebilirsin. [İlk açılış izinleri, güncelleme ve yedekleme →](desktop.md)
 
@@ -137,7 +138,7 @@ Ortak arayüz **React + TypeScript + Vite** ile hazırlanır. Mac kabuğu **AppK
 
 ## Kendi web alanını kur
 
-Windows, Mac, mobil ve ekibin için tarayıcıdan açılan bir alan mı istiyorsun? Repoyu kendi GitHub hesabına kopyala, kendi Supabase projeni oluştur, Vercel'e deploy et. Supabase bilgilerini ve servis anahtarlarını **sunucu ortam değişkenlerine** ekle, Google girişini ayarla ve ilk yöneticiyi etkinleştir. Dakikalık Cron için bunu destekleyen Vercel planı gerekir; yalnızca arayüzü yüklemek yetmez.
+Windows, Mac, mobil ve ekibin için tarayıcıdan açılan bir alan mı istiyorsun? Repoyu kendi GitHub hesabına kopyala, kendi Supabase projeni oluştur, Vercel'e deploy et. Supabase bilgilerini ve anahtar şifreleme sırrını **sunucu ortam değişkenlerine** ekle, Google girişini ayarla ve ilk yöneticiyi etkinleştir. Her kullanıcı kendi sağlayıcı anahtarını web hesabına kaydedebilir; workspace anahtarları isteğe bağlıdır. Dakikalık Cron için bunu destekleyen Vercel planı gerekir; yalnızca arayüzü yüklemek yetmez.
 
 Rehberde terminal gerektirmeyen SQL Editor yolu, değişken tablosu, kontrol adımları ve hata çözümleri bulunur. Hazır bir Banana Studio veritabanı veya kişisel hesap dahil değildir.
 

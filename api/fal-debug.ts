@@ -1,5 +1,6 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { applyCors, requireAdmin } from './_lib/auth.js';
+import { providerKeyForUser } from './_lib/providerSecrets.js';
 
 /**
  * One-shot diagnostic endpoint for verifying that the FAL_KEY configured on
@@ -21,7 +22,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const user = await requireAdmin(req, res);
   if (!user) return;
 
-  const apiKey = process.env.FAL_KEY;
+  const apiKey = await providerKeyForUser(user.id, 'fal');
   if (!apiKey) return res.status(500).json({ error: 'FAL_KEY not configured on server' });
 
   // Hit a cheap fal.ai endpoint to prove the key is accepted. We use the

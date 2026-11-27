@@ -2,12 +2,16 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { createClient } from '@supabase/supabase-js';
 import { waitForTask } from '../../src/lib/shared/asyncTask.js';
 import { getCloudWorkspaceConfig } from './workspaceConfig.js';
+import { supabaseCompatibleFetch } from '../../src/lib/config/supabaseFetch.js';
 
 // Token verification and caller-scoped queries need only the public key. Keep
 // privileged credentials confined to server-owned task registration below.
 const authClient = () => {
   const config = getCloudWorkspaceConfig();
-  return createClient(config.supabaseUrl, config.supabasePublishableKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  return createClient(config.supabaseUrl, config.supabasePublishableKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { fetch: supabaseCompatibleFetch(config.supabasePublishableKey) },
+  });
 };
 
 export interface AuthenticatedUser {
@@ -29,7 +33,10 @@ export const createUserScopedClient = (req: VercelRequest) => createClient(
   getCloudWorkspaceConfig().supabasePublishableKey,
   {
     auth: { persistSession: false, autoRefreshToken: false },
-    global: { headers: { Authorization: `Bearer ${getBearerToken(req)}` } },
+    global: {
+      headers: { Authorization: `Bearer ${getBearerToken(req)}` },
+      fetch: supabaseCompatibleFetch(getCloudWorkspaceConfig().supabasePublishableKey),
+    },
   },
 );
 
@@ -37,6 +44,7 @@ export const createUserScopedClient = (req: VercelRequest) => createClient(
 export const createServiceRoleClient = () => process.env.SUPABASE_SERVICE_ROLE_KEY
   ? createClient(getCloudWorkspaceConfig().supabaseUrl, process.env.SUPABASE_SERVICE_ROLE_KEY, {
     auth: { persistSession: false, autoRefreshToken: false },
+    global: { fetch: supabaseCompatibleFetch(process.env.SUPABASE_SERVICE_ROLE_KEY) },
   })
   : null;
 

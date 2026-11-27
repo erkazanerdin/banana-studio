@@ -8,11 +8,13 @@ Banana Studio brings the steps of a creative project into one workspace: gather 
 
 For personal work on a Mac or Windows PC, use the [standalone download](desktop.md). It starts a local gallery and asks only for the provider keys you need. You do not create a Banana Studio account or set up a database.
 
-For a shared browser workspace, use a [self-hosted web deployment](deploy.md). Its owner manages Google sign-in, access and server API keys. Desktop and web galleries are separate; there is no automatic transfer between them.
+For a shared browser workspace, use a [self-hosted web deployment](deploy.md). Its owner manages Google sign-in, access and workspace settings; each user can save provider keys to their account from **AI settings → Provider keys**. Desktop and web galleries are separate; there is no automatic transfer between them.
+
+For Instagram publishing, complete the [Meta app setup](deploy.md#connect-an-instagram-account), then connect your professional account in **AI settings → Instagram accounts**. Open a finished gallery item and choose **Schedule Instagram** to publish an image post or Story, or a video Reel or Story. To queue new generations automatically, enable **Automatic publishing**, then choose the account, image/video formats, delay and optional caption template. Automation starts off; when enabled, every new matching result enters the queue after the delay, including each image from a batch. Existing gallery items are unaffected, and you can cancel queued work before publishing. The web server starts each job at its scheduled time; Instagram must finish processing before publication is confirmed. Use **Scheduled Instagram posts** in AI settings to review or cancel upcoming work.
 
 ## Make your first image
 
-1. Open **Provider keys** in the desktop app, or ask your web workspace owner to configure a provider.
+1. Open **Provider keys** in the desktop or web app.
 2. Add the appropriate key. GPT Image 2.5, for example, uses an OpenAI API key.
 3. Select image generation and a configured image model.
 4. Describe your idea: “A warm editorial illustration of a mountain cabin at sunrise, simple shapes, wide composition.”

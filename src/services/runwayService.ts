@@ -14,7 +14,9 @@ import { buildH3MaxInput, H3_MAX_CAPABILITIES, type H3MaxMode } from '../lib/vid
 import { getH3MaxConfigError, getH3MaxMode, getH3MaxReferenceImages, getH3MaxRequestBody, getKnownVideoDuration } from '../lib/video/h3MaxConfig';
 import { estimateH3MaxCost } from '../lib/video/h3MaxPricing';
 import { hydrateH3MaxReferenceDimensions } from '../lib/video/h3MaxReferenceMetadata';
+import { RecoverableVideoTaskError, isRecoverableVideoTaskError } from './videoTaskErrors';
 export { hydrateH3MaxReferenceDimensions } from '../lib/video/h3MaxReferenceMetadata';
+export { RecoverableVideoTaskError, isRecoverableVideoTaskError } from './videoTaskErrors';
 
 const POLL_INTERVAL = 5000;
 const H3_MAX_POLL_INTERVAL = 750;
@@ -38,26 +40,12 @@ class TerminalVideoTaskError extends Error {
   }
 }
 
-export class RecoverableVideoTaskError extends Error {
-  readonly recoverable = true;
-
-  constructor(message: string) {
-    super(message);
-    this.name = 'RecoverableVideoTaskError';
-  }
-}
-
 class VideoStatusHttpError extends Error {
   constructor(message: string, readonly status: number, readonly retryable: boolean) {
     super(message);
     this.name = 'VideoStatusHttpError';
   }
 }
-
-export const isRecoverableVideoTaskError = (error: unknown): boolean => {
-  return error instanceof RecoverableVideoTaskError
-    || (typeof error === 'object' && error !== null && (error as any).recoverable === true);
-};
 
 const determineMode = (
   refs: ReferenceImage[],
