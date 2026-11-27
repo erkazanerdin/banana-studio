@@ -10,7 +10,7 @@ Tablolar uygulamanın kullandığı bağlantıları gösterir. Model erişimi, f
 
 Masaüstünde veya webde **Provider keys** bölümüne kullanacağın **bir veya birkaç** anahtarı ekle. **AI settings → Provider routing** içinde model başına **Auto** veya belirli sağlayıcı seç. Üretim barında ve edit prompt kutusunda da seçim görünür. Auto, tabloda soldan sağa doğru tanımlı anahtarı olan ilk bağlantıyı **istek gönderilmeden önce** seçer. Eksik anahtarlar zorunlu kurulum adımı değildir. Web anahtarları hesabına bağlı şifreli kasada saklanır; her kullanıcı kendi sağlayıcı faturasından sorumludur.
 
-Kabul edilen görsel işi, sayfa yenilense veya uygulama yeniden açılsa da sağlayıcısını korur. Ayar değişikliği yeni işleri etkiler. Anahtarı kaldırmak işi başka serviste tekrar başlatmaz; kurtarmak için ilk sağlayıcının anahtarını geri ekle. Sonucu belirsiz ücretli istekler otomatik tekrarlanmaz. Yönlendirme tercihleri masaüstünde yerel veritabanında, webde bu tarayıcıda hesap başına saklanır.
+Kabul edilen görsel işi, sayfa yenilense veya uygulama yeniden açılsa da sağlayıcısını korur. Ayar değişikliği yeni işleri etkiler. Anahtarı kaldırmak işi başka serviste tekrar başlatmaz; kurtarmak için ilk sağlayıcının anahtarını geri ekle. Sonucu belirsiz ücretli istekler otomatik tekrarlanmaz. Yönlendirme tercihleri masaüstünde yerel veritabanında, webde kullanıcı hesabına bağlı veritabanında saklanır ve cihazlar arasında eşitlenir.
 
 ## Modeller ve bağlantılar
 

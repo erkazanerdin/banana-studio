@@ -10,7 +10,7 @@ These tables describe the app's configured routes. Provider availability, accoun
 
 Add **one or more** provider keys in **Provider keys** on desktop or web. In **AI settings → Provider routing**, choose **Auto** or pin a provider for each model. The generation bar and edit composer show that choice too. Auto tries the configured routes in the table's order **before** sending a request. Missing keys are skipped; they are not required setup steps. Web keys are stored in an encrypted vault tied to your account; provider charges go to your provider account.
 
-Once accepted, an image job keeps its provider across reloads and app restarts. Changing settings affects new work. Removing a key does not switch a saved job to another account/provider. Restore its original key to recover it. Ambiguous timeouts are never automatically submitted elsewhere. Routing preferences are saved in the desktop workspace database, or per account in this browser for hosted web installations.
+Once accepted, an image job keeps its provider across reloads and app restarts. Changing settings affects new work. Removing a key does not switch a saved job to another account/provider. Restore its original key to recover it. Ambiguous timeouts are never automatically submitted elsewhere. Routing preferences are saved in the desktop workspace database, or in the hosted workspace database per user account and synced across devices.
 
 ## Models and routes
 
