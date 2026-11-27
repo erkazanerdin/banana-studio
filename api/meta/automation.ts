@@ -38,18 +38,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     accountIds.add(setting.account_id);
   }
 
-  for (const setting of settings) {
-    const { error } = await db.rpc('save_meta_publish_automation', {
-      p_user_id: user.id,
-      p_account_id: setting.account_id,
-      p_enabled: setting.enabled,
-      p_image_media_type: setting.image_media_type,
-      p_video_media_type: setting.video_media_type,
-      p_delay_minutes: setting.delay_minutes,
-      p_caption_template: setting.caption_template,
-    });
-    if (error) return res.status(400).json({ error: `Could not save automatic publishing for account ${setting.account_id}. Reconnect it with publishing permission and try again.` });
-  }
+  const { error: saveError } = await db.rpc('save_meta_publish_automation_batch', {
+    p_user_id: user.id,
+    p_settings: settings,
+  });
+  if (saveError) return res.status(400).json({ error: 'Could not save automatic publishing. Reconnect the affected account with publishing permission and try again.' });
   const { data, error } = await db.rpc('get_meta_publish_automation', { p_user_id: user.id });
   if (error) return res.status(503).json({ error: 'Automatic publishing settings could not be reloaded.' });
   return res.status(200).json({ settings: data || [] });

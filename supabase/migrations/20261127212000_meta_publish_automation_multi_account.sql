@@ -44,6 +44,50 @@ AS $$ BEGIN
     delay_minutes=EXCLUDED.delay_minutes,caption_template=EXCLUDED.caption_template,updated_at=now();
 END; $$;
 
+CREATE FUNCTION public.save_meta_publish_automation_batch(p_user_id uuid, p_settings jsonb)
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, private
+AS $$
+DECLARE setting record;
+BEGIN
+  IF current_setting('request.jwt.claim.role', true) IS DISTINCT FROM 'service_role' THEN RAISE EXCEPTION 'service role required'; END IF;
+  IF jsonb_typeof(p_settings) IS DISTINCT FROM 'array' THEN
+    RAISE EXCEPTION 'invalid automatic publishing settings';
+  END IF;
+  IF jsonb_array_length(p_settings) > 20 THEN RAISE EXCEPTION 'too many automatic publishing settings'; END IF;
+  IF EXISTS (
+    SELECT 1 FROM jsonb_to_recordset(p_settings) AS x(account_id text, enabled boolean,
+      image_media_type text, video_media_type text, delay_minutes integer, caption_template text)
+    WHERE account_id IS NULL OR account_id !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+      OR enabled IS NULL OR delay_minutes IS NULL OR delay_minutes NOT BETWEEN 2 AND 10080
+      OR char_length(coalesce(caption_template,'')) > 2200
+      OR (image_media_type IS NOT NULL AND image_media_type NOT IN ('POST','STORY'))
+      OR (video_media_type IS NOT NULL AND video_media_type NOT IN ('REEL','STORY'))
+      OR (enabled AND image_media_type IS NULL AND video_media_type IS NULL)
+  ) OR EXISTS (
+    SELECT 1 FROM jsonb_to_recordset(p_settings) AS x(account_id text, enabled boolean,
+      image_media_type text, video_media_type text, delay_minutes integer, caption_template text)
+    GROUP BY account_id HAVING count(*) > 1
+  ) THEN RAISE EXCEPTION 'invalid automatic publishing options'; END IF;
+
+  FOR setting IN SELECT * FROM jsonb_to_recordset(p_settings) AS x(account_id uuid, enabled boolean,
+    image_media_type text, video_media_type text, delay_minutes integer, caption_template text)
+  LOOP
+    IF NOT EXISTS (SELECT 1 FROM private.meta_instagram_accounts a WHERE a.id=setting.account_id AND a.user_id=p_user_id) THEN
+      RAISE EXCEPTION 'Instagram account unavailable';
+    END IF;
+    IF setting.enabled AND NOT EXISTS (SELECT 1 FROM private.meta_instagram_accounts a WHERE a.id=setting.account_id
+      AND a.user_id=p_user_id AND 'instagram_business_content_publish'=ANY(a.permissions)) THEN
+      RAISE EXCEPTION 'Instagram publishing permission unavailable';
+    END IF;
+    INSERT INTO private.meta_publish_automation(user_id,account_id,enabled,image_media_type,video_media_type,delay_minutes,caption_template,updated_at)
+    VALUES (p_user_id,setting.account_id,setting.enabled,setting.image_media_type,setting.video_media_type,
+      setting.delay_minutes,coalesce(setting.caption_template,''),now())
+    ON CONFLICT (user_id,account_id) DO UPDATE SET enabled=EXCLUDED.enabled,
+      image_media_type=EXCLUDED.image_media_type,video_media_type=EXCLUDED.video_media_type,
+      delay_minutes=EXCLUDED.delay_minutes,caption_template=EXCLUDED.caption_template,updated_at=now();
+  END LOOP;
+END; $$;
+
 CREATE OR REPLACE FUNCTION private.enqueue_meta_publish_automation()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
@@ -117,4 +161,6 @@ REVOKE ALL ON FUNCTION public.get_meta_publish_automation(uuid) FROM PUBLIC, ano
 REVOKE ALL ON FUNCTION public.save_meta_publish_automation(uuid, uuid, boolean, text, text, integer, text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.get_meta_publish_automation(uuid) TO service_role;
 GRANT EXECUTE ON FUNCTION public.save_meta_publish_automation(uuid, uuid, boolean, text, text, integer, text) TO service_role;
+REVOKE ALL ON FUNCTION public.save_meta_publish_automation_batch(uuid, jsonb) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.save_meta_publish_automation_batch(uuid, jsonb) TO service_role;
 REVOKE ALL ON FUNCTION private.enqueue_meta_publish_automation() FROM PUBLIC, anon, authenticated;
