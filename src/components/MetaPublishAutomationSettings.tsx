@@ -13,6 +13,10 @@ export function MetaPublishAutomationSettings({ accounts, accountsLoaded }: { ac
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const availableAccounts = accounts.filter(account => account.permissions?.includes('instagram_business_content_publish'));
+  const invalidRules = availableAccounts.filter(account => {
+    const rule = settings.find(item => item.account_id === account.id);
+    return rule?.enabled && !rule.image_media_type && !rule.video_media_type;
+  });
 
   useEffect(() => {
     let active = true;
@@ -29,7 +33,10 @@ export function MetaPublishAutomationSettings({ accounts, accountsLoaded }: { ac
     setSettings(previous => availableAccounts.map(account => previous.find(rule => rule.account_id === account.id) || emptyRule(account.id)));
   }, [accounts, accountsLoaded, loaded]);
 
-  const update = (accountId: string, patch: Partial<MetaPublishAutomation>) => setSettings(previous => previous.map(rule => rule.account_id === accountId ? { ...rule, ...patch } : rule));
+  const update = (accountId: string, patch: Partial<MetaPublishAutomation>) => {
+    setSettings(previous => previous.map(rule => rule.account_id === accountId ? { ...rule, ...patch } : rule));
+    setError(''); setMessage('');
+  };
   const save = async (event: React.FormEvent) => {
     event.preventDefault(); setBusy(true); setMessage(''); setError('');
     try {
@@ -62,7 +69,8 @@ export function MetaPublishAutomationSettings({ accounts, accountsLoaded }: { ac
         </fieldset>;
       })}
     </div>
+    {invalidRules.length > 0 && <p role="alert" className="text-xs text-amber-200">Choose an image or video format for each enabled account: {invalidRules.map(account => `@${account.username}`).join(', ')}.</p>}
     {error && <p role="alert" className="text-xs text-red-300">{error}</p>}{message && <p role="status" className="text-xs text-emerald-300">{message}</p>}
-    <button type="submit" disabled={!loaded || busy || !availableAccounts.length} className="flex items-center justify-center gap-2 rounded-lg border border-white/10 bg-white/[0.06] px-3 py-2 text-xs font-medium text-gray-200 disabled:opacity-50">{busy ? <LoaderCircle size={14} className="animate-spin" /> : null}Save automation</button>
+    <button type="submit" disabled={!loaded || busy || !availableAccounts.length || invalidRules.length > 0} className="flex items-center justify-center gap-2 rounded-lg border border-white/10 bg-white/[0.06] px-3 py-2 text-xs font-medium text-gray-200 disabled:opacity-50">{busy ? <LoaderCircle size={14} className="animate-spin" /> : null}Save automation</button>
   </form>;
 }
