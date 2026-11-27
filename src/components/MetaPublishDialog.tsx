@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { CalendarClock, Check, Instagram, LoaderCircle, X } from 'lucide-react';
 import type { GeneratedMedia } from '../types';
-import { galleryVideoDuration } from '../lib/video/mediaDuration';
+import { readVideoDuration } from '../lib/video/mediaDuration';
 import { createMetaPublishJob, listMetaAccounts, type MetaInstagramAccount, type MetaPublishJob } from '../services/metaAccounts';
 
 const localDateTime = (date: Date) => {
@@ -34,7 +34,7 @@ export function MetaPublishDialog({ media }: { media: GeneratedMedia; key?: stri
     let active = true;
     setDetectedVideoSeconds(undefined);
     setCheckingVideoDuration(true);
-    void galleryVideoDuration(media).then(duration => {
+    void readVideoDuration(media.url).then(duration => {
       if (active && duration && Number.isFinite(duration) && duration > 0) setDetectedVideoSeconds(duration);
     }).finally(() => { if (active) setCheckingVideoDuration(false); });
     return () => { active = false; };
