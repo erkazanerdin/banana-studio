@@ -1,5 +1,6 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { applyCors, createServiceRoleClient, requireUser } from '../_lib/auth.js';
+import { cleanupPreparedImage } from '../_lib/metaPublisher.js';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   applyCors(res); res.setHeader('Cache-Control', 'private, no-store');
@@ -35,6 +36,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const { data, error } = await db.rpc('cancel_meta_publish_job', { p_user_id: user.id, p_id: body.id });
     if (error) return res.status(503).json({ error: 'Scheduled post could not be cancelled.' });
     if (data !== true) return res.status(409).json({ error: 'This post is already being published or has finished.' });
+    await cleanupPreparedImage(db, body.id);
     return res.status(200).json({ ok: true });
   }
   const { generationId, mediaType, caption, scheduledAt } = body || {};
