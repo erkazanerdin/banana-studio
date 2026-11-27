@@ -23,6 +23,11 @@ const start = async () => {
       <p>This deployment needs its own workspace configuration. Follow the self-hosting guide to connect your Supabase project and server API keys.</p>
       <p>Provider keys belong on your server. Never paste them into a browser console or a public configuration field.</p>
       <a href="https://github.com/orkunisitmak/banana-studio#self-hosting" style={{ color: '#b5e92a' }}>Open the setup guide</a>
+      <div style={{ marginTop: 24 }}>
+        <button type="button" onClick={() => void start()} style={{ border: '1px solid #49515d', borderRadius: 8, padding: '10px 16px', color: '#f3f4f6', background: '#161b22', cursor: 'pointer' }}>
+          Retry workspace connection
+        </button>
+      </div>
     </main>);
   }
 };
