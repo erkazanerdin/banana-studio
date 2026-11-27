@@ -63,19 +63,53 @@ export async function auditPublicRelease(root, { history = false } = {}) {
     const historicNames=execFileSync('git',['log','--all','--name-only','--format=','-z'],{cwd:root,encoding:'utf8'}).split('\0').map(name=>name.trim()).filter(Boolean);
     for(const name of new Set(historicNames))findings.push(...inspectContent(name,Buffer.alloc(0)).filter(f=>['private-file','tracked-build-product'].includes(f.rule)).map(f=>({...f,history:true})));
     const objects = execFileSync('git', ['rev-list', '--objects', '--all'], { cwd: root, encoding: 'utf8' }).trim().split('\n').filter(Boolean);
+    const objectNames = new Map(objects.map(line => {
+      const split = line.indexOf(' ');
+      return [line.slice(0, split), line.slice(split + 1)];
+    }));
     // Batch object metadata first; trees/commits are not executable source data.
     const metadata = execFileSync('git', ['cat-file', '--batch-check=%(objectname) %(objecttype) %(objectsize)'], {
       cwd: root, input: objects.map(line => line.split(' ')[0]).join('\n') + '\n', encoding: 'utf8', maxBuffer: 32 * 1024 * 1024,
     }).trim().split('\n');
+    // Read history blobs in bounded batches. Spawning one git process per blob
+    // makes this release gate take minutes on ordinary repositories.
+    let batch = [];
+    let batchBytes = 0;
+    const inspectBatch = () => {
+      if (!batch.length) return;
+      const output = execFileSync('git', ['cat-file', '--batch'], {
+        cwd: root,
+        input: batch.map(blob => blob.oid).join('\n') + '\n',
+        maxBuffer: 72 * 1024 * 1024,
+      });
+      let offset = 0;
+      for (const blob of batch) {
+        const headerEnd = output.indexOf(10, offset);
+        if (headerEnd < 0) throw new Error('Invalid git batch response.');
+        const header = output.toString('utf8', offset, headerEnd).split(' ');
+        const size = Number(header[2]);
+        if (header[0] !== blob.oid || header[1] !== 'blob' || size !== blob.size) throw new Error('Unexpected git batch object.');
+        const contentStart = headerEnd + 1;
+        const contentEnd = contentStart + size;
+        if (contentEnd >= output.length || output[contentEnd] !== 10) throw new Error('Truncated git batch response.');
+        findings.push(...inspectContent(blob.name, output.subarray(contentStart, contentEnd)).map(finding => ({ ...finding, object: blob.oid })));
+        historyBlobs++;
+        offset = contentEnd + 1;
+      }
+      batch = [];
+      batchBytes = 0;
+    };
     for (const item of metadata) {
-      const [oid, type, size] = item.split(' ');
+      const [oid, type, rawSize] = item.split(' ');
       if (type !== 'blob') continue;
-      const name = objects.find(line => line.startsWith(oid + ' '))?.slice(oid.length + 1) || oid;
-      if (Number(size) > 20 * 1024 * 1024) { findings.push({ path: name, object: oid, rule: 'oversized-history-object' }); continue; }
-      const bytes = execFileSync('git', ['cat-file', 'blob', oid], { cwd: root, maxBuffer: 21 * 1024 * 1024 });
-      findings.push(...inspectContent(name, bytes).map(finding => ({ ...finding, object: oid })));
-      historyBlobs++;
+      const size = Number(rawSize);
+      const name = objectNames.get(oid) || oid;
+      if (size > 20 * 1024 * 1024) { findings.push({ path: name, object: oid, rule: 'oversized-history-object' }); continue; }
+      if (batch.length && batchBytes + size > 64 * 1024 * 1024) inspectBatch();
+      batch.push({ oid, name, size });
+      batchBytes += size;
     }
+    inspectBatch();
   }
   return { ok: findings.length === 0, files: files.length, historyBlobs, findings };
 }
