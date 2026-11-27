@@ -1,6 +1,6 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { applyCors, createServiceRoleClient, requireUser } from '../_lib/auth.js';
-import { cleanupPreparedImage } from '../_lib/metaPublisher.js';
+import { cleanupPreparedImage } from '../_lib/metaMediaCleanup.js';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   applyCors(res); res.setHeader('Cache-Control', 'private, no-store');

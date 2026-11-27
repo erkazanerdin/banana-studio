@@ -1,7 +1,8 @@
 import { randomUUID, timingSafeEqual } from 'node:crypto';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { createServiceRoleClient } from '../_lib/auth.js';
-import { cleanupPreparedImage, ensurePublishContainer, hasPublishCapacity, MetaPublishError, publishReadyContainer, resolveMetaToken } from '../_lib/metaPublisher.js';
+import { cleanupPreparedImage } from '../_lib/metaMediaCleanup.js';
+import { ensurePublishContainer, hasPublishCapacity, MetaPublishError, publishReadyContainer, resolveMetaToken } from '../_lib/metaPublisher.js';
 
 export const config = { maxDuration: 60 };
 const update = (db: any, id: string, status: 'scheduled'|'failed', error: string, retry?: number) => db.rpc('update_meta_publish_job', {

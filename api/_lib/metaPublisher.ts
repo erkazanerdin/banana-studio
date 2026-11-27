@@ -140,7 +140,3 @@ export async function publishReadyContainer(db: any, job: any, token: string, co
   if (error) throw new MetaPublishError('Published status could not be saved.', 503);
   return 'completed';
 }
-
-export async function cleanupPreparedImage(db: any, jobId: string) {
-  await db.storage.from('media').remove([`meta-publish/${jobId}.jpg`]).catch(() => undefined);
-}
