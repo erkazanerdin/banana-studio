@@ -47,7 +47,7 @@ Web dağıtımı, masaüstü ikilisini tarayıcıda çalıştırmak değildir: b
 
 ### Masaüstü çalışma alanını web'e taşıma
 
-Masaüstünde **AI settings → Workspace transfer → Export workspace archive** ile tamamlanmış galeri öğelerini, klasörleri, şablonları, kayıtlı referansları ve People kayıtlarını medya dosyalarıyla birlikte ZIP arşivine aktar. Web çalışma alanında aynı **AI settings → Workspace transfer** bölümünden arşivi içe aktar. Arşiv 1,5 GB ile sınırlıdır; tamamlanmamış üretimler, sağlayıcı anahtarları ve Meta hesap bağlantıları aktarılmaz. Bu bilgiler güvenlik nedeniyle her hedef çalışma alanında ayrı yapılandırılır. İçe aktarma öğeleri sırayla kaydeder; bir hata kısmi aktarım bırakırsa aynı arşivi yeniden seçerek devam et.
+Masaüstünde **AI settings → Workspace transfer → Export workspace archive** ile tamamlanmış galeri öğelerini, klasörleri, şablonları, kayıtlı referansları ve People kayıtlarını medya dosyalarıyla birlikte ZIP arşivine aktar. Web çalışma alanında aynı **AI settings → Workspace transfer** bölümünden arşivi içe aktar. Sağlayıcı yönlendirme tercihleri de taşınır; webde bulunmayan Codex/ChatGPT plan rotası dışarıda kalır. Arşiv 1,5 GB ile sınırlıdır; tamamlanmamış üretimler, sağlayıcı anahtarları ve Meta hesap bağlantıları aktarılmaz. Bu bilgiler güvenlik nedeniyle her hedef çalışma alanında ayrı yapılandırılır. İçe aktarma öğeleri sırayla kaydeder; bir hata kısmi aktarım bırakırsa aynı arşivi yeniden seçerek devam et.
 
 ## Doğrulama
 

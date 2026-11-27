@@ -8,6 +8,8 @@ import {
 import { getCurrentUserId } from './authService';
 import type { GeneratedMedia, Folder, SavedPerson, SavedReferenceImage, Template } from '../types';
 import { WORKSPACE_IMPORTED_EVENT } from '../lib/workspaceTransferEvents';
+import { MODEL_ROUTES, type ProviderChoice } from '../lib/providers';
+import { getProviderPreferences, saveProviderPreference } from './providerRouting';
 
 const ARCHIVE_FILE = 'banana-studio-workspace.json';
 const ASSETS_DIR = 'assets';
@@ -20,6 +22,7 @@ type TransferBundle = {
   format: 'banana-studio-workspace'; version: 1; archiveId: string; createdAt: string;
   folders: Folder[]; generations: GeneratedMedia[]; templates: Template[];
   referenceGallery: SavedReferenceImage[]; savedPeople: SavedPerson[];
+  providerPreferences?: Record<string, ProviderChoice>;
 };
 
 const isAssetRef = (value: unknown): value is AssetRef => !!value && typeof value === 'object'
@@ -69,8 +72,8 @@ export type TransferSummary = { generations: number; folders: number; templates:
 
 export async function exportLocalWorkspace(onProgress?: (progress: TransferProgress) => void): Promise<void> {
   if (!isLocalWorkspace()) throw new Error('Open the desktop workspace to create an export archive.');
-  const [allMedia, folders, templates, referenceGallery, peopleSummary] = await Promise.all([
-    getImages(), getFolders(), getTemplates(), getReferenceGallery(), getSavedPeople(),
+  const [allMedia, folders, templates, referenceGallery, peopleSummary, savedProviderPreferences] = await Promise.all([
+    getImages(), getFolders(), getTemplates(), getReferenceGallery(), getSavedPeople(), getProviderPreferences(),
   ]);
   const generations = allMedia.filter(item => item.status === 'completed' && !!item.url);
   const savedPeople: SavedPerson[] = [];
@@ -102,6 +105,9 @@ export async function exportLocalWorkspace(onProgress?: (progress: TransferProgr
   const bundle: TransferBundle = {
     format: 'banana-studio-workspace', version: 1, archiveId: crypto.randomUUID(), createdAt: new Date().toISOString(),
     folders, generations, templates, referenceGallery, savedPeople,
+    // Credential references never cross workspaces, and Codex CLI is desktop-only.
+    providerPreferences: Object.fromEntries(Object.entries(savedProviderPreferences).filter(([model, provider]) =>
+      !!MODEL_ROUTES[model] && (provider === 'auto' || MODEL_ROUTES[model].includes(provider as any)) && provider !== 'codex')),
   };
   const portable = await replaceAssets(bundle, nextAsset) as TransferBundle;
   zip.file(ARCHIVE_FILE, JSON.stringify(portable));
@@ -187,6 +193,12 @@ export async function importWorkspaceArchive(file: File, onProgress?: (progress:
   if (referencedAssets.size !== assets.length) throw new Error('The workspace archive contains missing or unused media files.');
   const userId = await getCurrentUserId();
   if (!userId) throw new Error('Sign in to the web workspace before importing.');
+  const providerPreferences = manifest.providerPreferences || {};
+  for (const [model, provider] of Object.entries(providerPreferences)) {
+    if (!MODEL_ROUTES[model] || (provider !== 'auto' && (provider === 'codex' || !MODEL_ROUTES[model].includes(provider as any)))) {
+      throw new Error('The archive contains unsupported provider settings.');
+    }
+  }
   const objectUrls: string[] = [];
   const summary: TransferSummary = { generations: 0, folders: 0, templates: 0, references: 0, people: 0 };
   const releaseObjectsFrom = (start: number) => {
@@ -245,6 +257,7 @@ export async function importWorkspaceArchive(file: File, onProgress?: (progress:
       if (!result) throw new Error(`Could not save the ${media.mediaType} “${media.prompt.slice(0, 50)}” to the web workspace.`);
       releaseObjectsFrom(firstObjectUrl); summary.generations++; tick('Importing gallery');
     }
+    for (const [model, provider] of Object.entries(providerPreferences)) await saveProviderPreference(model, provider);
     window.dispatchEvent(new Event(WORKSPACE_IMPORTED_EVENT));
     return summary;
   } catch (error) {

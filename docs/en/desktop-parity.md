@@ -46,7 +46,7 @@ A web deployment does not run the desktop binary in a browser: it needs cloud da
 
 ### Transfer a desktop workspace to web
 
-In the desktop app, choose **AI settings → Workspace transfer → Export workspace archive** to package completed gallery items, folders, templates, saved references and People records with their media. In the web workspace, use the same **AI settings → Workspace transfer** section to import the archive. Archives are limited to 1.5 GB; unfinished generations, provider keys and Meta account connections are excluded. Configure credentials separately in each destination workspace. Import saves records in sequence; if an error leaves a partial import, select the same archive again to continue.
+In the desktop app, choose **AI settings → Workspace transfer → Export workspace archive** to package completed gallery items, folders, templates, saved references and People records with their media. In the web workspace, use the same **AI settings → Workspace transfer** section to import the archive. Provider routing preferences transfer too; the Codex/ChatGPT plan route is excluded because it is unavailable on web. Archives are limited to 1.5 GB; unfinished generations, provider keys and Meta account connections are excluded. Configure credentials separately in each destination workspace. Import saves records in sequence; if an error leaves a partial import, select the same archive again to continue.
 
 ## Verification
 
