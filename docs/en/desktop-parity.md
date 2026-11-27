@@ -44,6 +44,10 @@ The hosted web workspace uses the same React workspace. Image generation and are
 
 A web deployment does not run the desktop binary in a browser: it needs cloud database, storage, API functions and queue configuration. The [web deployment guide](deploy.md) covers each setup step.
 
+### Transfer a desktop workspace to web
+
+In the desktop app, choose **AI settings → Workspace transfer → Export workspace archive** to package completed gallery items, folders, templates, saved references and People records with their media. In the web workspace, use the same **AI settings → Workspace transfer** section to import the archive. Archives are limited to 1.5 GB; unfinished generations, provider keys and Meta account connections are excluded. Configure credentials separately in each destination workspace. Import saves records in sequence; if an error leaves a partial import, select the same archive again to continue.
+
 ## Verification
 
 Shared tests exercise clipboard fallback/duplicate handling, shell messages, Library persistence, thumbnail/source URL refresh, query and storage boundaries, video ranges and durable jobs. Mac and Windows CI run the packaged server through a synthetic image generation and area edit, checking every pixel outside the selection. The provider is mocked; these checks make no paid requests. Windows also tests an isolated Credential Manager entry and removal. Both Mac architectures are built in CI.

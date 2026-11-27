@@ -279,6 +279,9 @@ const persistMediaReference = (url: string | undefined): string | undefined => {
   return path ? getStorageReferenceUrl(path) : url;
 };
 
+/** Store an owned media reference as a stable object URL, without its temporary signature. */
+export const stableMediaReference = (url: string): string => persistMediaReference(url) || url;
+
 const resolveMediaReference = (url: string | undefined): string | undefined => {
   const path = extractStoragePathFromUrl(url);
   return path ? getSignedMediaUrl(path) : url;

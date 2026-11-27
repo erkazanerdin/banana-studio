@@ -45,6 +45,10 @@ Web kurulumu da aynı React çalışma alanını kullanır. Görsel üretimi ve 
 
 Web dağıtımı, masaüstü ikilisini tarayıcıda çalıştırmak değildir: bulut veritabanı, depolama, API sunucusu ve kuyruk yapılandırması ister. [Web dağıtım rehberi](deploy.md) her kurulum adımını açıklar.
 
+### Masaüstü çalışma alanını web'e taşıma
+
+Masaüstünde **AI settings → Workspace transfer → Export workspace archive** ile tamamlanmış galeri öğelerini, klasörleri, şablonları, kayıtlı referansları ve People kayıtlarını medya dosyalarıyla birlikte ZIP arşivine aktar. Web çalışma alanında aynı **AI settings → Workspace transfer** bölümünden arşivi içe aktar. Arşiv 1,5 GB ile sınırlıdır; tamamlanmamış üretimler, sağlayıcı anahtarları ve Meta hesap bağlantıları aktarılmaz. Bu bilgiler güvenlik nedeniyle her hedef çalışma alanında ayrı yapılandırılır. İçe aktarma öğeleri sırayla kaydeder; bir hata kısmi aktarım bırakırsa aynı arşivi yeniden seçerek devam et.
+
 ## Doğrulama
 
 Ortak testler pano görselinin iki koleksiyondan okunmasını, çift eklenmemesini, yerel komutları, Library kalıcılığını, yeniden başlatma sonrası görsel adreslerini, veri erişim sınırlarını, video range ve kalıcı işleri kontrol eder. Mac ve Windows CI paketlenmiş sunucuda sentetik üretim ve alan editi çalıştırır; seçimin dışındaki her pikseli kontrol eder. Sağlayıcı taklit edilir, ücretli istek yapılmaz. Windows'ta test için ayrı bir Credential Manager kaydı eklenip kaldırılır. Mac'in iki işlemci sürümü de CI'da derlenir.
