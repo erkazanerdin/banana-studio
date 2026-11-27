@@ -7,6 +7,7 @@ import {
 } from './storageService';
 import { getCurrentUserId } from './authService';
 import type { GeneratedMedia, Folder, SavedPerson, SavedReferenceImage, Template } from '../types';
+import { WORKSPACE_IMPORTED_EVENT } from '../lib/workspaceTransferEvents';
 
 const ARCHIVE_FILE = 'banana-studio-workspace.json';
 const ASSETS_DIR = 'assets';
@@ -244,9 +245,11 @@ export async function importWorkspaceArchive(file: File, onProgress?: (progress:
       if (!result) throw new Error(`Could not save the ${media.mediaType} “${media.prompt.slice(0, 50)}” to the web workspace.`);
       releaseObjectsFrom(firstObjectUrl); summary.generations++; tick('Importing gallery');
     }
+    window.dispatchEvent(new Event(WORKSPACE_IMPORTED_EVENT));
     return summary;
   } catch (error) {
     const done = Object.values(summary).reduce((sum, amount) => sum + amount, 0);
+    if (done > 0) window.dispatchEvent(new Event(WORKSPACE_IMPORTED_EVENT));
     const cause = error instanceof Error ? error.message : 'The archive could not be imported.';
     throw new Error(done ? `${cause} ${done} items were imported before this error; you can retry the same archive to continue.` : cause);
   } finally {

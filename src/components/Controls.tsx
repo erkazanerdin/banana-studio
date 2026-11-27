@@ -41,6 +41,7 @@ import { updateImageDraftPrompt, validateImageGenerationReferences, getSunburstE
 import { isValidEditRegion } from '../lib/images/imageEditRegion';
 import { MAX_VIDEO_UPLOAD_BYTES, MAX_VIDEO_UPLOAD_MB } from '../lib/references/mediaUploadLimits';
 import { useUnloadWarning } from '../lib/shared/unloadWarning';
+import { WORKSPACE_IMPORTED_EVENT } from '../lib/workspaceTransferEvents';
 import { assignSeedanceFrames, getSeedanceFrameError } from '../lib/video/seedanceFrames';
 import { getYouTubeDraftKey, prepareYouTubeBrainstormDraft, type YouTubeBrainstormPreparation } from '../lib/youtube/youtubeBrainstorm';
 
@@ -510,7 +511,8 @@ export const Controls: React.FC<ControlsProps> = ({
       }
     };
     void loadRefGallery();
-    return () => { cancelled = true; };
+    window.addEventListener(WORKSPACE_IMPORTED_EVENT, loadRefGallery);
+    return () => { cancelled = true; window.removeEventListener(WORKSPACE_IMPORTED_EVENT, loadRefGallery); };
   }, [isRefGalleryOpen]);
 
   // Update gallery dropdown position when opened

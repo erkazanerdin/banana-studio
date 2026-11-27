@@ -6,8 +6,8 @@ import type { GeneratedMedia } from '../../types';
  * `delivered` holds IDs from earlier pages: rows still shown keep the user's
  * edits, and rows removed since then are not brought back by a later page. */
 export const mergeLoadedGalleryHistory = (current: GeneratedMedia[], loaded: GeneratedMedia[], startedAt: number,
-  delivered: ReadonlySet<string> = new Set()): GeneratedMedia[] => {
-  const recent = current.filter(item => item.createdAt >= startedAt);
+  delivered: ReadonlySet<string> = new Set(), preserve: ReadonlySet<string> = new Set()): GeneratedMedia[] => {
+  const recent = current.filter(item => item.createdAt >= startedAt || preserve.has(item.id));
   const ids = new Set(recent.map(item => item.id));
   const shown = new Map(current.map(item => [item.id, item]));
   return [...recent, ...loaded.filter(item => !ids.has(item.id) && (shown.has(item.id) || !delivered.has(item.id)))

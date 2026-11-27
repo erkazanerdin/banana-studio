@@ -33,6 +33,7 @@ import { mergeReconciledGalleryCosts } from './lib/gallery/galleryBillingRefresh
 import { describeMediaCount } from './lib/gallery/deleteConfirmation';
 import { createPromptPreparation } from './lib/prompts/promptPreparation';
 import { resolveTextModelPreferences } from './lib/prompts/textModels';
+import { WORKSPACE_IMPORTED_EVENT } from './lib/workspaceTransferEvents';
 
 const HistoryPanel = React.lazy(() => import('./components/HistoryPanel').then(module => ({ default: module.HistoryPanel })));
 const AdminPanel = React.lazy(() => import('./components/AdminPanel').then(module => ({ default: module.AdminPanel })));
@@ -180,6 +181,7 @@ export const AuthorizedWorkspace: React.FC<{
 
   const [generatedMedia, setGeneratedMedia] = useState<GeneratedMedia[]>([]);
   const generatedMediaRef = useRef<GeneratedMedia[]>([]);
+  const importedGalleryIdsRef = useRef(new Set<string>());
   const lastStaleVideoCheckRef = useRef(new Map<string, number>());
   const checkingStaleVideosRef = useRef(new Set<string>());
   useEffect(() => { generatedMediaRef.current = generatedMedia; }, [generatedMedia]);
@@ -282,7 +284,7 @@ export const AuthorizedWorkspace: React.FC<{
     const mergeHistoryPage = (page: GeneratedMedia[]) => {
       const delivered = deliveredHistoryIds;
       deliveredHistoryIds = new Set([...delivered, ...page.map(item => item.id)]);
-      setGeneratedMedia(current => mergeLoadedGalleryHistory(current, page, historyLoadStartedAt, delivered));
+      setGeneratedMedia(current => mergeLoadedGalleryHistory(current, page, historyLoadStartedAt, delivered, importedGalleryIdsRef.current));
     };
     setIsInitialGalleryLoading(true);
     setIsGalleryIndexLoading(true);
@@ -386,6 +388,35 @@ export const AuthorizedWorkspace: React.FC<{
     return () => {
       cancelled = true;
     };
+  }, [isAuthenticated]);
+
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    let cancelled = false;
+    const refreshImportedWorkspace = () => {
+      const startedAt = Date.now();
+      void workspaceStorage.getImages().then(rows => {
+        if (cancelled) return;
+        const imported = rows.map(normalizeStoredMedia);
+        imported.forEach(item => importedGalleryIdsRef.current.add(item.id));
+        // Imported rows can be older than a gallery snapshot started before the import.
+        setGeneratedMedia(current => mergeLoadedGalleryHistory(current, imported, startedAt, new Set(), importedGalleryIdsRef.current));
+      }).catch(error => console.error('Imported gallery could not be refreshed:', error));
+      void workspaceStorage.getTemplates().then(rows => {
+        if (cancelled || !rows) return;
+        setTemplates(rows.map(template => ({
+          ...template,
+          config: {
+            ...template.config,
+            imageModel: resolveImageModel((template.config as any)?.imageModel),
+            videoOperation: (template.config as any)?.videoOperation || 'generate',
+            videoPromptExpansionMode: (template.config as any)?.videoPromptExpansionMode || 'balanced',
+          },
+        })));
+      }).catch(error => console.error('Imported templates could not be refreshed:', error));
+    };
+    window.addEventListener(WORKSPACE_IMPORTED_EVENT, refreshImportedWorkspace);
+    return () => { cancelled = true; window.removeEventListener(WORKSPACE_IMPORTED_EVENT, refreshImportedWorkspace); };
   }, [isAuthenticated]);
 
   // A different tab/device may still be submitting the video and renewing its

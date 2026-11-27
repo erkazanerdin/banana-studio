@@ -40,6 +40,7 @@ import { fetchMediaBlob, shouldOpenDownloadFallback } from '../lib/gallery/media
 import { galleryCardLabel, isCardActivationKey } from '../lib/gallery/cardKeyboard';
 import { getGalleryAspectRatio, getGalleryCardStyle, getGallerySwipeDirection, isGalleryDismissSwipe, getNavigableGalleryMedia, type GallerySwipeStart } from './galleryPresentation';
 import { GALLERY_DRAG_TYPE, GALLERY_DRAG_ID, GALLERY_DRAG_MEDIA_IDS, getDraggedMediaIds, readGalleryDragPayload, getMediaIdsForMove, canMoveGalleryFolder, type GalleryDragPayload } from './galleryDragDrop';
+import { WORKSPACE_IMPORTED_EVENT } from '../lib/workspaceTransferEvents';
 
 const GalleryImageEditor = React.lazy(() => import('./GalleryImageEditor').then(module => ({ default: module.GalleryImageEditor })));
 const ImageCompareDialog = React.lazy(() => import('./ImageCompareDialog').then(module => ({ default: module.ImageCompareDialog })));
@@ -1110,7 +1111,8 @@ export const Gallery: React.FC<GalleryProps> = ({
 
   useEffect(() => {
     refreshFolders();
-    return () => { folderRequestRef.current++; };
+    window.addEventListener(WORKSPACE_IMPORTED_EVENT, refreshFolders);
+    return () => { window.removeEventListener(WORKSPACE_IMPORTED_EVENT, refreshFolders); folderRequestRef.current++; };
   }, [refreshFolders]);
 
   // Reset pagination when folder changes

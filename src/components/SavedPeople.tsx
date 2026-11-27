@@ -4,6 +4,7 @@ import { ArrowLeft, Check, Globe2, ImagePlus, Loader2, Pencil, Plus, Trash2, Use
 import { SavedVisibilityControl } from './SavedVisibilityControl';
 import type { GenerationConfig, ReferenceImage, SavedPerson, SavedPersonSummary, SavedReferenceImage } from '../types';
 import { getSavedPeople, getSavedPeopleCovers, getSavedPerson, removeSavedPerson, savePerson } from '../services/storageService';
+import { WORKSPACE_IMPORTED_EVENT } from '../lib/workspaceTransferEvents';
 
 export type SavedPersonSeed = { groupId: number; savedPersonId?: string; name: string; photos: SavedPerson['photos']; isMe: boolean };
 
@@ -40,6 +41,11 @@ export const SavedPeople: React.FC<{
     const controller = new AbortController();
     mounted.current = true; lifetime.current = controller.signal;
     return () => { mounted.current = false; controller.abort(); };
+  }, []);
+  useEffect(() => {
+    const reloadImportedPeople = () => setReload(value => value + 1);
+    window.addEventListener(WORKSPACE_IMPORTED_EVENT, reloadImportedPeople);
+    return () => window.removeEventListener(WORKSPACE_IMPORTED_EVENT, reloadImportedPeople);
   }, []);
   useEffect(() => {
     const controller = new AbortController();
