@@ -132,7 +132,7 @@ OpenRouter Seedance currently supports text, first/last frames and image referen
 
 ## How it is built
 
-The shared interface is **React + TypeScript + Vite**. The native Mac shell uses **AppKit + WKWebView**, bundles a **Node.js** server, saves to **SQLite + local files**, keeps credentials in **Keychain** and updates through **Sparkle**. Windows uses **WinForms + WebView2**, the same Node/SQLite workspace and **Windows Credential Manager**. The hosted web version uses **Vercel Functions / Queues / Cron** and **Supabase Postgres / Auth / private Storage**, with Google sign-in.
+The shared interface is **React + TypeScript + Vite**. The native Mac shell uses **AppKit + WKWebView**, bundles a **Node.js** server, saves to **SQLite + local files**, keeps credentials in **Keychain** and updates through **Sparkle**. Windows uses **WinForms + WebView2**, the same Node/SQLite workspace and **Windows Credential Manager**. The hosted web version uses **Vercel Functions / Queues** and **Supabase Postgres / Auth / private Storage / Cron**, with Google sign-in.
 
 Selected prompts and references go to the provider handling the task. Desktop and web galleries are separate; the desktop apps have no automatic cloud sync. [Data boundaries](SECURITY.md) · [Architecture and developer setup](docs/en/development.md) · [Release procedure](docs/RELEASING.md)
 
@@ -140,7 +140,7 @@ Selected prompts and references go to the provider handling the task. Desktop an
 
 ## Deploy your own web workspace
 
-Want a browser workspace for Windows, Mac, mobile and your team? Fork the repository, create your own Supabase project and deploy the fork to Vercel. Add your Supabase configuration and the provider-key encryption secret, configure Google sign-in and activate the first administrator. Each user can save their own provider keys; workspace-wide provider keys remain optional server environment variables. The one-minute Cron schedule requires a Vercel plan that supports it; the frontend alone is insufficient.
+Want a browser workspace for Windows, Mac, mobile and your team? Fork the repository, create your own Supabase project and deploy the fork to Vercel. Add your Supabase configuration and the provider-key encryption secret, configure Google sign-in and activate the first administrator. Each user can save their own provider keys; workspace-wide provider keys remain optional server environment variables. Configure Supabase Cron to call the protected recovery and publishing endpoints every minute; the frontend alone is insufficient. See the [deployment guide](docs/en/deploy.md#5a-configure-the-free-plan-scheduler).
 
 The tutorial includes a browser-only SQL Editor route, the required variable table, verification checkpoints and troubleshooting. No existing Banana Studio database or personal account is included.
 

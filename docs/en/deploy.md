@@ -12,13 +12,11 @@ You can follow the main path entirely in a browser. “Deploy” means publishin
 | --- | --- |
 | [GitHub](https://github.com) | Your copy of the source code |
 | [Supabase](https://supabase.com/dashboard) | Database, Google sign-in and private media storage |
-| [Vercel](https://vercel.com) | Website, backend functions, queue and scheduled job recovery |
+| [Vercel](https://vercel.com) | Website, backend functions and queue |
 | [Google Cloud](https://console.cloud.google.com) | OAuth credentials for signing in with Google |
 | Your chosen AI providers | Generation and text assistance; [key table](models.md) |
 
-**Hosting requirement:** the checked-in [Vercel configuration](../../vercel.json) runs a recovery Cron every minute. Use a plan that supports one-minute Cron jobs, currently Pro or Enterprise. Hobby rejects this schedule. Queues also need to be available for your project. See [Cron limits](https://vercel.com/docs/cron-jobs/usage-and-pricing) and [Queues](https://vercel.com/docs/queues). AI API usage, hosting and storage have their own service charges. For personal Mac use without hosting, choose the [standalone app](desktop.md).
-
-Do not delete the Cron or queue configuration just to get a green frontend deployment. They are part of the supported OpenAI image-job recovery flow.
+**Free-plan hosting:** Vercel Hobby rejects Cron schedules that run more than once per day. This repository keeps its queue trigger on Vercel and uses [Supabase Cron](https://supabase.com/docs/guides/cron) for the one-minute image-job recovery and Meta publishing sweeps. The Supabase project must have Cron, `pg_net` and Vault available. AI API usage, hosting and storage may have their own charges. For personal Mac use without hosting, choose the [standalone app](desktop.md).
 
 ## 1. Copy the repository
 
@@ -81,7 +79,7 @@ In Vercel, choose **Add New → Project**, connect GitHub if needed, and import 
 | Output directory | `dist` |
 | Node.js | 24.x |
 
-Keep the repository's Functions, Queue trigger and Cron configuration. A static-only host or uploading `dist/` alone does not provide this application's backend.
+Keep the repository's Functions and Queue trigger. A static-only host or uploading `dist/` alone does not provide this application's backend. Configure the free-plan scheduler in the next step.
 
 ## 5. Add server environment variables
 
@@ -110,6 +108,30 @@ An environment variable is a named setting supplied to the application by Vercel
 The Supabase Connect dialog and **Settings → API Keys** provide the project credentials. Keep the backend secret/service-role credential server-only. The app deliberately returns only the project origin and publishable key to its frontend. See [Supabase key types](https://supabase.com/docs/guides/getting-started/api-keys).
 
 Generate `BANANA_USER_KEYS_ENCRYPTION_KEY` in a terminal with `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"` and store it in Vercel as a **Secret**. Keep a secure backup; losing it makes saved user keys unreadable. Store provider keys and `CRON_SECRET` as **Secret** environment variables too. Never rename them with a `VITE_` prefix: that prefix exposes values to frontend builds. Workspace provider keys are optional when users add their own. Optional admin billing variables in [.env.example](../../.env.example) are not required to start. See [Vercel environment variables](https://vercel.com/docs/environment-variables).
+
+## 5a. Configure the free-plan scheduler
+
+Supabase Cron calls the two protected Vercel endpoints every minute. In the Supabase Dashboard, open **Integrations → Cron** and ensure **pg_cron**, **pg_net** and **Vault** are enabled. Add two entries in Vault: `banana_studio_app_url` with your Vercel production URL, and `banana_studio_cron_secret` with the same `CRON_SECRET` value you saved in Vercel. Then run the following SQL in **SQL Editor**. The secret stays in Vault and is not included in the SQL or GitHub:
+
+```sql
+select cron.schedule('banana-image-job-sweep', '* * * * *', $$
+  select net.http_post(
+    url := (select decrypted_secret from vault.decrypted_secrets where name = 'banana_studio_app_url') || '/api/image-job-sweep',
+    headers := jsonb_build_object('Authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'banana_studio_cron_secret')),
+    body := '{}'::jsonb
+  );
+$$);
+
+select cron.schedule('banana-meta-publish-sweep', '* * * * *', $$
+  select net.http_post(
+    url := (select decrypted_secret from vault.decrypted_secrets where name = 'banana_studio_app_url') || '/api/meta/publish-sweep',
+    headers := jsonb_build_object('Authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'banana_studio_cron_secret')),
+    body := '{}'::jsonb
+  );
+$$);
+```
+
+Replace both placeholders with your own values before running. To verify runs, inspect **Integrations → Cron → Jobs** or query `cron.job_run_details`; inspect `net._http_response` for HTTP errors. Keep `CRON_SECRET` private in both services. Supabase notes that `pg_net` temporarily stores request headers while a request is queued; restrict database access accordingly.
 
 Select **Deploy**. Note your final address, for example `https://your-workspace.vercel.app`. Later changes to environment variables require a new deployment; saving a value alone does not change an existing deployment. If you also use Preview or Development, configure separate test credentials for those environments.
 
@@ -141,7 +163,7 @@ Use [Supabase's Google setup instructions](https://supabase.com/docs/guides/auth
 
 The publishing Cron also refreshes connected tokens within seven days of expiry, even when no post is due; keep it enabled so scheduled posts remain authorized.
 
-Create a Meta for Developers app, add Instagram API with Instagram Login, and register the exact Vercel callback URL ending in `/api/meta/callback` as its OAuth Redirect URI. In Meta app settings, add a privacy policy URL and set **Data Deletion Request URL** to `https://<your-domain>/api/meta/data-deletion`. The endpoint verifies Meta's signed request, removes the linked Instagram credentials and their publishing jobs, then returns a status link and confirmation code. Add your account as an Instagram tester/app role. Production access to accounts outside your own app roles requires the applicable Advanced Access and App Review approvals. Instagram Login supports professional Business or Creator accounts. Add the Meta variables above in Vercel and redeploy, then connect from AI settings → Instagram accounts. Grant `instagram_business_basic` and `instagram_business_content_publish`. Apply every migration in order, including both multi-account migrations, and enable Vercel Cron. Open a gallery item and select **Schedule Instagram** to plan an image post, Reel or Story for one or more selected accounts in one action. Under **Automatic publishing**, configure image/video formats, delay and caption template separately for each connected account; this starts disabled and future completed generations enter each enabled account's queue. Queued work can be cancelled before publishing. At the scheduled time the web app starts publishing and checks the container until Meta finishes processing. The gallery file remains private; Meta receives time-limited signed access when the job runs. If the connected professional account has a linked Facebook Page that requires Page Publishing Authorization (PPA), complete it with Meta; if that Page requires two-factor authentication, complete that too. Publishing can be rejected even when the token and permissions are correct until those requirements are met.
+Create a Meta for Developers app, add Instagram API with Instagram Login, and register the exact Vercel callback URL ending in `/api/meta/callback` as its OAuth Redirect URI. In Meta app settings, add a privacy policy URL and set **Data Deletion Request URL** to `https://<your-domain>/api/meta/data-deletion`. The endpoint verifies Meta's signed request, removes the linked Instagram credentials and their publishing jobs, then returns a status link and confirmation code. Add your account as an Instagram tester/app role. Production access to accounts outside your own app roles requires the applicable Advanced Access and App Review approvals. Instagram Login supports professional Business or Creator accounts. Add the Meta variables above in Vercel and redeploy, then connect from AI settings → Instagram accounts. Grant `instagram_business_basic` and `instagram_business_content_publish`. Apply every migration in order, including both multi-account migrations, and keep the Supabase Cron jobs enabled. Open a gallery item and select **Schedule Instagram** to plan an image post, Reel or Story for one or more selected accounts in one action. Under **Automatic publishing**, configure image/video formats, delay and caption template separately for each connected account; this starts disabled and future completed generations enter each enabled account's queue. Queued work can be cancelled before publishing. At the scheduled time the web app starts publishing and checks the container until Meta finishes processing. The gallery file remains private; Meta receives time-limited signed access when the job runs. If the connected professional account has a linked Facebook Page that requires Page Publishing Authorization (PPA), complete it with Meta; if that Page requires two-factor authentication, complete that too. Publishing can be rejected even when the token and permissions are correct until those requirements are met.
 
 ## 7. Activate your owner account
 
@@ -161,7 +183,7 @@ The script deliberately refuses its placeholder and unverified/nonexistent accou
 2. Select a configured image model. For example, choose GPT Image 2.5 with your OpenAI key.
 3. Submit one test image with your own prompt. This is a real provider request and uses your provider's balance.
 4. Verify that the result finishes, stays in the gallery after refresh and can be downloaded.
-5. Check that Vercel lists the `banana-image-jobs` queue trigger and the `/api/image-job-sweep` Cron from `vercel.json`.
+5. Check that Vercel lists the `banana-image-jobs` queue trigger. In Supabase Cron, confirm that both `banana-image-job-sweep` and `banana-meta-publish-sweep` run successfully.
 6. If using YouTube, add all keys described in the [YouTube feature table](models.md#video-and-youtube), then test lookup and analysis separately.
 
 Your web workspace is now usable from its URL on Windows, Mac and mobile browsers. It is independent of the standalone desktop database. As its owner, monitor provider usage, storage, backups and hosting limits.
@@ -170,13 +192,13 @@ Your web workspace is now usable from its URL on Windows, Mac and mobile browser
 
 | What you see | Check / next action |
 | --- | --- |
-| Deployment rejects the Cron schedule | Use a Vercel plan with one-minute Cron support. The checked-in schedule is not compatible with Hobby. |
+| Scheduled work does not run | Check both Supabase Cron jobs, Vault secret names, the Vercel `CRON_SECRET`, and `net._http_response` for HTTP errors. |
 | “Workspace setup is required” | Check exact Supabase variable names, the URL and publishable key; redeploy. |
 | Google redirect mismatch | Compare your Google redirect URI with the callback shown in Supabase; compare the app origin with Supabase URL settings. |
 | Google login succeeds, then access is denied | Sign in once, then run the owner bootstrap with that verified email. Later users need invitations. |
 | “Set your verified, lowercase owner email” | Replace the placeholder in the SQL Editor copy, using lowercase and no extra spaces. |
 | Missing provider / rejected model | Match the selected model to the [provider table](models.md); check account credits and model access. |
-| Job remains queued or cannot save | Check the queue, Cron, service-role/server secret setting and Vercel function errors. Keep `media` private and preserve the migration's policies. |
+| Job remains queued or cannot save | Check the Vercel queue trigger, Supabase Cron, service-role/server secret setting and Vercel function errors. Keep `media` private and preserve the migration's policies. |
 | Provider key save fails | Confirm the latest migration is applied and `BANANA_USER_KEYS_ENCRYPTION_KEY` plus `SUPABASE_SERVICE_ROLE_KEY` are set in Vercel. Saving a personal key does not require a redeploy. |
 
 For code-level work, logs and schema changes, continue with the [developer guide](development.md). See [SECURITY.md](../../SECURITY.md) before sharing logs or screenshots. The app's server configuration and [baseline](../../supabase/migrations/20261019123903_banana_studio_baseline.sql) are the source of truth for its required settings.

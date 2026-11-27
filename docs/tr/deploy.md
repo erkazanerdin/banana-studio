@@ -12,13 +12,11 @@ Ana yolu tamamen tarayıcıdan takip edebilirsin. **Deploy**, uygulamayı barın
 | --- | --- |
 | [GitHub](https://github.com) | Kaynak kodun sana ait kopyası |
 | [Supabase](https://supabase.com/dashboard) | Veritabanı, Google girişi ve özel medya depolama |
-| [Vercel](https://vercel.com) | Site, sunucu fonksiyonları, iş kuyruğu ve zamanlanmış iş kurtarma |
+| [Vercel](https://vercel.com) | Site, sunucu fonksiyonları ve iş kuyruğu |
 | [Google Cloud](https://console.cloud.google.com) | Google ile giriş için OAuth bilgileri |
 | Seçtiğin yapay zekâ sağlayıcıları | Üretim ve metin desteği; [anahtar tablosu](models.md) |
 
-**Barındırma gereksinimi:** [Vercel ayarı](../../vercel.json) her dakika bir kurtarma Cron'u çalıştırır. Dakikalık Cron destekleyen bir plan, şu anda Pro veya Enterprise, kullan. Hobby bu zamanlamayı reddeder. Projende Queues özelliği de kullanılabilir olmalıdır. [Cron limitleri](https://vercel.com/docs/cron-jobs/usage-and-pricing) ve [Queues](https://vercel.com/docs/queues) belgelerine bak. API, barındırma ve depolama servislerinin kendi ücretleri vardır. Kişisel Mac kullanımı için barındırma gerektirmeyen [bağımsız uygulamayı](desktop.md) seçebilirsin.
-
-Yalnızca arayüz deploy'u başarılı olsun diye Cron veya kuyruk ayarını kaldırma. Bunlar desteklenen OpenAI görsel işi kurtarma akışının parçalarıdır.
+**Ücretsiz planla barındırma:** Vercel Hobby günde birden sık çalışan Cron zamanlamalarını reddeder. Bu repo iş kuyruğu tetikleyicisini Vercel'de tutar; dakikalık görsel iş kurtarma ve Meta yayın taramalarını [Supabase Cron](https://supabase.com/docs/guides/cron) ile çalıştırır. Supabase projesinde Cron, `pg_net` ve Vault kullanılabilir olmalıdır. Yapay zekâ API kullanımı, barındırma ve depolama ayrıca ücretlendirme doğurabilir. Kişisel Mac kullanımı için barındırma gerektirmeyen [bağımsız uygulamayı](desktop.md) seçebilirsin.
 
 ## 1. Repoyu hesabına kopyala
 
@@ -81,7 +79,7 @@ Vercel'de **Add New → Project** seç, gerekirse GitHub'ı bağla ve **kendi fo
 | Output directory | `dist` |
 | Node.js | 24.x |
 
-Repodaki Functions, Queue trigger ve Cron ayarını koru. Yalnızca statik dosya sunan bir host veya tek başına `dist/` yüklemek sunucu tarafını çalıştırmaz.
+Repodaki Functions ve Queue trigger ayarını koru. Yalnızca statik dosya sunan bir host veya tek başına `dist/` yüklemek sunucu tarafını çalıştırmaz. Bir sonraki adımda ücretsiz plan zamanlayıcısını kur.
 
 ## 5. Sunucu ortam değişkenlerini gir
 
@@ -110,6 +108,30 @@ Ortam değişkeni, Vercel'in uygulamaya verdiği isimli bir ayardır. Kurulum ek
 Supabase Connect penceresi ve **Settings → API Keys** bölümünden bilgileri al. Server secret/service-role anahtarı yalnızca sunucuda kalır. Uygulama arayüze yalnızca proje adresi ve publishable anahtarını verir. [Supabase anahtar türleri](https://supabase.com/docs/guides/getting-started/api-keys).
 
 `BANANA_USER_KEYS_ENCRYPTION_KEY` için terminalde `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"` çalıştırıp değeri Vercel'de **Secret** olarak sakla. Değerin yedeğini güvenli yerde tut; kaybolursa kullanıcıların saklı anahtarları çözülemez. Sağlayıcı anahtarları ve `CRON_SECRET` için de **Secret** kullan. İsimlerin başına `VITE_` ekleme; bu önek değerleri arayüz paketine açar. Workspace sağlayıcı anahtarları isteğe bağlıdır; kullanıcılar kendi anahtarlarını web uygulamasına kaydedebilir. [.env.example](../../.env.example) içindeki isteğe bağlı yönetici faturalama ayarları başlangıç için gerekmez. [Vercel ortam değişkenleri](https://vercel.com/docs/environment-variables).
+
+## 5a. Ücretsiz plan zamanlayıcısını kur
+
+Supabase Cron, korumalı iki Vercel uç noktasını dakikada bir çağırır. Supabase panelinde **Integrations → Cron** bölümünü açıp **pg_cron**, **pg_net** ve **Vault** özelliklerinin açık olduğunu doğrula. Vault'a `banana_studio_app_url` adıyla Vercel production adresini, `banana_studio_cron_secret` adıyla da Vercel'e kaydettiğin aynı `CRON_SECRET` değerini ekle. Ardından aşağıdaki SQL'i **SQL Editor**'da çalıştır. Secret Vault'ta kalır; SQL'e veya GitHub'a eklenmez:
+
+```sql
+select cron.schedule('banana-image-job-sweep', '* * * * *', $$
+  select net.http_post(
+    url := (select decrypted_secret from vault.decrypted_secrets where name = 'banana_studio_app_url') || '/api/image-job-sweep',
+    headers := jsonb_build_object('Authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'banana_studio_cron_secret')),
+    body := '{}'::jsonb
+  );
+$$);
+
+select cron.schedule('banana-meta-publish-sweep', '* * * * *', $$
+  select net.http_post(
+    url := (select decrypted_secret from vault.decrypted_secrets where name = 'banana_studio_app_url') || '/api/meta/publish-sweep',
+    headers := jsonb_build_object('Authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'banana_studio_cron_secret')),
+    body := '{}'::jsonb
+  );
+$$);
+```
+
+Çalıştırmadan önce iki yer tutucuyu kendi değerlerinle değiştir. Kontrol için **Integrations → Cron → Jobs** bölümüne veya `cron.job_run_details` tablosuna bak; HTTP hataları `net._http_response` içinde görünür. `CRON_SECRET` değerini her iki serviste de gizli tut. Supabase, `pg_net` isteği sıradayken başlıkları geçici olarak saklar; veritabanı erişimini buna göre sınırla.
 
 **Deploy** seç. Son adresini not al; örneğin `https://your-workspace.vercel.app`. Daha sonra değişken değiştirirsen yeniden deploy et; yalnızca kaydetmek mevcut yayını değiştirmez. Preview veya Development da kullanacaksan bunlar için ayrı test bilgileri ayarla.
 
@@ -141,7 +163,7 @@ Güncel panel adımları için [Supabase Google rehberi](https://supabase.com/do
 
 Yayın Cron'u, gönderi beklemede olmasa da süresi dolmasına yedi gün kala bağlı token'ları yeniler; planlanmış gönderilerin yetkili kalması için Cron açık olmalı.
 
-Meta for Developers'ta bir uygulama oluştur, Instagram API with Instagram Login ürününü ekle ve OAuth Redirect URI alanına Vercel adresinin `/api/meta/callback` yolunu tam olarak yaz. Meta uygulama ayarlarında bir gizlilik politikası URL'si ve **Data Deletion Request URL** olarak `https://<alan-adın>/api/meta/data-deletion` kaydet. İkinci URL imzalı silme isteğini doğrular, bağlı Instagram kimlik bilgisini ve ona ait yayın kuyruğunu kaldırır, ardından durum bağlantısı ve onay kodu döndürür. Uygulamanın Instagram test kullanıcıları/rollerine hesabını ekle; üretimde başka kişilerin hesaplarına erişim için Meta'nın gerekli Advanced Access ve App Review onaylarını al. Instagram Login profesyonel (Business veya Creator) hesapları içindir. Vercel'e yukarıdaki Meta değişkenlerini ekleyip deploy et; sonra AI settings → Instagram accounts bölümünden bağlan. `instagram_business_basic` ve `instagram_business_content_publish` izinlerini ver. Tüm migration'ları sırasıyla uygula; iki çoklu hesap migration'ını da dahil et ve Vercel Cron'u etkinleştir. Galeride bir görseli açıp **Schedule Instagram** ile gönderi, Reels veya Hikâye'yi seçtiğin bir veya birden fazla hesaba aynı anda zamanlayabilirsin. **Automatic publishing** ayarında her bağlı hesap için görsel/video biçimini, gecikmeyi ve açıklama şablonunu ayrı seç; ayar başlangıçta kapalıdır ve etkin hesapların her birinin kuyruğuna yeni tamamlanan üretimleri ekler. Kuyruktaki işi yayın öncesinde iptal edebilirsin. Web uygulaması yayın zamanında işi başlatır; Meta medyayı işleyene kadar durumunu kontrol eder. Özel galeri dosyası saklı kalır, Meta için zaman sınırlı imzalı erişim kullanılır. Bağlı profesyonel hesabın bir Facebook Sayfası varsa ve bu Sayfa yayın yetkisi (PPA) istiyorsa, Meta üzerinden PPA'yı tamamla; Sayfada iki aşamalı doğrulama zorunluysa hesapta da tamamlanmış olmalı. Bu koşullar sağlanmadığında token ve izinler doğru olsa bile yayın reddedilebilir.
+Meta for Developers'ta bir uygulama oluştur, Instagram API with Instagram Login ürününü ekle ve OAuth Redirect URI alanına Vercel adresinin `/api/meta/callback` yolunu tam olarak yaz. Meta uygulama ayarlarında bir gizlilik politikası URL'si ve **Data Deletion Request URL** olarak `https://<alan-adın>/api/meta/data-deletion` kaydet. İkinci URL imzalı silme isteğini doğrular, bağlı Instagram kimlik bilgisini ve ona ait yayın kuyruğunu kaldırır, ardından durum bağlantısı ve onay kodu döndürür. Uygulamanın Instagram test kullanıcıları/rollerine hesabını ekle; üretimde başka kişilerin hesaplarına erişim için Meta'nın gerekli Advanced Access ve App Review onaylarını al. Instagram Login profesyonel (Business veya Creator) hesapları içindir. Vercel'e yukarıdaki Meta değişkenlerini ekleyip deploy et; sonra AI settings → Instagram accounts bölümünden bağlan. `instagram_business_basic` ve `instagram_business_content_publish` izinlerini ver. Tüm migration'ları sırasıyla uygula; iki çoklu hesap migration'ını da dahil et ve Supabase Cron işlerini etkin bırak. Galeride bir görseli açıp **Schedule Instagram** ile gönderi, Reels veya Hikâye'yi seçtiğin bir veya birden fazla hesaba aynı anda zamanlayabilirsin. **Automatic publishing** ayarında her bağlı hesap için görsel/video biçimini, gecikmeyi ve açıklama şablonunu ayrı seç; ayar başlangıçta kapalıdır ve etkin hesapların her birinin kuyruğuna yeni tamamlanan üretimleri ekler. Kuyruktaki işi yayın öncesinde iptal edebilirsin. Web uygulaması yayın zamanında işi başlatır; Meta medyayı işleyene kadar durumunu kontrol eder. Özel galeri dosyası saklı kalır, Meta için zaman sınırlı imzalı erişim kullanılır. Bağlı profesyonel hesabın bir Facebook Sayfası varsa ve bu Sayfa yayın yetkisi (PPA) istiyorsa, Meta üzerinden PPA'yı tamamla; Sayfada iki aşamalı doğrulama zorunluysa hesapta da tamamlanmış olmalı. Bu koşullar sağlanmadığında token ve izinler doğru olsa bile yayın reddedilebilir.
 
 ## 7. Yönetici hesabını etkinleştir
 
@@ -161,7 +183,7 @@ Script, örnek adresi ve doğrulanmamış/bulunmayan hesapları özellikle redde
 2. Ayarladığın görsel modelini seç; örneğin OpenAI anahtarıyla GPT Image 2.5.
 3. Kendi promptunla tek bir test görseli gönder. Bu gerçek sağlayıcı isteğidir, bakiyenden kullanım yapar.
 4. Sonucun tamamlandığını, sayfayı yenileyince galeride kaldığını ve indirildiğini doğrula.
-5. Vercel'de `vercel.json` içindeki `banana-image-jobs` kuyruk tetikleyicisinin ve `/api/image-job-sweep` Cron'unun göründüğünü kontrol et.
+5. Vercel'de `banana-image-jobs` kuyruk tetikleyicisinin göründüğünü kontrol et. Supabase Cron'da `banana-image-job-sweep` ve `banana-meta-publish-sweep` işlerinin başarıyla çalıştığını doğrula.
 6. YouTube kullanacaksan [özellik tablosundaki](models.md#video-ve-youtube) tüm anahtarları ekle; arama ve analizi ayrı dene.
 
 Web alanın artık adresinden Windows, Mac ve mobil tarayıcılarla kullanılabilir. Bağımsız masaüstü veritabanından ayrıdır. Alan sahibi olarak servis kullanımını, depolamayı, yedekleri ve barındırma limitlerini takip et.
@@ -170,13 +192,13 @@ Web alanın artık adresinden Windows, Mac ve mobil tarayıcılarla kullanılabi
 
 | Gördüğün durum | Kontrol / sonraki adım |
 | --- | --- |
-| Deploy Cron zamanlamasını reddediyor | Dakikalık Cron destekleyen Vercel planı kullan. Repodaki ayar Hobby ile uyumlu değil. |
+| Zamanlanmış işler çalışmıyor | İki Supabase Cron işini, Vault secret adlarını, Vercel'deki `CRON_SECRET` değişkenini ve HTTP hataları için `net._http_response` tablosunu kontrol et. |
 | “Workspace setup is required” | Supabase değişken adlarını, URL'yi ve publishable anahtarını kontrol et; yeniden deploy et. |
 | Google redirect mismatch | Google'daki redirect URI ile Supabase callback'ini; uygulama adresi ile Supabase URL ayarlarını eşleştir. |
 | Google girişi oluyor ama erişim reddediliyor | Bir kez girişten sonra doğrulanmış e-postanla owner bootstrap çalıştır. Diğer kullanıcılar için davet gerekir. |
 | “Set your verified, lowercase owner email” | SQL Editor kopyasında örnek adresi değiştir; küçük harf ve boşluksuz doğru e-posta kullan. |
 | Eksik sağlayıcı / reddedilen model | [Tablodan](models.md) modelin servisini bul; bakiye ve model erişimini kontrol et. |
-| İş kuyrukta kalıyor veya kaydedilemiyor | Kuyruk, Cron, sunucu secret/service-role ayarı ve Vercel fonksiyon hatalarını kontrol et. `media` özel kalsın, migration erişim kuralları korunsun. |
+| İş kuyrukta kalıyor veya kaydedilemiyor | Vercel kuyruk tetikleyicisini, Supabase Cron'u, service-role/sunucu sırrını ve Vercel fonksiyon hatalarını kontrol et. `media` özel kalsın, migration erişim kuralları korunsun. |
 | Provider keys kaydı hata veriyor | Son migration'ın uygulandığını ve `BANANA_USER_KEYS_ENCRYPTION_KEY` ile `SUPABASE_SERVICE_ROLE_KEY` Vercel'de tanımlı olduğunu doğrula. Kişisel anahtar kaydı yeni deploy gerektirmez. |
 
 Kod, log ve şema geliştirme için [geliştirici rehberine](development.md) devam et. Log/ekran görüntüsü paylaşmadan önce [SECURITY.md](../../SECURITY.md) dosyasını oku. Gereken ayarların doğruluk kaynağı uygulamanın sunucu kodu ve [başlangıç şemasıdır](../../supabase/migrations/20261019123903_banana_studio_baseline.sql).

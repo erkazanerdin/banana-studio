@@ -14,7 +14,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const expected = process.env.CRON_SECRET ? Buffer.from(`Bearer ${process.env.CRON_SECRET}`) : null;
   const actual = Buffer.from(typeof req.headers?.authorization === 'string' ? req.headers.authorization : '');
   if (!expected || actual.length !== expected.length || !timingSafeEqual(actual, expected)) return res.status(401).json({ error: 'Unauthorized' });
-  if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });
+  if (req.method !== 'GET' && req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
   if (process.env.VERCEL_ENV && process.env.VERCEL_ENV !== 'production') return res.status(503).json({ error: 'Production scheduler only' });
   const db = createServiceRoleClient(); if (!db) return res.status(503).json({ error: 'Publishing storage unavailable' });
   const { data: refreshAccounts, error: refreshClaimError } = await db.rpc('claim_meta_instagram_token_refreshes', { p_limit: 20 });
