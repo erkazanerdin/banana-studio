@@ -1183,7 +1183,9 @@ export const pollVideoTask = async (
           urls: output,
           actualCostUsd,
           expandedPrompt,
-          duration: providerDuration ?? (isH3Max ? await getMediaDuration(output[0], 'video') ?? undefined : undefined),
+          // Persist the actual duration when the provider omits it. Instagram
+          // scheduling and other duration-aware workflows use this metadata.
+          duration: providerDuration ?? (await getMediaDuration(output[0], 'video') ?? undefined),
         };
       }
       if (data.status === 'FAILED') throw new TerminalVideoTaskError(data.error || 'Video generation failed');
