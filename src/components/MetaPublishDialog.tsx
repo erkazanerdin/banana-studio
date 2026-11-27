@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { CalendarClock, Check, Instagram, LoaderCircle, X } from 'lucide-react';
 import type { GeneratedMedia } from '../types';
+import { galleryVideoDuration } from '../lib/video/mediaDuration';
 import { createMetaPublishJob, listMetaAccounts, type MetaInstagramAccount, type MetaPublishJob } from '../services/metaAccounts';
 
 const localDateTime = (date: Date) => {
@@ -15,10 +16,12 @@ export function MetaPublishDialog({ media }: { media: GeneratedMedia; key?: stri
   const [mediaType, setMediaType] = useState<MetaPublishJob['media_type']>(media.mediaType === 'video' ? 'REEL' : 'POST');
   const [caption, setCaption] = useState('');
   const [scheduledAt, setScheduledAt] = useState(() => localDateTime(new Date(Date.now() + 15 * 60_000)));
+  const [detectedVideoSeconds, setDetectedVideoSeconds] = useState<number>();
+  const [checkingVideoDuration, setCheckingVideoDuration] = useState(false);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState('');
-  const videoSeconds = Number(media.videoOutputDuration);
+  const videoSeconds = Number(media.videoOutputDuration || detectedVideoSeconds);
   const hasVideoDuration = media.mediaType === 'video' && Number.isFinite(videoSeconds) && videoSeconds > 0;
   const videoSizeBytes = Number(media.videoOutputSizeBytes);
   const hasVideoSize = media.mediaType === 'video' && Number.isFinite(videoSizeBytes) && videoSizeBytes > 0;
@@ -26,6 +29,16 @@ export function MetaPublishDialog({ media }: { media: GeneratedMedia; key?: stri
   const supportsStory = (!hasVideoDuration || (videoSeconds >= 3 && videoSeconds <= 60)) && (!hasVideoSize || videoSizeBytes <= 100 * 1024 * 1024);
   const supportsReel = (!hasVideoDuration || (videoSeconds >= 3 && videoSeconds <= 900)) && (!hasVideoSize || videoSizeBytes <= 1024 * 1024 * 1024);
   const publishAccounts = accounts.filter(account => account.permissions?.includes('instagram_business_content_publish'));
+  useEffect(() => {
+    if (!open || media.mediaType !== 'video' || Number(media.videoOutputDuration) > 0) return;
+    let active = true;
+    setDetectedVideoSeconds(undefined);
+    setCheckingVideoDuration(true);
+    void galleryVideoDuration(media).then(duration => {
+      if (active && duration && Number.isFinite(duration) && duration > 0) setDetectedVideoSeconds(duration);
+    }).finally(() => { if (active) setCheckingVideoDuration(false); });
+    return () => { active = false; };
+  }, [open, media.id, media.url, media.mediaType, media.videoOutputDuration, media.videoDuration]);
   useEffect(() => { if (open) void listMetaAccounts().then(rows => { setAccounts(rows); setAccountId(current => rows.some(row => row.id === current && row.permissions?.includes('instagram_business_content_publish')) ? current : rows.find(row => row.permissions?.includes('instagram_business_content_publish'))?.id || ''); }).catch(reason => setError((reason as Error).message)); }, [open]);
   const submit = async (event: React.FormEvent) => {
     event.preventDefault(); setBusy(true); setError('');
@@ -33,6 +46,7 @@ export function MetaPublishDialog({ media }: { media: GeneratedMedia; key?: stri
       if (!supportedInstagramVideo) throw new Error('Instagram video publishing requires an MP4 or MOV file.');
       if (media.mediaType === 'video' && mediaType === 'STORY' && hasVideoSize && videoSizeBytes > 100 * 1024 * 1024) throw new Error('Instagram Story videos must be 100 MB or smaller.');
       if (media.mediaType === 'video' && mediaType === 'REEL' && hasVideoSize && videoSizeBytes > 1024 * 1024 * 1024) throw new Error('Instagram Reels must be 1 GB or smaller.');
+      if (media.mediaType === 'video' && !hasVideoDuration) throw new Error('Could not verify this video’s duration. Reload the media and try again before scheduling.');
       if (media.mediaType === 'video' && mediaType === 'STORY' && !supportsStory) throw new Error('Instagram Story videos must be 3 to 60 seconds long.');
       if (media.mediaType === 'video' && mediaType === 'REEL' && !supportsReel) throw new Error('Instagram Reels must be 3 seconds to 15 minutes long.');
       if (!accountId) throw new Error(accounts.length ? 'Reconnect the Instagram account and grant publishing access first.' : 'Connect an Instagram account in AI settings first.');
@@ -50,14 +64,14 @@ export function MetaPublishDialog({ media }: { media: GeneratedMedia; key?: stri
         <div className="flex items-center justify-between"><div><h2 id="meta-publish-title" className="text-lg font-semibold">Schedule Instagram content</h2><p className="mt-1 text-xs text-gray-400">Choose an account, format and publish time.</p></div><button type="button" aria-label="Close" onClick={() => setOpen(false)} className="rounded-lg p-2 text-gray-400 hover:bg-white/5"><X size={18} /></button></div>
         <label className="block space-y-1.5"><span className="text-xs text-gray-300">Instagram account</span><select value={accountId} onChange={event => setAccountId(event.target.value)} required className="w-full rounded-lg border border-gray-700 bg-gray-900 px-3 py-2.5 text-sm">{publishAccounts.length ? publishAccounts.map(account => <option key={account.id} value={account.id}>@{account.username}</option>) : <option value="">{accounts.length ? 'Reconnect and grant publishing access' : 'No connected account'}</option>}</select></label>
         <label className="block space-y-1.5"><span className="text-xs text-gray-300">Format</span><select value={mediaType} onChange={event => { setMediaType(event.target.value as MetaPublishJob['media_type']); setCaption(''); }} className="w-full rounded-lg border border-gray-700 bg-gray-900 px-3 py-2.5 text-sm">{media.mediaType === 'image' ? <><option value="POST">Image post</option><option value="STORY">Story</option></> : <><option value="REEL" disabled={!supportsReel}>Reel{supportsReel ? '' : ' · 3s–15m / 1 GB'}</option><option value="STORY" disabled={!supportsStory}>Story{supportsStory ? '' : ' · 3s–60s / 100 MB'}</option></>}</select></label>
-        {media.mediaType === 'video' && <p className="-mt-2 text-[10px] text-gray-500">{hasVideoSize ? `Saved video: ${(videoSizeBytes / (1024 * 1024)).toFixed(1)} MB.` : 'The server checks the saved video size when scheduling.'} Reels: up to 1 GB · Stories: up to 100 MB.</p>}
+        {media.mediaType === 'video' && <p className="-mt-2 text-[10px] text-gray-500">{hasVideoSize ? `Saved video: ${(videoSizeBytes / (1024 * 1024)).toFixed(1)} MB.` : 'The server checks the saved video size when scheduling.'}{hasVideoDuration ? ` Duration: ${videoSeconds.toFixed(1)} seconds.` : checkingVideoDuration ? ' Checking video duration…' : ' Could not read video duration.'} Reels: 3 seconds–15 minutes, up to 1 GB · Stories: 3–60 seconds, up to 100 MB.</p>}
         {mediaType !== 'STORY' && <label className="block space-y-1.5"><span className="text-xs text-gray-300">Caption</span><textarea value={caption} onChange={event => setCaption(event.target.value)} maxLength={2200} rows={4} placeholder="Write a caption…" className="w-full resize-y rounded-lg border border-gray-700 bg-gray-900 px-3 py-2.5 text-sm placeholder:text-gray-600" /><span className="block text-right text-[10px] text-gray-500">{caption.length}/2200</span></label>}
         <label className="block space-y-1.5"><span className="text-xs text-gray-300">Publish at your local time</span><input type="datetime-local" required min={localDateTime(new Date(Date.now() + 2 * 60_000))} value={scheduledAt} onChange={event => setScheduledAt(event.target.value)} className="w-full rounded-lg border border-gray-700 bg-gray-900 px-3 py-2.5 text-sm [color-scheme:dark]" /></label>
         <p className="text-[11px] leading-relaxed text-gray-500"><Instagram className="mr-1 inline h-3 w-3" />The server sends this to Instagram at the scheduled time. The original media stays in your private gallery.</p>
         {error && <p role="alert" className="text-xs text-red-300">{error}</p>}
         {!supportedInstagramVideo && <p role="alert" className="text-xs text-amber-200">Instagram accepts MP4 or MOV video files. This saved file cannot be scheduled.</p>}
         {media.mediaType === 'video' && hasVideoSize && videoSizeBytes > 1024 * 1024 * 1024 && <p role="alert" className="text-xs text-amber-200">This video exceeds Instagram’s 1 GB Reel limit.</p>}
-        <button type="submit" disabled={busy || !publishAccounts.length || !supportedInstagramVideo || media.mediaType === 'video' && mediaType === 'STORY' && !supportsStory || media.mediaType === 'video' && mediaType === 'REEL' && !supportsReel} className="flex w-full items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-violet-600 to-fuchsia-600 px-3 py-3 text-sm font-semibold disabled:opacity-50">{busy ? <LoaderCircle size={16} className="animate-spin" /> : <CalendarClock size={16} />}Schedule post</button>
+        <button type="submit" disabled={busy || !publishAccounts.length || !supportedInstagramVideo || media.mediaType === 'video' && !hasVideoDuration || media.mediaType === 'video' && mediaType === 'STORY' && !supportsStory || media.mediaType === 'video' && mediaType === 'REEL' && !supportsReel} className="flex w-full items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-violet-600 to-fuchsia-600 px-3 py-3 text-sm font-semibold disabled:opacity-50">{busy ? <LoaderCircle size={16} className="animate-spin" /> : <CalendarClock size={16} />}Schedule post</button>
       </form>
     </div>}
   </>;
