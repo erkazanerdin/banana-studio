@@ -2,6 +2,8 @@
 
 [Kurulum](desktop.md) · [English](../en/desktop-parity.md)
 
+Web kapsamı, masaüstü farkları ve kabul adımları: [Web parite analizi](web-parity-analizi.md).
+
 İki uygulama aynı React derlemesini ve yerel Node/SQLite sunucusunu kullanır. Library, şablonlar, üretim, Enhance, Brainstorm, maske, ilerleme, karşılaştırma ve preview için ayrı Windows arayüzü yoktur.
 
 | İşlem | Mac | Windows |
