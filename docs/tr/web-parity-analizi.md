@@ -16,7 +16,7 @@ Banana Studio; görsel ve video üretimini, yapay zekâ destekli istem geliştir
 | Library ve galeri | People, referans kitaplığı, şablonlar, klasörler, favoriler, arama/filtre, toplu seçim/taşıma, indirme, yakınlaştırma ve karşılaştırma | Ortak arayüz; veriler kullanıcı hesabındaki Supabase ve özel Storage alanında |
 | Yeniden kullanım | Sonucu yeniden üretme, varyasyon alma, düzenlenmiş sonucu kaynakla kıyaslama ve geçmiş ayrıntılarını inceleme | Ortak akışlar; masaüstü verisi web hesabına otomatik aktarılmaz |
 | İş ve maliyet takibi | Üretim ilerlemesi, bildirimler, tamamlanan işler ve saklanan sağlayıcı/maliyet bilgileri | Ortak görünüm; OpenAI görsel işleri için dayanıklı hosted kuyruk, diğer sağlayıcıların görev durumları/polling akışları |
-| Instagram yayınlama | — | Profesyonel hesap bağlama; bir veya daha fazla hesaba görsel gönderi/Hikâye ve video Reels/Hikâye zamanlama; hesap başına ayrı otomatik yayın kuralı, gecikme ve açıklama şablonu; iptal edilebilir kuyruk |
+| Instagram yayınlama | — | Profesyonel hesap bağlama; bir veya daha fazla hesaba görsel gönderi/Hikâye ve video Reels/Hikâye zamanlama; hesap başına ayrı otomatik yayın kuralı, gecikme ve açıklama şablonu; en yakın işleri öne alan sayfalı, iptal edilebilir kuyruk |
 | Paylaşım ve yönetim | Yerel çalışma alanı | Süreli klasör bağlantıları, çok kullanıcılı erişim ve yönetici kontrolleri |
 
 ## Masaüstü ile web arasındaki gerçek farklar
@@ -41,7 +41,7 @@ Banana Studio; görsel ve video üretimini, yapay zekâ destekli istem geliştir
 
 ## Sonraki teknik sıra
 
-1. Boş bir Supabase projesinde tüm migration'ları kronolojik uygula; `20261127213000_meta_publish_multiple_accounts.sql` çoklu hesap zamanlama desteği için son migration'dır.
+1. Boş bir Supabase projesinde tüm migration'ları kronolojik uygula; `20261127214000_meta_publish_queue_pagination.sql` son yayın kuyruğu migration'ıdır.
 2. Google OAuth, sahip/yönetici erişimi, kullanıcı anahtar kasası, özel Storage ve istemci/worker erişim sınırlarını kurulum rehberindeki kontrollerle doğrula.
 3. Webde bir görsel üretimi, korumalı alan editi, bir video üretimi, YouTube araştırması ve Library/galeri tekrar açma akışını gerçek hesapla doğrula.
 4. Meta geliştirme uygulamasına kendi test hesabını ekle; tek ve birden çok hesapla OAuth, manuel zamanlama, iptal, gecikmeli otomatik kuyruk, Reel/Hikâye ve token yenilemeyi ayrı ayrı doğrula.

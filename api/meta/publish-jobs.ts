@@ -8,9 +8,22 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const user = await requireUser(req, res); if (!user) return;
   const db = createServiceRoleClient(); if (!db) return res.status(503).json({ error: 'Publishing storage is unavailable.' });
   if (req.method === 'GET') {
-    const { data, error } = await db.rpc('list_meta_publish_jobs', { p_user_id: user.id });
+    const before = typeof req.query?.before === 'string' ? req.query.before : null;
+    const beforeId = typeof req.query?.beforeId === 'string' ? req.query.beforeId : null;
+    if ((before === null) !== (beforeId === null) || before !== null && (!Number.isFinite(Date.parse(before)) || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(beforeId || ''))) {
+      return res.status(400).json({ error: 'Invalid publishing queue cursor.' });
+    }
+    const { data, error } = await db.rpc('list_meta_publish_jobs_page', {
+      p_user_id: user.id,
+      p_before_scheduled_at: before ? new Date(before).toISOString() : null,
+      p_before_id: beforeId,
+      p_limit: 100,
+    });
     if (error) return res.status(503).json({ error: 'Publishing schedule could not be loaded.' });
-    return res.status(200).json({ jobs: data || [] });
+    const jobs = data || [];
+    const last = jobs.at(-1);
+    const nextCursor = jobs.length === 100 && last ? { scheduledAt: last.scheduled_at, id: last.id } : null;
+    return res.status(200).json({ jobs, nextCursor });
   }
   let body: any;
   try { body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body; }

@@ -47,6 +47,7 @@ Bu uygulamaya ayrılmış boş bir proje kullan. Başlangıç SQL'i sabit adlarl
 11. Meta'dan gelen kullanıcı verisi silme taleplerini hesabın bağlantısını ve planlanmış yayınlarını da kaldırarak karşılamak için [`20261127211000_meta_data_deletion.sql`](../../supabase/migrations/20261127211000_meta_data_deletion.sql) dosyasını çalıştır.
 12. Her Instagram hesabı için ayrı otomatik yayın kuralı kullanmak üzere [`20261127212000_meta_publish_automation_multi_account.sql`](../../supabase/migrations/20261127212000_meta_publish_automation_multi_account.sql) dosyasını önceki migration'ların ardından çalıştır. Bu güncelleme kural tablosunu ve üretim kuyruğunu bağlı hesap başına otomatik yayın destekleyecek şekilde yükseltir.
 13. Aynı gönderiyi, Reels'i veya Hikâye'yi tek işlemde birden fazla hesaba zamanlamak için [`20261127213000_meta_publish_multiple_accounts.sql`](../../supabase/migrations/20261127213000_meta_publish_multiple_accounts.sql) migration'ını çalıştır. Seçilen hesapların yayın işlerini atomik oluşturur.
+14. Zamanlama kuyruğunun tamamında sayfalama için [`20261127214000_meta_publish_queue_pagination.sql`](../../supabase/migrations/20261127214000_meta_publish_queue_pagination.sql) migration'ını çalıştır. Önce yayın zamanı en yakın işleri gösterir, daha ileri tarihli işleri gruplar halinde yükler.
 
 **Kontrol:** SQL başarıyla çalıştı, tablolar var, `media` özel. Geliştiriciler CLI migration yolunu da kullanabilir; migration geçmişini eşleştirmeden aynı şemaya iki yöntemi birden uygulama.
 
