@@ -51,6 +51,7 @@ Use an empty project reserved for this application. The baseline creates tables 
 15. To schedule the same post, Reel or Story to multiple accounts in one action, run [`20261127213000_meta_publish_multiple_accounts.sql`](../../supabase/migrations/20261127213000_meta_publish_multiple_accounts.sql). It creates all selected account jobs atomically.
 16. To page through the full scheduled publishing queue, run [`20261127214000_meta_publish_queue_pagination.sql`](../../supabase/migrations/20261127214000_meta_publish_queue_pagination.sql). The queue starts with the soonest scheduled jobs and loads later jobs in batches.
 17. To distribute worker capacity fairly across connected Instagram accounts, run [`20261127215000_meta_publish_fair_account_claim.sql`](../../supabase/migrations/20261127215000_meta_publish_fair_account_claim.sql). A sweep claims at most one ready job per account and skips accounts with an active publishing lease.
+18. Run [`20261128130000_meta_reel_video_size_limit.sql`](../../supabase/migrations/20261128130000_meta_reel_video_size_limit.sql) to enforce Instagram's 300 MB Reel video limit for both manual and automatic schedules.
 
 **Checkpoint:** SQL Editor reports success, the tables exist, and `media` is private. A CLI-based migration path is also possible for developers; do not apply both methods to the same schema without reconciling migration history.
 

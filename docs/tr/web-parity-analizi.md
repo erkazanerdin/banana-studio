@@ -41,7 +41,7 @@ Banana Studio; görsel ve video üretimini, yapay zekâ destekli istem geliştir
 
 ## Sonraki teknik sıra
 
-1. Boş bir Supabase projesinde tüm migration'ları kronolojik uygula; `20261127215000_meta_publish_fair_account_claim.sql` son yayın kuyruğu migration'ıdır.
+1. Boş bir Supabase projesinde tüm migration'ları kronolojik uygula; `20261128130000_meta_reel_video_size_limit.sql` en son migration'dır.
 2. Google OAuth, sahip/yönetici erişimi, kullanıcı anahtar kasası, özel Storage ve istemci/worker erişim sınırlarını kurulum rehberindeki kontrollerle doğrula.
 3. Webde bir görsel üretimi, korumalı alan editi, bir video üretimi, YouTube araştırması ve Library/galeri tekrar açma akışını gerçek hesapla doğrula.
 4. Meta geliştirme uygulamasına kendi test hesabını ekle; tek ve birden çok hesapla OAuth, manuel zamanlama, iptal, gecikmeli otomatik kuyruk, Reel/Hikâye ve token yenilemeyi ayrı ayrı doğrula.

@@ -56,7 +56,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       'Instagram Reels must be 15 minutes or shorter.',
       'Instagram video publishing requires an MP4 or MOV file.',
       'Instagram Story videos must be 100 MB or smaller.',
-      'Instagram Reels must be 1 GB or smaller.',
+      'Instagram Reels must be 300 MB or smaller.',
     ];
     const message = allowedErrors.find(candidate => error.message?.includes(candidate));
     return res.status(400).json({ error: message || 'The media or schedule is not eligible for publishing.' });
