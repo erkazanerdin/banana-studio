@@ -106,10 +106,10 @@ export async function hasPublishCapacity(job: any, token: string): Promise<boole
   const limit = await request(limitUrl.toString(), { headers: { Authorization: `Bearer ${token}` } }) as { data?: Array<{ quota_usage?: number; config?: { quota_total?: number } }> };
   const quota = limit.data?.[0];
   if (!quota || !Number.isFinite(Number(quota.quota_usage))) throw new MetaPublishError('Instagram publishing quota could not be read.', 502);
-  // This endpoint counts containers and documents quota_total=50 per rolling
-  // 24-hour period; use that value if Meta omits its config object.
+  // Use Meta's reported quota when available. The current publishing guide
+  // documents 100 posts per rolling 24 hours, so keep that as the fallback.
   const configuredTotal = Number(quota.config?.quota_total);
-  const total = Number.isSafeInteger(configuredTotal) && configuredTotal > 0 ? configuredTotal : 50;
+  const total = Number.isSafeInteger(configuredTotal) && configuredTotal > 0 ? configuredTotal : 100;
   return Number(quota.quota_usage) < total;
 }
 
