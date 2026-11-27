@@ -24,7 +24,7 @@ Do not delete the Cron or queue configuration just to get a green frontend deplo
 
 Open [banana-studio](https://github.com/orkunisitmak/banana-studio), click **Fork**, select your GitHub account and create the fork. Keep the source files, `api/`, `supabase/` and `vercel.json` together.
 
-**Checkpoint:** the browser now shows **your account / banana-studio**. You will import this copy into Vercel.
+**Checkpoint:** the browser now shows **your account / banana-studio**. You will import this copy into Vercel. In this workspace, the web clone is on the `web-first` branch; unless you moved it to your own `main` branch, set the Vercel project's **Production Branch** to `web-first`. Deploying the wrong branch publishes the desktop source instead.
 
 ## 2. Create a fresh Supabase project
 
@@ -70,7 +70,7 @@ Select the new Supabase project during `supabase link`. Confirm the dry-run list
 
 ## 4. Import your fork into Vercel
 
-In Vercel, choose **Add New → Project**, connect GitHub if needed, and import **your fork**. Use these settings:
+In Vercel, choose **Add New → Project**, connect GitHub if needed, and import **your fork**. Set **Production Branch** to the branch containing the web clone (`web-first`, or `main` if you moved the web code there). Use these settings:
 
 | Setting | Value |
 | --- | --- |

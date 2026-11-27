@@ -24,7 +24,7 @@ Yalnızca arayüz deploy'u başarılı olsun diye Cron veya kuyruk ayarını kal
 
 [banana-studio](https://github.com/orkunisitmak/banana-studio) sayfasında **Fork** düğmesine bas, GitHub hesabını seç ve kopyayı oluştur. Kaynak kodu, `api/`, `supabase/` ve `vercel.json` dosyalarını birlikte koru.
 
-**Kontrol:** artık adres **senin hesabın / banana-studio** gösteriyor. Vercel'e bu kopyayı bağlayacaksın.
+**Kontrol:** artık adres **senin hesabın / banana-studio** gösteriyor. Vercel'e bu kopyayı bağlayacaksın. Bu çalışma alanındaki web klonu `web-first` dalındadır; kendi deponda `main` dalına taşımadıysan Vercel projesinin **Production Branch** ayarını `web-first` seç. Yanlış dalı deploy edersen masaüstü sürümünün kaynakları yayımlanır.
 
 ## 2. Yeni Supabase projesi oluştur
 
@@ -70,7 +70,7 @@ supabase db push --remote
 
 ## 4. Kopyanı Vercel'e bağla
 
-Vercel'de **Add New → Project** seç, gerekirse GitHub'ı bağla ve **kendi fork'unu** içe aktar. Ayarlar:
+Vercel'de **Add New → Project** seç, gerekirse GitHub'ı bağla ve **kendi fork'unu** içe aktar. **Production Branch** alanında web klonunu içeren dalı seç (`web-first`; web kodunu kendi `main` dalına aldıysan `main`). Ayarlar:
 
 | Ayar | Değer |
 | --- | --- |
