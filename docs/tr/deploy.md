@@ -54,7 +54,18 @@ Bu uygulamaya ayrılmış boş bir proje kullan. Başlangıç SQL'i sabit adlarl
 18. Hem manuel hem otomatik zamanlamada Instagram'ın Reels video boyutu sınırını 300 MB olarak uygulamak için [`20261128130000_meta_reel_video_size_limit.sql`](../../supabase/migrations/20261128130000_meta_reel_video_size_limit.sql) migration'ını çalıştır.
 19. Masaüstü arşivi içe aktarılırken eski medyanın otomatik yayın kuyruğuna eklenmesini önlemek için [`20261128140000_meta_skip_workspace_imports.sql`](../../supabase/migrations/20261128140000_meta_skip_workspace_imports.sql) migration'ını çalıştır.
 
-**Kontrol:** SQL başarıyla çalıştı, tablolar var, `media` özel. Geliştiriciler CLI migration yolunu da kullanabilir; migration geçmişini eşleştirmeden aynı şemaya iki yöntemi birden uygulama.
+**Alternatif: Supabase CLI ile migration'ları uygula.** Repo kökünde CLI oturumunu aç, yeni boş projeye bağlan ve uygulanacak listeyi önce ön izle:
+
+```powershell
+supabase login
+supabase link
+supabase db push --dry-run --remote
+supabase db push --remote
+```
+
+`supabase link` sırasında yeni Supabase projesini seç. Dry-run listesinin bu repodaki migration'larla eşleştiğini doğruladıktan sonra gerçek push'u çalıştır. Sonra **Table Editor**'da tabloları ve **Storage**'da özel `media` alanını kontrol et. SQL Editor yolunu kullandıysan CLI push yapma; iki yöntemi aynı migration geçmişiyle eşleştirmeden karıştırmak şema hatalarına yol açar. Ayrıntılar için [Supabase migration dağıtım rehberi](https://supabase.com/docs/guides/deployment/database-migrations).
+
+**Kontrol:** migration'lar başarıyla uygulandı, tablolar var ve `media` özel.
 
 ## 4. Kopyanı Vercel'e bağla
 

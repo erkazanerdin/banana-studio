@@ -54,7 +54,18 @@ Use an empty project reserved for this application. The baseline creates tables 
 18. Run [`20261128130000_meta_reel_video_size_limit.sql`](../../supabase/migrations/20261128130000_meta_reel_video_size_limit.sql) to enforce Instagram's 300 MB Reel video limit for both manual and automatic schedules.
 19. Run [`20261128140000_meta_skip_workspace_imports.sql`](../../supabase/migrations/20261128140000_meta_skip_workspace_imports.sql) so importing a desktop archive does not enqueue historical media for automatic publishing.
 
-**Checkpoint:** SQL Editor reports success, the tables exist, and `media` is private. A CLI-based migration path is also possible for developers; do not apply both methods to the same schema without reconciling migration history.
+**Alternative: apply migrations with the Supabase CLI.** From the repository root, sign in, link the new empty project, and preview the migration list first:
+
+```powershell
+supabase login
+supabase link
+supabase db push --dry-run --remote
+supabase db push --remote
+```
+
+Select the new Supabase project during `supabase link`. Confirm the dry-run list matches this repository's migrations before running the actual push. Then check the tables in **Table Editor** and confirm `media` is private in **Storage**. If you used the SQL Editor steps above, do not also run the CLI push; mixing both methods without reconciling migration history can cause schema errors. See the [Supabase migration deployment guide](https://supabase.com/docs/guides/deployment/database-migrations).
+
+**Checkpoint:** the migrations applied successfully, the tables exist, and `media` is private.
 
 ## 4. Import your fork into Vercel
 
