@@ -33,20 +33,20 @@ Banana Studio; görsel ve video üretimini, yapay zekâ destekli istem geliştir
 | Aşama | Geçme ölçütü | Mevcut kanıt / açık iş |
 | --- | --- | --- |
 | Ortak işlev paritesi | Görsel, alan editi, video, Enhance, Brainstorm, YouTube, Library, galeri ve yeniden kullanım webde aynı kullanıcı akışlarını sunar | README ve `desktop-parity.md` ortak arayüzü kaydediyor; bu doküman tek başına her akışın etkileşimli kabul testi değildir |
-| Bulut çalışma alanı | Yeni kurulum Google girişi, yetkilendirme, özel medya, hesap anahtarları ve kalıcı kayıtlarıyla çalışır | Vercel/Supabase kurulum kılavuzu ve migration'lar mevcut; bu fork için Supabase projesi yok, canlı kurulum doğrulanmadı |
+| Bulut çalışma alanı | Yeni kurulum Google girişi, yetkilendirme, özel medya, hesap anahtarları ve kalıcı kayıtlarıyla çalışır | Banana Studio için ayrılmış `novasocial` Supabase projesinde 16 migration kronolojik sırayla uygulandı; son üç migration'ın SQL Editor sonuçları da `Success. No rows returned`. Üretim derlemesi başarılı. Yerel `.env.local` Supabase URL/publishable key, rastgele üretilmiş anahtar-kasası şifresi ve Cron sırrıyla yapılandırıldı. Google OAuth ve canlı üretim akışları ayrıca doğrulanmalı |
 | Meta hesap bağlantısı | Instagram Login profesyonel hesabı bağlar, yeniler, listeler ve güvenli şekilde ayırır | API ve migration kodu mevcut; Meta uygulama kimlik bilgileri ve test hesabıyla canlı OAuth doğrulaması bekliyor |
-| Zamanlanmış yayın | Görsel gönderi, Reels ve Hikâye uygun medyayı kuyruğa alır; worker zamanı geldiğinde yayınlar, durumu saklar ve iptali uygular | API, migration ve dakikalık cron kodu mevcut; gerçek Meta token'ı, hesap, Vercel cron/queue ve Supabase olmadan uçtan uca doğrulanmadı |
-| Otomatik yayın | Etkin her hesaba yeni tamamlanan üretim için en fazla bir otomatik iş girer; gecikme/biçim kuralı hesaba özel, kayıt atomik olur | Çoklu hesap migration'ı ve API kodu mevcut; migration bu projede uygulanmadı |
+| Zamanlanmış yayın | Görsel gönderi, Reels ve Hikâye uygun medyayı kuyruğa alır; worker zamanı geldiğinde yayınlar, durumu saklar ve iptali uygular | API, 16 migration ve dakikalık cron kodu mevcut. Gerçek Meta token'ı, hesap ve Vercel cron/queue olmadan uçtan uca doğrulanmadı |
+| Otomatik yayın | Etkin her hesaba yeni tamamlanan üretim için en fazla bir otomatik iş girer; gecikme/biçim kuralı hesaba özel, kayıt atomik olur | Çoklu hesap migration'ı ve API kodu mevcut ve Supabase şemasına uygulandı; canlı Meta hesabıyla doğrulama bekliyor |
 | Meta üretim kabulü | İzin incelemesi, test kullanıcısı, medya biçimi/süre sınırları, quota, token yenileme ve hata toparlama test edilir | Meta App Review/Advanced Access, test hesabı ve canlı ortam ayarları kullanıcı hesabında tamamlanmalı |
 
 ## Sonraki teknik sıra
 
-1. Boş bir Supabase projesinde tüm migration'ları kronolojik uygula; `20261128150000_meta_instagram_token_refresh_sweep.sql` en son migration'dır.
-2. Google OAuth, sahip/yönetici erişimi, kullanıcı anahtar kasası, özel Storage ve istemci/worker erişim sınırlarını kurulum rehberindeki kontrollerle doğrula.
+1. **Tamamlandı:** `novasocial` üzerinde 16 migration kronolojik uygulandı; son migration `20261128150000_meta_instagram_token_refresh_sweep.sql` SQL Editor'da başarıyla tamamlandı.
+2. Vercel projesini kur; sunucuda `SUPABASE_SERVICE_ROLE_KEY`, `BANANA_USER_KEYS_ENCRYPTION_KEY`, `CRON_SECRET`, `APP_URL` ve gerekli Meta/AI sağlayıcı sırlarını yapılandır. Google OAuth, sahip/yönetici erişimi, kullanıcı anahtar kasası, özel Storage ve istemci/worker erişim sınırlarını kurulum rehberindeki kontrollerle doğrula.
 3. Webde bir görsel üretimi, korumalı alan editi, bir video üretimi, YouTube araştırması ve Library/galeri tekrar açma akışını gerçek hesapla doğrula.
 4. Meta geliştirme uygulamasına kendi test hesabını ekle; tek ve birden çok hesapla OAuth, manuel zamanlama, iptal, gecikmeli otomatik kuyruk, Reel/Hikâye ve token yenilemeyi ayrı ayrı doğrula.
 5. Vercel Cron/Queue logları ve Supabase kuyruk durumlarıyla yeniden deneme, mükerrer iş önleme, kota aşımı ve işlev yeniden başlatma senaryolarını kontrol et.
-6. Gerçek Supabase ortamı hazır olduğunda masaüstünden arşiv dışa aktarma ve webde içe aktarma akışını örnek bir galeriyle doğrula; bu akış tek seferlik arşiv aktarımıdır, SQLite verisini kendiliğinden eşitlemez.
+6. Masaüstünden arşiv dışa aktarma ve webde içe aktarma akışını örnek bir galeriyle doğrula; bu akış tek seferlik arşiv aktarımıdır, SQLite verisini kendiliğinden eşitlemez.
 
 ## Kaynak dosyalar
 
