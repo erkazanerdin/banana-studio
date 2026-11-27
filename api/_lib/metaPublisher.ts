@@ -21,9 +21,10 @@ export async function resolveMetaToken(db: any, job: any): Promise<string> {
   });
   const expiresAt = Date.parse(job.token_expires_at);
   if (!Number.isFinite(expiresAt) || expiresAt <= Date.now()) throw new MetaPublishError('Instagram access expired. Reconnect the account.', 401, false);
-  // Long lived tokens are refreshable after 24 hours. Refresh two days before expiry.
+  // Long-lived tokens are refreshable after 24 hours. Refresh well before the
+  // 60-day expiry so scheduled posts do not depend on a job happening to run.
   const issuedAt = expiresAt - 60 * 24 * 60 * 60_000;
-  if (expiresAt - Date.now() < 2 * 24 * 60 * 60_000 && Date.now() - issuedAt >= 24 * 60 * 60_000) {
+  if (expiresAt - Date.now() < 7 * 24 * 60 * 60_000 && Date.now() - issuedAt >= 24 * 60 * 60_000) {
     const url = new URL('https://graph.instagram.com/refresh_access_token');
     url.search = new URLSearchParams({ grant_type: 'ig_refresh_token', access_token: token }).toString();
     const refreshed = await request(url.toString()) as { access_token?: string; expires_in?: number };

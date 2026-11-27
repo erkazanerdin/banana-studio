@@ -17,6 +17,25 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });
   if (process.env.VERCEL_ENV && process.env.VERCEL_ENV !== 'production') return res.status(503).json({ error: 'Production scheduler only' });
   const db = createServiceRoleClient(); if (!db) return res.status(503).json({ error: 'Publishing storage unavailable' });
+  const { data: refreshAccounts, error: refreshClaimError } = await db.rpc('claim_meta_instagram_token_refreshes', { p_limit: 20 });
+  if (refreshClaimError || !Array.isArray(refreshAccounts)) return res.status(503).json({ error: 'Instagram token refresh queue unavailable' });
+  const refreshOutcomes = await Promise.allSettled(refreshAccounts.map(async (account: any) => {
+    const leaseToken = randomUUID();
+    const { data: locked, error: lockError } = await db.rpc('acquire_meta_publish_account_lease', {
+      p_account_id: account.account_id, p_lease_token: leaseToken,
+    });
+    if (lockError) throw new MetaPublishError('Instagram account refresh lock is unavailable.', 503);
+    if (locked !== true) return 'waiting';
+    try {
+      await resolveMetaToken(db, account);
+      return 'refreshed';
+    } finally {
+      const { error: releaseError } = await db.rpc('release_meta_publish_account_lease', {
+        p_account_id: account.account_id, p_lease_token: leaseToken,
+      });
+      if (releaseError) console.error('Instagram token refresh lock release failed; it will expire automatically.');
+    }
+  }));
   const { data: jobs, error } = await db.rpc('claim_meta_publish_jobs', { p_limit: 12 });
   if (error || !Array.isArray(jobs)) return res.status(503).json({ error: 'Publishing queue unavailable' });
   const outcomes = await Promise.allSettled(jobs.map(async (job: any) => {
@@ -66,5 +85,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
   }));
   const failed = outcomes.filter(result => result.status === 'rejected').length;
-  return res.status(failed ? 503 : 200).json({ checked: jobs.length, published: outcomes.filter(result => result.status === 'fulfilled' && result.value === 'completed').length, deferred: outcomes.filter(result => result.status === 'fulfilled' && result.value === 'waiting').length, retried: failed });
+  const refreshFailures = refreshOutcomes.filter(result => result.status === 'rejected').length;
+  return res.status(failed || refreshFailures ? 503 : 200).json({ checked: jobs.length, published: outcomes.filter(result => result.status === 'fulfilled' && result.value === 'completed').length, deferred: outcomes.filter(result => result.status === 'fulfilled' && result.value === 'waiting').length, retried: failed, refreshedTokens: refreshOutcomes.filter(result => result.status === 'fulfilled' && result.value === 'refreshed').length, tokenRefreshFailures: refreshFailures });
 }
