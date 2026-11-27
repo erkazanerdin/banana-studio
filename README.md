@@ -93,7 +93,7 @@ MiniMax H3 Max modes: **Text to Video Max · Image to Video Max · Reference to 
 | **Jobs and history** | Progress, notifications, completed results and recoverable task information; hosted OpenAI image jobs use a durable queue. |
 | **Generation details** | Available prompts, references, dimensions, model, quality, cost, generation time, preparation model/reasoning and saved edit layers/source. Older records may have fewer fields. |
 | **Export and sharing** | Download images/videos. Hosted web workspaces also support expiring public folder links for viewing and downloading completed images. |
-| **Instagram publishing** | Hosted web workspaces can schedule generated media as image posts, Reels or Stories, or opt in to automatically queue future image/video generations for a selected account. The server publishes from private gallery storage and tracks Meta processing. |
+| **Instagram publishing** | Hosted web workspaces can schedule generated media as image posts, Reels or Stories, or opt in to automatically queue future image/video generations with separate rules for each connected account. The server publishes from private gallery storage and tracks Meta processing. |
 | **Workspace administration** | Hosted account access and owner/admin controls; standalone desktop keeps its own local workspace. |
 
 [Read the illustrated user guide →](docs/en/guide.md)
