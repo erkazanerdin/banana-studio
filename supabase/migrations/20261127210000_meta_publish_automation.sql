@@ -179,11 +179,13 @@ BEGIN
 
   IF NEW.type='video' THEN
     failure_message := NULL;
-    IF coalesce(NEW.metadata->>'videoOutputDuration','') ~ '^[0-9]+([.][0-9]+)?$' THEN
-      duration_seconds := (NEW.metadata->>'videoOutputDuration')::numeric;
+    IF coalesce(nullif(NEW.metadata->>'videoOutputDuration',''), nullif(NEW.metadata->>'videoDuration',''), '') ~ '^[0-9]+([.][0-9]+)?$' THEN
+      duration_seconds := coalesce(nullif(NEW.metadata->>'videoOutputDuration',''), NEW.metadata->>'videoDuration')::numeric;
       IF target_type='STORY' AND (duration_seconds < 3 OR duration_seconds > 60) THEN failure_message := 'Instagram Story videos must be 3 to 60 seconds long.'; END IF;
       IF target_type='REEL' AND duration_seconds < 3 THEN failure_message := 'Instagram Reels must be 3 seconds to 15 minutes long.'; END IF;
       IF target_type='REEL' AND duration_seconds > 900 THEN failure_message := 'Instagram Reels must be 15 minutes or shorter.'; END IF;
+    ELSE
+      failure_message := 'Could not verify Instagram video duration.';
     END IF;
     video_size_bytes := private.media_size_bytes(media_path);
     IF video_size_bytes IS NULL AND coalesce(NEW.metadata->>'videoOutputSizeBytes','') ~ '^[0-9]+$' THEN
