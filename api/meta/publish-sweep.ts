@@ -2,7 +2,7 @@ import { randomUUID, timingSafeEqual } from 'node:crypto';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { createServiceRoleClient } from '../_lib/auth.js';
 import { cleanupPreparedImage } from '../_lib/metaMediaCleanup.js';
-import { ensurePublishContainer, hasPublishCapacity, MetaPublishError, publishReadyContainer, resolveMetaToken } from '../_lib/metaPublisher.js';
+import { ensurePublishContainer, hasPublishCapacity, META_PUBLISH_QUOTA_WAIT_MESSAGE, MetaPublishError, publishReadyContainer, resolveMetaToken } from '../_lib/metaPublisher.js';
 
 export const config = { maxDuration: 60 };
 const update = (db: any, id: string, status: 'scheduled'|'failed', error: string, retry?: number) => db.rpc('update_meta_publish_job', {
@@ -34,7 +34,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       try {
         const token = await resolveMetaToken(db, job);
         if (!job.container_id && !await hasPublishCapacity(job, token)) {
-          const saved = await db.rpc('update_meta_publish_job', { p_id: job.id, p_status: 'scheduled', p_retry_seconds: 600, p_error: null });
+          const saved = await db.rpc('update_meta_publish_job', { p_id: job.id, p_status: 'scheduled', p_retry_seconds: 600, p_error: META_PUBLISH_QUOTA_WAIT_MESSAGE });
           if (saved.error) throw new MetaPublishError('Publishing limit wait could not be saved.', 503);
           return 'waiting';
         }

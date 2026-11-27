@@ -3,6 +3,7 @@ import { decryptServerSecret, encryptServerSecret } from './secretEncryption.js'
 
 const graphVersion = () => process.env.META_GRAPH_API_VERSION?.trim() || 'v27.0';
 const graphUrl = (path: string) => `https://graph.instagram.com/${graphVersion()}/${path}`;
+export const META_PUBLISH_QUOTA_WAIT_MESSAGE = 'Instagram publishing quota reached. This post will retry automatically.';
 const request = async (url: string, init?: RequestInit) => {
   const response = await fetch(url, { ...init, signal: AbortSignal.timeout(12_000) });
   const data = await response.json().catch(() => ({}));
@@ -135,7 +136,7 @@ export async function publishReadyContainer(db: any, job: any, token: string, co
   // because a container may have been created before the account reached quota.
   if (!await hasPublishCapacity(job, token)) {
     const { error } = await db.rpc('update_meta_publish_job', {
-      p_id: job.id, p_status: 'scheduled', p_error: null, p_retry_seconds: 600,
+      p_id: job.id, p_status: 'scheduled', p_error: META_PUBLISH_QUOTA_WAIT_MESSAGE, p_retry_seconds: 600,
     });
     if (error) throw new MetaPublishError('Instagram publishing limit wait could not be saved.', 503);
     return 'waiting';
