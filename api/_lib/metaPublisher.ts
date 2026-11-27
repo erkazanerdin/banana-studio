@@ -68,9 +68,22 @@ export async function ensurePublishContainer(db: any, job: any, token: string): 
       const cropWidth = Math.max(1, Math.floor(imageSize.height * 1.91));
       normalized = source.extract({ left: Math.max(0, Math.floor((imageSize.width - cropWidth) / 2)), top: 0, width: Math.min(imageSize.width, cropWidth), height: imageSize.height });
     }
-    const jpeg = await normalized.resize({ width: 1440, height: job.media_type === 'STORY' ? 2560 : 1800, fit: 'inside', withoutEnlargement: true })
-      .jpeg({ quality: 86, mozjpeg: true }).toBuffer();
-    if (jpeg.length > 8 * 1024 * 1024) throw new MetaPublishError('Instagram images must be 8 MB or smaller after conversion.', 413, false);
+    const maxImageBytes = 8 * 1024 * 1024;
+    let quality = 86;
+    let width = 1440;
+    let height = job.media_type === 'STORY' ? 2560 : 1800;
+    let jpeg = Buffer.alloc(0);
+    for (let attempt = 0; attempt < 10; attempt++) {
+      jpeg = await normalized.clone().resize({ width, height, fit: 'inside', withoutEnlargement: true })
+        .jpeg({ quality, mozjpeg: true }).toBuffer();
+      if (jpeg.length <= maxImageBytes) break;
+      if (quality > 56) quality = Math.max(56, quality - 10);
+      else if (width > 320) {
+        width = Math.max(320, Math.floor(width * 0.85));
+        height = Math.max(400, Math.floor(height * 0.85));
+      } else break;
+    }
+    if (jpeg.length > maxImageBytes) throw new MetaPublishError('Instagram images must be 8 MB or smaller after conversion.', 413, false);
     const jpegPath = `meta-publish/${job.id}.jpg`;
     const { error: uploadError } = await storage.upload(jpegPath, jpeg, { contentType: 'image/jpeg', upsert: true, cacheControl: '3600' });
     if (uploadError) throw new MetaPublishError('Instagram image could not be prepared.', 503);
