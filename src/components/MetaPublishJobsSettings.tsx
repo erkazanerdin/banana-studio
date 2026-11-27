@@ -6,7 +6,15 @@ export function MetaPublishJobsSettings() {
   const [jobs, setJobs] = useState<MetaPublishJob[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState('');
-  const refresh = useCallback(async () => setJobs(await listMetaPublishJobs()), []);
+  const refresh = useCallback(async () => {
+    try {
+      setJobs(await listMetaPublishJobs());
+      setError('');
+    } catch (reason) {
+      setError((reason as Error).message);
+      throw reason;
+    }
+  }, []);
   useEffect(() => {
     void refresh().catch(reason => setError((reason as Error).message));
     const listener = () => { void refresh().catch(reason => setError((reason as Error).message)); };

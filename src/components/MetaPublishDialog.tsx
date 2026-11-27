@@ -8,6 +8,7 @@ const localDateTime = (date: Date) => {
   const offset = date.getTimezoneOffset();
   return new Date(date.getTime() - offset * 60_000).toISOString().slice(0,16);
 };
+const suggestedScheduleTime = () => localDateTime(new Date(Date.now() + 15 * 60_000));
 
 export function MetaPublishDialog({ media }: { media: GeneratedMedia; key?: string }) {
   const [open, setOpen] = useState(false);
@@ -15,7 +16,7 @@ export function MetaPublishDialog({ media }: { media: GeneratedMedia; key?: stri
   const [accountIds, setAccountIds] = useState<string[]>([]);
   const [mediaType, setMediaType] = useState<MetaPublishJob['media_type']>(media.mediaType === 'video' ? 'REEL' : 'POST');
   const [caption, setCaption] = useState('');
-  const [scheduledAt, setScheduledAt] = useState(() => localDateTime(new Date(Date.now() + 15 * 60_000)));
+  const [scheduledAt, setScheduledAt] = useState(suggestedScheduleTime);
   const [detectedVideoSeconds, setDetectedVideoSeconds] = useState<number>();
   const [checkingVideoDuration, setCheckingVideoDuration] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -29,6 +30,7 @@ export function MetaPublishDialog({ media }: { media: GeneratedMedia; key?: stri
   const supportsStory = (!hasVideoDuration || (videoSeconds >= 3 && videoSeconds <= 60)) && (!hasVideoSize || videoSizeBytes <= 100 * 1024 * 1024);
   const supportsReel = (!hasVideoDuration || (videoSeconds >= 3 && videoSeconds <= 900)) && (!hasVideoSize || videoSizeBytes <= 1024 * 1024 * 1024);
   const publishAccounts = accounts.filter(account => account.permissions?.includes('instagram_business_content_publish'));
+  const selectedAccountCount = accountIds.filter(id => publishAccounts.some(account => account.id === id)).length;
   useEffect(() => {
     if (!open || media.mediaType !== 'video' || Number(media.videoOutputDuration) > 0) return;
     let active = true;
@@ -59,7 +61,7 @@ export function MetaPublishDialog({ media }: { media: GeneratedMedia; key?: stri
     finally { setBusy(false); }
   };
   return <>
-    <button type="button" onClick={() => { setError(''); setOpen(true); }} className="w-full py-3 bg-fuchsia-700/80 hover:bg-fuchsia-600 text-white rounded-xl flex items-center justify-center gap-2 transition-colors border border-fuchsia-400/30 font-medium">{saved ? <Check className="w-4 h-4" /> : <CalendarClock className="w-4 h-4" />}{saved ? 'Instagram content scheduled' : 'Schedule Instagram'}</button>
+    <button type="button" onClick={() => { setError(''); setScheduledAt(suggestedScheduleTime()); setOpen(true); }} className="w-full py-3 bg-fuchsia-700/80 hover:bg-fuchsia-600 text-white rounded-xl flex items-center justify-center gap-2 transition-colors border border-fuchsia-400/30 font-medium">{saved ? <Check className="w-4 h-4" /> : <CalendarClock className="w-4 h-4" />}{saved ? 'Instagram content scheduled' : 'Schedule Instagram'}</button>
     {open && <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/75 p-4" onMouseDown={event => { if (event.target === event.currentTarget) setOpen(false); }}>
       <form role="dialog" aria-modal="true" aria-labelledby="meta-publish-title" onSubmit={event => void submit(event)} className="w-full max-w-lg space-y-4 rounded-2xl border border-white/10 bg-[#161b22] p-6 text-white shadow-2xl">
         <div className="flex items-center justify-between"><div><h2 id="meta-publish-title" className="text-lg font-semibold">Schedule Instagram content</h2><p className="mt-1 text-xs text-gray-400">Choose one or more accounts, format and publish time.</p></div><button type="button" aria-label="Close" onClick={() => setOpen(false)} className="rounded-lg p-2 text-gray-400 hover:bg-white/5"><X size={18} /></button></div>
@@ -72,7 +74,7 @@ export function MetaPublishDialog({ media }: { media: GeneratedMedia; key?: stri
         {error && <p role="alert" className="text-xs text-red-300">{error}</p>}
         {!supportedInstagramVideo && <p role="alert" className="text-xs text-amber-200">Instagram accepts MP4 or MOV video files. This saved file cannot be scheduled.</p>}
         {media.mediaType === 'video' && hasVideoSize && videoSizeBytes > 1024 * 1024 * 1024 && <p role="alert" className="text-xs text-amber-200">This video exceeds Instagram’s 1 GB Reel limit.</p>}
-        <button type="submit" disabled={busy || !publishAccounts.length || !accountIds.some(id => publishAccounts.some(account => account.id === id)) || !supportedInstagramVideo || media.mediaType === 'video' && !hasVideoDuration || media.mediaType === 'video' && mediaType === 'STORY' && !supportsStory || media.mediaType === 'video' && mediaType === 'REEL' && !supportsReel} className="flex w-full items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-violet-600 to-fuchsia-600 px-3 py-3 text-sm font-semibold disabled:opacity-50">{busy ? <LoaderCircle size={16} className="animate-spin" /> : <CalendarClock size={16} />}Schedule post</button>
+        <button type="submit" disabled={busy || !publishAccounts.length || selectedAccountCount === 0 || selectedAccountCount > 20 || !supportedInstagramVideo || media.mediaType === 'video' && !hasVideoDuration || media.mediaType === 'video' && mediaType === 'STORY' && !supportsStory || media.mediaType === 'video' && mediaType === 'REEL' && !supportsReel} className="flex w-full items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-violet-600 to-fuchsia-600 px-3 py-3 text-sm font-semibold disabled:opacity-50">{busy ? <LoaderCircle size={16} className="animate-spin" /> : <CalendarClock size={16} />}{selectedAccountCount ? `Schedule for ${selectedAccountCount} account${selectedAccountCount === 1 ? '' : 's'}` : 'Select an account'}</button>
       </form>
     </div>}
   </>;
