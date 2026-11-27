@@ -52,6 +52,7 @@ Bu uygulamaya ayrılmış boş bir proje kullan. Başlangıç SQL'i sabit adlarl
 16. Zamanlama kuyruğunun tamamında sayfalama için [`20261127214000_meta_publish_queue_pagination.sql`](../../supabase/migrations/20261127214000_meta_publish_queue_pagination.sql) migration'ını çalıştır. Önce yayın zamanı en yakın işleri gösterir, daha ileri tarihli işleri gruplar halinde yükler.
 17. İşçi kapasitesini bağlı Instagram hesaplarına dengeli dağıtmak için [`20261127215000_meta_publish_fair_account_claim.sql`](../../supabase/migrations/20261127215000_meta_publish_fair_account_claim.sql) migration'ını çalıştır. Her taramada hesap başına en fazla bir hazır iş alır ve etkin yayın kilidi olan hesapları atlar.
 18. Hem manuel hem otomatik zamanlamada Instagram'ın Reels video boyutu sınırını 300 MB olarak uygulamak için [`20261128130000_meta_reel_video_size_limit.sql`](../../supabase/migrations/20261128130000_meta_reel_video_size_limit.sql) migration'ını çalıştır.
+19. Masaüstü arşivi içe aktarılırken eski medyanın otomatik yayın kuyruğuna eklenmesini önlemek için [`20261128140000_meta_skip_workspace_imports.sql`](../../supabase/migrations/20261128140000_meta_skip_workspace_imports.sql) migration'ını çalıştır.
 
 **Kontrol:** SQL başarıyla çalıştı, tablolar var, `media` özel. Geliştiriciler CLI migration yolunu da kullanabilir; migration geçmişini eşleştirmeden aynı şemaya iki yöntemi birden uygulama.
 

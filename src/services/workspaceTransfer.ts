@@ -253,7 +253,9 @@ export async function importWorkspaceArchive(file: File, onProgress?: (progress:
       media.referenceImages = await Promise.all((media.referenceImages || []).map(async ref => ({ ...ref, data: await restoreDataUrl(ref.data) })));
       media.referenceVideos = await uploadArchivedRefs(media.referenceVideos || [], 'workspace_video_ref');
       media.referenceAudios = await uploadArchivedRefs(media.referenceAudios || [], 'workspace_audio_ref');
-      const result = media.mediaType === 'video' ? await saveVideo(media, userId) : await saveImage(media, userId);
+      const result = media.mediaType === 'video'
+        ? await saveVideo(media, userId, { workspaceArchiveImport: true })
+        : await saveImage(media, userId, { workspaceArchiveImport: true });
       if (!result) throw new Error(`Could not save the ${media.mediaType} “${media.prompt.slice(0, 50)}” to the web workspace.`);
       releaseObjectsFrom(firstObjectUrl); summary.generations++; tick('Importing gallery');
     }

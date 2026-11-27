@@ -52,6 +52,7 @@ Use an empty project reserved for this application. The baseline creates tables 
 16. To page through the full scheduled publishing queue, run [`20261127214000_meta_publish_queue_pagination.sql`](../../supabase/migrations/20261127214000_meta_publish_queue_pagination.sql). The queue starts with the soonest scheduled jobs and loads later jobs in batches.
 17. To distribute worker capacity fairly across connected Instagram accounts, run [`20261127215000_meta_publish_fair_account_claim.sql`](../../supabase/migrations/20261127215000_meta_publish_fair_account_claim.sql). A sweep claims at most one ready job per account and skips accounts with an active publishing lease.
 18. Run [`20261128130000_meta_reel_video_size_limit.sql`](../../supabase/migrations/20261128130000_meta_reel_video_size_limit.sql) to enforce Instagram's 300 MB Reel video limit for both manual and automatic schedules.
+19. Run [`20261128140000_meta_skip_workspace_imports.sql`](../../supabase/migrations/20261128140000_meta_skip_workspace_imports.sql) so importing a desktop archive does not enqueue historical media for automatic publishing.
 
 **Checkpoint:** SQL Editor reports success, the tables exist, and `media` is private. A CLI-based migration path is also possible for developers; do not apply both methods to the same schema without reconciling migration history.
 

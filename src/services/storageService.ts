@@ -989,7 +989,9 @@ const selectGenerationRowsForUser = async (
 
 // --- Image Methods ---
 
-export const saveImage = async (media: GeneratedMedia, expectedUserId?: string): Promise<{
+export type SaveMediaOptions = { workspaceArchiveImport?: boolean };
+
+export const saveImage = async (media: GeneratedMedia, expectedUserId?: string, options?: SaveMediaOptions): Promise<{
   publicUrl: string;
   thumbnailUrl?: string;
   storagePath: string;
@@ -1100,7 +1102,8 @@ export const saveImage = async (media: GeneratedMedia, expectedUserId?: string):
       // image; upsert replaces the JSON column wholesale.
       let existingImageMetadata: Record<string, unknown> = {};
       const hasImageMetadata = media.imageModel === 'gpt-image-2.5-sunburst' || media.imageEditSourceId
-        || media.imageEditProtection || media.promptPreparation || media.youtubeSource || media.originalPrompt != null;
+        || media.imageEditProtection || media.promptPreparation || media.youtubeSource || media.originalPrompt != null
+        || options?.workspaceArchiveImport;
       if (hasImageMetadata) {
         const { data, error } = await supabase.from('generations').select('metadata').eq('id', media.id).maybeSingle();
         if (error) throw new Error(`Could not preserve the saved image details: ${error.message}`);
@@ -1133,11 +1136,13 @@ export const saveImage = async (media: GeneratedMedia, expectedUserId?: string):
           openaiStartedAt: media.openaiStartedAt, generationCost: media.generationCost,
           generationStartedAt: media.generationStartedAt, generationCompletedAt: media.generationCompletedAt,
           generationTime: media.generationTime,
+          ...(options?.workspaceArchiveImport ? { workspaceArchiveImport: true } : {}),
         } } : hasImageMetadata ? { metadata: { ...existingImageMetadata,
           ...(media.youtubeSource ? { youtubeSource: normalizeYouTubeSource(media.youtubeSource) } : {}),
           ...(media.promptPreparation ? { promptPreparation: normalizePromptPreparation(media.promptPreparation) } : {}), imageEditSourceId: media.imageEditSourceId,
           imageEditProtection: media.imageEditProtection, originalPrompt: media.originalPrompt,
-          imagePromptCategory: media.imagePromptCategory, imageOutputSize: media.imageOutputSize } } : {}),
+          imagePromptCategory: media.imagePromptCategory, imageOutputSize: media.imageOutputSize,
+          ...(options?.workspaceArchiveImport ? { workspaceArchiveImport: true } : {}) } } : {}),
       };
 
       const generationInsertWithPaths = {
@@ -1235,6 +1240,7 @@ const acquireVideoSave = async (mediaId: string): Promise<() => void> => {
 const saveVideoWithoutQueue = async (
   media: GeneratedMedia,
   expectedUserId?: string,
+  options?: SaveMediaOptions,
 ): Promise<{ publicUrl: string; thumbnailUrl?: string; storagePath: string; thumbnailPath: string; storageSizeBytes?: number } | undefined> => {
   if (!supabase) return undefined;
 
@@ -1485,6 +1491,7 @@ const saveVideoWithoutQueue = async (
       generationProvider: media.generationProvider || (media.taskId?.startsWith('bs_openrouter_') ? 'openrouter' : media.taskId?.startsWith('bs_fal_') ? 'fal' : undefined),
       falEndpoint: media.falEndpoint,
       falQueueEndpoint: media.falQueueEndpoint,
+      ...(options?.workspaceArchiveImport ? { workspaceArchiveImport: true } : {}),
     };
     // Only include defined values so existing fields aren't clobbered with undefined.
     const definedNewMeta: Record<string, any> = {};
@@ -1564,6 +1571,7 @@ const saveVideoWithoutQueue = async (
 export const saveVideo = async (
   media: GeneratedMedia,
   expectedUserId?: string,
+  options?: SaveMediaOptions,
 ): Promise<{ publicUrl: string; thumbnailUrl?: string; storagePath: string; thumbnailPath: string; storageSizeBytes?: number } | undefined> => {
   if (!supabase) return undefined;
   const release = await acquireVideoSave(media.id);
@@ -1572,10 +1580,10 @@ export const saveVideo = async (
     // Web Locks are origin-wide; hold the lock through both the file upload and DB upsert.
     if (typeof navigator !== 'undefined' && navigator.locks?.request) {
       return await navigator.locks.request(`banana-video-save:${media.id}`,
-        () => saveVideoWithoutQueue(media, expectedUserId));
+        () => saveVideoWithoutQueue(media, expectedUserId, options));
     }
     // Non-browser and older clients retain the original same-tab serialization.
-    return await saveVideoWithoutQueue(media, expectedUserId);
+    return await saveVideoWithoutQueue(media, expectedUserId, options);
   } finally {
     release();
   }
