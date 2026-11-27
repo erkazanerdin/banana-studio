@@ -22,7 +22,7 @@ Banana Studio; görsel ve video üretimini, yapay zekâ destekli istem geliştir
 ## Masaüstü ile web arasındaki gerçek farklar
 
 - **Arayüz ve yaratıcı akışlar ortaktır.** Web, masaüstü ikilisini tarayıcıda çalıştırmaz; aynı React uygulaması farklı bir çalışma alanı adaptörü kullanır.
-- **Veri deposu farklıdır.** Masaüstü SQLite ve yerel dosyaları, web Supabase Postgres/Auth/özel Storage'ı kullanır. Otomatik cihazlar arası galeri aktarımı yoktur.
+- **Veri deposu farklıdır.** Masaüstü SQLite ve yerel dosyaları, web Supabase Postgres/Auth/özel Storage'ı kullanır. Otomatik cihazlar arası eşitleme yoktur; tamamlanmış galeri, klasör, şablon, referans, People kaydı ve desteklenen sağlayıcı tercihleri masaüstündeki Workspace transfer arşiviyle web alanına taşınabilir.
 - **Kimlik bilgileri farklı saklanır.** Masaüstü anahtarları macOS Keychain veya Windows Credential Manager'da; web kullanıcı anahtarları sunucu tarafında şifreli kasada tutulur.
 - **GPT Image 2.5 için ChatGPT planı masaüstünde Codex CLI ile kullanılabilir.** Webde bu yol yoktur; aynı görsel modeline OpenAI API anahtarı veya mevcut diğer sağlayıcı rotalarıyla erişilir.
 - **Yerel kabuk işlevleri webde yoktur.** Native menü, işletim sistemi anahtar kasası, imzalı masaüstü güncellemesi ve yerel dosya/SQLite çalışma alanı browser karşılığı değildir.
@@ -46,7 +46,7 @@ Banana Studio; görsel ve video üretimini, yapay zekâ destekli istem geliştir
 3. Webde bir görsel üretimi, korumalı alan editi, bir video üretimi, YouTube araştırması ve Library/galeri tekrar açma akışını gerçek hesapla doğrula.
 4. Meta geliştirme uygulamasına kendi test hesabını ekle; tek ve birden çok hesapla OAuth, manuel zamanlama, iptal, gecikmeli otomatik kuyruk, Reel/Hikâye ve token yenilemeyi ayrı ayrı doğrula.
 5. Vercel Cron/Queue logları ve Supabase kuyruk durumlarıyla yeniden deneme, mükerrer iş önleme, kota aşımı ve işlev yeniden başlatma senaryolarını kontrol et.
-6. Masaüstü galerisi aktarımı isteniyorsa ayrı bir içe aktarma/senkronizasyon özelliği tasarla; bugünkü web kurulumu yerel SQLite verisini kendiliğinden taşımaz.
+6. Gerçek Supabase ortamı hazır olduğunda masaüstünden arşiv dışa aktarma ve webde içe aktarma akışını örnek bir galeriyle doğrula; bu akış tek seferlik arşiv aktarımıdır, SQLite verisini kendiliğinden eşitlemez.
 
 ## Kaynak dosyalar
 
