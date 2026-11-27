@@ -98,8 +98,8 @@ export async function ensurePublishContainer(db: any, job: any, token: string): 
   return created.id;
 }
 
-/** Check quota before creating a container because Meta counts containers in
- * the rolling quota, including a job's own pending container. */
+/** Avoid creating a container when Meta already reports a full publishing
+ * quota. `publishReadyContainer` checks again at the publish endpoint. */
 export async function hasPublishCapacity(job: any, token: string): Promise<boolean> {
   const limitUrl = new URL(graphUrl(`${encodeURIComponent(job.instagram_user_id)}/content_publishing_limit`));
   limitUrl.search = new URLSearchParams({ fields: 'quota_usage,config' }).toString();
