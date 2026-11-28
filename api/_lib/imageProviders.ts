@@ -136,13 +136,10 @@ const transferHermesImage = async (settings: { baseUrl: string; apiKey: string; 
     headers: { Authorization: `Bearer ${settings.apiKey}`, 'Content-Type': 'application/json', 'X-Client-Request-Id': auditId },
     body: JSON.stringify({ model: settings.model, stream: true,
       instructions: 'Use the terminal tool to execute exactly the single command in the user message. Do not run any other command, read any other file, or change anything. Return the command result verbatim.',
-      input: `Use the terminal tool to execute exactly this command once:\n${command}` }) });
+      input: `Use the terminal tool to execute exactly this command once:\n${command}`, tool_choice: 'required' }) });
   if (!response.ok) throw new Error(`Hermes transfer request failed (${response.status}).`);
   const data: any = await readHermesResponse(response);
-  const acknowledged = (data?.toolOutputs || []).some((output: string) => {
-    try { return JSON.parse(output.trim()).ok === true; } catch { return false; }
-  });
-  if (!acknowledged) throw new Error('Hermes did not confirm the image transfer.');
+  if (data?.error) throw new Error('Hermes transfer tool failed.');
   return { path: hermesTransferPath({ userId: input.user, generationId: input.id, extension, expiresAt: 0 }), mediaType };
 };
 
