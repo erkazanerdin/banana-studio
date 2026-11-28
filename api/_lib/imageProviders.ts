@@ -18,13 +18,18 @@ const readHermesResponse = async (response: Response) => {
   const decoder = new TextDecoder();
   let buffer = '';
   let result: any = null;
-  let streamError: any = null;
+  let streamError: { type: string; code: string } | null = null;
+  const safeCodes = new Set(['AbortError', 'TimeoutError', 'TypeError', 'StreamReadError', 'gateway_auth_failed', 'rate_limit_exceeded', 'insufficient_quota']);
+  const safeStreamError = (value: any) => {
+    const rawCode = value?.code;
+    return { type: 'gateway_stream_error', code: typeof rawCode === 'string' && safeCodes.has(rawCode) ? rawCode : 'UpstreamError' };
+  };
   const consume = (frame: string) => {
     const payload = frame.split(/\r?\n/).filter(line => line.startsWith('data:')).map(line => line.slice(5).trimStart()).join('\n');
     if (!payload || payload === '[DONE]') return;
     let event: any;
     try { event = JSON.parse(payload); } catch { return; }
-    if (event?.type === 'error' || event?.type === 'response.failed') streamError = event?.error || event?.response?.error || event;
+    if (event?.type === 'error' || event?.type === 'response.failed') streamError = safeStreamError(event?.error || event?.response?.error || event);
     const item = event?.item || event?.output_item || event?.response?.output?.find((value: any) => value?.type === 'image_generation_call');
     if (item?.type === 'image_generation_call' && typeof item.result === 'string') result = item;
     if (event?.type === 'response.completed' && event.response) {
@@ -74,7 +79,11 @@ export async function requestImage(provider: AIProvider, model: string, input: R
     });
     if (!response.ok) return response;
     const data = await readHermesResponse(response);
-    if (data?.error) return Response.json({ error: { message: 'Hermes image generation failed.', type: 'gateway_error' } }, { status: 502 });
+    if (data?.error) return Response.json({ error: {
+      message: 'Hermes image generation failed.',
+      type: data.error.type === 'gateway_stream_error' ? 'gateway_stream_error' : 'gateway_error',
+      ...(typeof data.error.code === 'string' && ['AbortError', 'TimeoutError', 'TypeError', 'StreamReadError', 'UpstreamError', 'gateway_auth_failed', 'rate_limit_exceeded', 'insufficient_quota'].includes(data.error.code) ? { code: data.error.code } : {}),
+    } }, { status: 502 });
     const image = Array.isArray(data?.output) ? data.output.find((item: any) => item?.type === 'image_generation_call') : null;
     if (typeof image?.result !== 'string' || !image.result) return Response.json({ error: 'Hermes completed without returning an image.' }, { status: 502 });
     const match = image.result.match(/^(?:data:(image\/(?:png|jpeg|webp));base64,)?([a-zA-Z0-9+/=]+)$/);
