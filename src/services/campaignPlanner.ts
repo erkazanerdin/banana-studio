@@ -12,6 +12,15 @@ export interface CampaignDay {
   caption: string;
   visualPrompt: string;
   hashtags: string[];
+  previewMediaId?: string;
+}
+export interface CampaignPreviewMedia {
+  id: string;
+  url: string;
+  thumbnailUrl?: string;
+  prompt: string;
+  originalPrompt?: string;
+  mediaType: 'image' | 'video';
 }
 export interface CampaignPlan {
   title: string;

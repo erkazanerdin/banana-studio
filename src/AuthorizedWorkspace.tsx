@@ -1947,6 +1947,7 @@ export const AuthorizedWorkspace: React.FC<{
           onGenerate={handleGenerate}
           onBrainstormGenerate={handleBrainstormGenerate}
           campaignStorageKey={userId}
+          campaignImages={[...generatedMedia].filter(media => !media.isLoading && media.status !== 'failed' && !!media.url).sort((a, b) => b.createdAt - a.createdAt).slice(0, 40).map(({ id, url, thumbnailUrl, prompt, originalPrompt, mediaType }) => ({ id, url, thumbnailUrl, prompt, originalPrompt, mediaType }))}
           isBrainstormPreparing={isBrainstormPreparing}
           activeRequests={activeRequests}
           generationProgress={generationProgress}

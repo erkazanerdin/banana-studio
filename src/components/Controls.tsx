@@ -46,6 +46,7 @@ import { assignSeedanceFrames, getSeedanceFrameError } from '../lib/video/seedan
 import { getYouTubeDraftKey, prepareYouTubeBrainstormDraft, type YouTubeBrainstormPreparation } from '../lib/youtube/youtubeBrainstorm';
 import { useLocale } from '../i18n/LocaleProvider';
 import { CampaignPlannerDialog } from './CampaignPlannerDialog';
+import type { CampaignPreviewMedia } from '../services/campaignPlanner';
 
 interface ControlsProps {
   config: GenerationConfig;
@@ -54,6 +55,7 @@ interface ControlsProps {
   onGenerate: () => void;
   onBrainstormGenerate?: (request: BrainstormGenerationRequest) => void;
   campaignStorageKey: string;
+  campaignImages: CampaignPreviewMedia[];
   isBrainstormPreparing?: boolean;
   isDraftLoading?: boolean;
   promptLoadVersion?: number;
@@ -347,6 +349,7 @@ export const Controls: React.FC<ControlsProps> = ({
   onGenerate,
   onBrainstormGenerate,
   campaignStorageKey,
+  campaignImages,
   isBrainstormPreparing = false,
   isDraftLoading = false,
   promptLoadVersion = 0,
@@ -3188,6 +3191,7 @@ export const Controls: React.FC<ControlsProps> = ({
         open={isCampaignPlannerOpen}
         onClose={() => setIsCampaignPlannerOpen(false)}
         storageKey={campaignStorageKey}
+        images={campaignImages}
         onUseVisualPrompt={prompt => {
           onChange(current => ({ ...current, mode: 'image', prompt, originalPrompt: undefined, enhancedPrompt: undefined, enhancedForImageContextKey: undefined, promptPreparation: undefined }));
           setIsCampaignPlannerOpen(false);

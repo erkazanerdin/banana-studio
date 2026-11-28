@@ -71,6 +71,10 @@ const tr: Record<string, string> = {
   'Draft campaign': 'Kampanya taslağı', 'days': 'gün', 'Day': 'Gün', 'Theme': 'Tema', 'Format': 'Format', 'Goal': 'Hedef', 'Content structure': 'İçerik akışı', 'Headline': 'Başlık', 'Caption': 'Paylaşım metni', 'Hashtags': 'Hashtag’ler', 'Visual prompt': 'Görsel promptu',
   'Text only': 'Yalnızca metin', 'Image post': 'Görselli gönderi', 'Carousel': 'Kaydırmalı gönderi', 'Story': 'Hikâye', 'Reel': 'Reels',
   'Copy caption': 'Metni kopyala', 'Use prompt for an image': 'Görsel oluşturmak için kullan', 'Cross-platform': 'Birden fazla platform',
+  'Instagram preview': 'Instagram önizlemesi', 'Live preview': 'Canlı önizleme', 'Preview image': 'Önizleme görseli',
+  'No image selected': 'Görsel seçilmedi', 'Choose a generated image to see it here.': 'Burada görmek için galeriden oluşturulmuş bir görsel seçin.',
+  'Generated images will appear here after you create one.': 'Görsel oluşturduğunuzda burada görünür.',
+  'Suggested for you': 'Senin için önerilenler', 'Preview updates as you edit. Instagram may render the published post differently.': 'Düzenledikçe önizleme güncellenir. Instagram yayımlanan içeriği farklı gösterebilir.',
 };
 
 type LocaleContextValue = { language: Language; setLanguage: (language: Language) => void; t: (text: string) => string };
