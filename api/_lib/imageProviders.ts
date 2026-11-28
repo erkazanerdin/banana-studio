@@ -229,7 +229,9 @@ export async function requestImage(provider: AIProvider, model: string, input: R
         : returnedHost ? 'https_url'
           : /^[a-zA-Z0-9+/=]+$/.test(imageResult) ? 'base64'
             : /!\[[^\]]*\]\(https:\/\//i.test(imageResult) ? 'markdown_url' : 'other_text';
-      console.warn('Hermes returned an unsupported image encoding', { auditId, kind, returnedHost, length: imageResult.length });
+      const safePrefix = imageResult.slice(0, 12).replace(/[A-Za-z]/g, 'A').replace(/\d/g, '0').replace(/[^A0]/g, '#');
+      console.warn('Hermes returned an unsupported image encoding', { auditId, kind, returnedHost, length: imageResult.length,
+        safePrefix, hasImageExtension: /\.(png|jpe?g|webp)/i.test(imageResult), hasHomePath: /~[\\/]/.test(imageResult), hasAbsolutePath: /(?:^|\s)\//.test(imageResult), hasWindowsPath: /[a-zA-Z]:\\/.test(imageResult) });
       return Response.json({ error: { message: 'Hermes returned an unsupported image format.', type: 'gateway_error', code: 'hermes_unsupported_image_format' } }, { status: 502 });
     }
     const mediaType = match[1] || `image/${format}`;
