@@ -41,7 +41,11 @@ const readHermesResponse = async (response: Response) => {
       if (done) break;
     }
     if (buffer.trim()) consume(buffer);
-  } finally { reader.releaseLock(); }
+  } catch (error) {
+    reader.releaseLock();
+    const name = error instanceof Error ? error.name : 'Error';
+    return { error: { type: 'gateway_stream_error', code: ['AbortError', 'TimeoutError', 'TypeError'].includes(name) ? name : 'StreamReadError' } };
+  } finally { try { reader.releaseLock(); } catch { /* already released */ } }
   if (streamError) return { error: streamError };
   return { output: result ? [result] : [], usage: undefined };
 };
@@ -69,7 +73,7 @@ export async function requestImage(provider: AIProvider, model: string, input: R
         tool_choice: { type: 'image_generation' }, user: input.user }),
     });
     if (!response.ok) return response;
-    const data = await readHermesResponse(response).catch(() => null);
+    const data = await readHermesResponse(response);
     if (data?.error) return Response.json({ error: { message: 'Hermes image generation failed.', type: 'gateway_error' } }, { status: 502 });
     const image = Array.isArray(data?.output) ? data.output.find((item: any) => item?.type === 'image_generation_call') : null;
     if (typeof image?.result !== 'string' || !image.result) return Response.json({ error: 'Hermes completed without returning an image.' }, { status: 502 });

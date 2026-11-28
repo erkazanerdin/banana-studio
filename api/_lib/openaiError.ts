@@ -1,5 +1,5 @@
 // Never expose upstream messages: they may contain keys, headers or signed URLs.
-const SAFE_CODES = new Set(['invalid_image', 'invalid_image_url', 'image_parse_error', 'image_download_failed', 'content_policy_violation', 'moderation_blocked', 'rate_limit_exceeded', 'insufficient_quota']);
+const SAFE_CODES = new Set(['invalid_image', 'invalid_image_url', 'image_parse_error', 'image_download_failed', 'content_policy_violation', 'moderation_blocked', 'rate_limit_exceeded', 'insufficient_quota', 'gateway_auth_failed', 'gateway_stream_error', 'AbortError', 'TimeoutError', 'TypeError', 'StreamReadError']);
 
 export function safeOpenAIErrorCode(data: unknown): string | undefined {
   const error = (data as { error?: { code?: unknown; type?: unknown; message?: unknown }; message?: unknown } | null)?.error;
