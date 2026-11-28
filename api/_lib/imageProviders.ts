@@ -19,6 +19,7 @@ const readHermesResponse = async (response: Response) => {
   let buffer = '';
   let result: any = null;
   const diagnostics = new Set<string>();
+  const callNames = new Map<string, string>();
   let streamError: { type: string; code: string } | null = null;
   const safeCodes = new Set(['AbortError', 'TimeoutError', 'TypeError', 'StreamReadError', 'gateway_auth_failed', 'rate_limit_exceeded', 'insufficient_quota']);
   const safeStreamError = (value: any) => {
@@ -35,11 +36,23 @@ const readHermesResponse = async (response: Response) => {
       const item = event?.item || event?.output_item;
       const itemType = item?.type;
       const itemName = typeof item?.name === 'string' ? item.name.slice(0, 60) : '';
+      if (itemType === 'function_call' && typeof item?.call_id === 'string' && itemName) callNames.set(item.call_id, itemName);
       const itemFields = item && typeof item === 'object' ? Object.keys(item).slice(0, 12).join(',') : '';
       const outputTypes = Array.isArray(event?.response?.output) ? event.response.output.map((value: any) => `${value?.type || 'unknown'}${value?.name ? `:${String(value.name).slice(0, 40)}` : ''}[${value && typeof value === 'object' ? Object.keys(value).slice(0, 8).join(',') : ''}]`).slice(0, 8) : [];
-      const outputValue = typeof item?.output === 'string' ? item.output : '';
-      const outputMeta = outputValue ? ` outputLength=${outputValue.length} outputKind=${/^data:image\/[a-z0-9.+-]+;base64,/i.test(outputValue) ? 'image_data' : 'non_data'} outputJsonKeys=${(() => { try { const parsed = JSON.parse(outputValue); return typeof parsed === 'object' && parsed ? Object.keys(parsed).slice(0, 10).join(',') : typeof parsed; } catch { return 'text'; } })()}` : '';
-      diagnostics.add(`${eventType}${itemType ? ` item=${String(itemType).slice(0, 60)}` : ''}${itemName ? ` name=${itemName}` : ''}${itemFields ? ` itemFields=${itemFields}` : ''}${outputMeta}${outputTypes.length ? ` responseOutput=${outputTypes.join(';')}` : ''} fields=${Object.keys(event).slice(0, 12).join(',')}`);
+      const outputValue = item?.output;
+      const outputShape = (() => {
+        if (typeof outputValue === 'string') {
+          let parsed: any = null;
+          try { parsed = JSON.parse(outputValue); } catch { /* ordinary text or encoded media */ }
+          if (parsed && typeof parsed === 'object') return `output=string(${outputValue.length}) jsonKeys=${Object.keys(parsed).slice(0, 10).join(',')}`;
+          return `output=string(${outputValue.length}) kind=${/^data:image\/[a-z0-9.+-]+;base64,/i.test(outputValue) ? 'image_data' : 'text_or_url'}`;
+        }
+        if (Array.isArray(outputValue)) return `output=array(${outputValue.length}) first=${outputValue[0] && typeof outputValue[0] === 'object' ? Object.keys(outputValue[0]).slice(0, 10).join(',') : typeof outputValue[0]}`;
+        if (outputValue && typeof outputValue === 'object') return `output=object keys=${Object.keys(outputValue).slice(0, 12).map(key => `${key}:${typeof outputValue[key]}`).join(',')}`;
+        return outputValue === undefined ? '' : `output=${typeof outputValue}`;
+      })();
+      const outputCall = itemType === 'function_call_output' && typeof item?.call_id === 'string' ? callNames.get(item.call_id) : '';
+      diagnostics.add(`${eventType}${itemType ? ` item=${String(itemType).slice(0, 60)}` : ''}${itemName ? ` name=${itemName}` : ''}${outputCall ? ` for=${outputCall}` : ''}${itemFields ? ` itemFields=${itemFields}` : ''}${outputShape ? ` ${outputShape}` : ''}${outputTypes.length ? ` responseOutput=${outputTypes.join(';')}` : ''} fields=${Object.keys(event).slice(0, 12).join(',')}`);
     }
     if (event?.type === 'error' || event?.type === 'response.failed') streamError = safeStreamError(event?.error || event?.response?.error || event);
     // Hermes follows the Responses API streaming contract: the completed image
