@@ -3,7 +3,7 @@ import { OPENROUTER_MODELS, type AIProvider } from '../../src/lib/providers.js';
 import { providerImageData } from './providerMedia.js';
 import { requestCodexImage } from './codexImage.js';
 import { readHermesProviderSettings } from './hermesSettings.js';
-import { hermesTransferPath, type HermesImageExtension } from './hermesImageTransfer.js';
+import { hermesTransferPath, issueHermesImageTransfer, type HermesImageExtension } from './hermesImageTransfer.js';
 import { findHermesImageCandidate, normalizeHermesRaster, parseHermesImageData, type HermesImageCandidate } from './hermesImage.js';
 
 const MAX_HERMES_TOOL_OUTPUT_CHARS = 16 * 1024;
@@ -141,13 +141,20 @@ const transferHermesImage = async (settings: { baseUrl: string; apiKey: string; 
   const { data: signedUpload, error: signedUploadError } = await db.storage.from('media').createSignedUploadUrl(transferPath, { upsert: false });
   if (signedUploadError || !signedUpload?.signedUrl) throw new Error('The temporary image upload could not be prepared.');
   const url = signedUpload.signedUrl;
+  const workerHost = process.env.VERCEL_URL || process.env.VERCEL_PROJECT_PRODUCTION_URL;
+  if (!workerHost) throw new Error('The image transfer endpoint is unavailable.');
+  const transferToken = issueHermesImageTransfer({ userId: input.user, generationId: input.id, extension, expiresAt: Date.now() + 3 * 60_000 });
+  const workerUrl = `https://${workerHost.replace(/^https?:\/\//, '').replace(/\/$/, '')}/api/hermes-image-upload`;
   const mediaType = ({ jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', avif: 'image/avif', gif: 'image/gif', tif: 'image/tiff', bmp: 'image/bmp' } as const)[extension];
   const windowsPath = /^[a-zA-Z]:\\/.test(path);
   const command = windowsPath
-    ? `powershell.exe -NoProfile -NonInteractive -Command "$ErrorActionPreference='Stop'; $ProgressPreference='SilentlyContinue'; $result=Invoke-WebRequest -Uri ${powershellQuote(url)} -Method Put -Headers @{ 'x-upsert' = 'false' } -ContentType ${powershellQuote(mediaType)} -InFile ${powershellQuote(path)}; [Console]::Out.WriteLine(('{' + '"ok":true,"size":' + (Get-Item -LiteralPath ${powershellQuote(path)}).Length + ',"status":' + [int]$result.StatusCode + '}'))"`
+    ? (() => {
+      const script = `$ErrorActionPreference='Stop'; $ProgressPreference='SilentlyContinue'; $path=${powershellQuote(path)}; try { $result=Invoke-WebRequest -Uri ${powershellQuote(url)} -Method Put -Headers @{ 'x-upsert' = 'false' } -ContentType ${powershellQuote(mediaType)} -InFile $path; [Console]::Out.WriteLine(('{' + '"ok":true,"size":' + (Get-Item -LiteralPath $path).Length + ',"status":' + [int]$result.StatusCode + ',"channel":"signed"}')) } catch { try { $result=Invoke-WebRequest -Uri ${powershellQuote(workerUrl)} -Method Post -Headers @{ Authorization = ${powershellQuote(`Bearer ${transferToken}`)} } -ContentType ${powershellQuote(mediaType)} -InFile $path; [Console]::Out.WriteLine($result.Content) } catch { [Console]::Error.WriteLine('Both Hermes image upload routes failed.'); exit 1 } }`;
+      return `powershell.exe -NoProfile -NonInteractive -EncodedCommand ${Buffer.from(script, 'utf16le').toString('base64')}`;
+    })()
     : (() => {
-      const script = `import json,sys,urllib.request; p,u,m=sys.argv[1:]; d=open(p,"rb").read(); r=urllib.request.Request(u,data=d,headers={"Content-Type":m,"x-upsert":"false"},method="PUT"); response=urllib.request.urlopen(r,timeout=90); response.read(); print(json.dumps({"ok":True,"size":len(d),"status":response.status}))`;
-      return `python3 -c ${shellQuote(script)} ${shellQuote(path)} ${shellQuote(url)} ${shellQuote(mediaType)}`;
+      const script = `import json,sys,urllib.request; p,u,m,worker,token=sys.argv[1:]; d=open(p,"rb").read(); headers={"Content-Type":m,"x-upsert":"false"}; req=urllib.request.Request(u,data=d,headers=headers,method="PUT");\ntry:\n r=urllib.request.urlopen(req,timeout=90); r.read(); print(json.dumps({"ok":True,"size":len(d),"status":r.status,"channel":"signed"}))\nexcept Exception:\n req=urllib.request.Request(worker,data=d,headers={"Content-Type":m,"Authorization":"Bearer "+token},method="POST"); r=urllib.request.urlopen(req,timeout=90); print(r.read().decode())`;
+      return `python3 -c ${shellQuote(script)} ${shellQuote(path)} ${shellQuote(url)} ${shellQuote(mediaType)} ${shellQuote(workerUrl)} ${shellQuote(transferToken)}`;
     })();
   const response = await fetch(`${settings.baseUrl.replace(/\/+$/, '')}/responses`, { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(150_000),
     headers: { Authorization: `Bearer ${settings.apiKey}`, 'Content-Type': 'application/json', 'X-Client-Request-Id': auditId },
