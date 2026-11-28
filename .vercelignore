@@ -13,7 +13,10 @@ __pycache__/
 *.p12
 *.pfx
 
-desktop/
+desktop/server/
+desktop/windows/
+desktop/macos/
+desktop/node-runtime.json
 .build/
 .local-data/
 .local-runtime/
