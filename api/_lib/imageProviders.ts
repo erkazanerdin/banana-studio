@@ -155,6 +155,17 @@ export async function requestImage(provider: AIProvider, model: string, input: R
       return Response.json({ error: { message: 'Hermes completed without returning an image.', type: 'gateway_error', code: 'hermes_no_image_result' } }, { status: 502 });
     }
     let imageResult = image.result;
+    if (imageResult.startsWith('/') || /^[a-zA-Z]:\\\\/.test(imageResult)) {
+      const mediaUrl = new URL('/api/media', settings.baseUrl);
+      mediaUrl.searchParams.set('path', imageResult);
+      const mediaResponse = await fetch(mediaUrl, { redirect: 'error', signal, headers: { Authorization: `Bearer ${key}` } });
+      if (!mediaResponse.ok) return Response.json({ error: { message: 'Hermes could not provide the generated image file.', type: 'gateway_error', code: 'hermes_unsupported_image_format' } }, { status: 502 });
+      const media = await mediaResponse.json().catch(() => null);
+      if (typeof media?.data_url !== 'string' || media.data_url.length > 70 * 1024 * 1024) {
+        return Response.json({ error: { message: 'Hermes returned invalid image file data.', type: 'gateway_error', code: 'hermes_unsupported_image_format' } }, { status: 502 });
+      }
+      imageResult = media.data_url;
+    }
     if (/^https:\/\//i.test(imageResult)) {
       const imageUrl = new URL(imageResult);
       if (imageUrl.origin !== new URL(settings.baseUrl).origin || imageUrl.username || imageUrl.password) {
