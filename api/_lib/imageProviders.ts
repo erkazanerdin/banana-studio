@@ -153,14 +153,35 @@ const transferHermesImage = async (settings: { baseUrl: string; apiKey: string; 
   if (!response.ok) throw new Error(`Hermes transfer request failed (${response.status}).`);
   const data: any = await readHermesResponse(response);
   if (data?.error) throw new Error('Hermes transfer tool failed.');
-  const confirmed = (Array.isArray(data?.toolOutputs) ? data.toolOutputs : []).some((output: unknown) => {
-    if (typeof output !== 'string') return false;
-    const receipt = output.match(/\{\s*"ok"\s*:\s*true\s*,\s*"size"\s*:\s*\d+\s*\}/);
-    if (!receipt) return false;
-    try { const parsed = JSON.parse(receipt[0]); return Number.isSafeInteger(parsed.size) && parsed.size > 0; } catch { return false; }
-  });
+  const confirmsReceipt = (value: unknown, depth = 0): boolean => {
+    if (depth > 6 || value == null) return false;
+    if (Array.isArray(value)) return value.some(item => confirmsReceipt(item, depth + 1));
+    if (typeof value === 'object') {
+      const record = value as Record<string, unknown>;
+      if (record.ok === true && Number.isSafeInteger(Number(record.size)) && Number(record.size) > 0) return true;
+      return Object.values(record).some(item => confirmsReceipt(item, depth + 1));
+    }
+    if (typeof value !== 'string') return false;
+    const text = value.trim();
+    try { if (confirmsReceipt(JSON.parse(text), depth + 1)) return true; } catch { /* terminal output may include status text */ }
+    // Hermes can wrap terminal stdout as escaped text or prefix it with the
+    // HTTP status line. Parse flat JSON objects embedded in that output too.
+    const normalized = text.replace(/\\"/g, '"');
+    for (const match of normalized.matchAll(/\{[^{}]*\}/g)) {
+      try { if (confirmsReceipt(JSON.parse(match[0]), depth + 1)) return true; } catch { /* ignore non-JSON braces */ }
+    }
+    return false;
+  };
+  const confirmed = confirmsReceipt(data?.toolOutputs);
   if (!confirmed) {
-    console.warn('Hermes image transfer was not confirmed', { auditId, outputs: Array.isArray(data?.toolOutputs) ? data.toolOutputs.length : 0 });
+    const outputs: unknown[] = Array.isArray(data?.toolOutputs) ? data.toolOutputs : [];
+    console.warn('Hermes image transfer was not confirmed', {
+      auditId, outputs: outputs.length,
+      outputShapes: outputs.map(output => typeof output === 'string'
+        ? { type: 'text', length: output.length, hasReceiptMarkers: /\bok\b/i.test(output) && /\bsize\b/i.test(output) }
+        : { type: Array.isArray(output) ? 'array' : typeof output }),
+      streamEvents: Array.isArray(data?.diagnostics) ? data.diagnostics.slice(-8) : [],
+    });
     throw new Error('Hermes did not confirm that its image reached Banana Studio.');
   }
   return { path: hermesTransferPath({ userId: input.user, generationId: input.id, extension, expiresAt: 0 }), mediaType };
