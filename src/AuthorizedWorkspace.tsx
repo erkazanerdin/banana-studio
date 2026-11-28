@@ -1946,6 +1946,7 @@ export const AuthorizedWorkspace: React.FC<{
           onChange={setConfig}
           onGenerate={handleGenerate}
           onBrainstormGenerate={handleBrainstormGenerate}
+          campaignStorageKey={userId}
           isBrainstormPreparing={isBrainstormPreparing}
           activeRequests={activeRequests}
           generationProgress={generationProgress}

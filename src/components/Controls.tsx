@@ -26,7 +26,7 @@ import { ImageEditArea } from './ImageEditArea';
 import { getOpenAIImageOptions, getOpenAIImageSize, getSunburstReferences, getImagePromptContextKey, SUNBURST_MODEL, validateOpenAIImageOptions, validateOpenAIImageSize } from '../lib/images/openaiImage';
 import React, { useRef, useState, useEffect, useLayoutEffect } from 'react';
 import { createPortal, flushSync } from 'react-dom';
-import { Sparkles, Pencil, X, Wand2, Plus, Minus, Loader2, ImagePlus, ChevronDown, ChevronUp, Check, Ratio, Scan, LayoutTemplate, Save, Trash2, RefreshCw, Eraser, Lightbulb, User, Users, Zap, Image as ImageIcon, Play, FileImage, FolderOpen, GripVertical, Video, Clock, Volume2, Music, Film, DollarSign, SkipForward, Rewind, FastForward, RotateCcw, AlertTriangle } from 'lucide-react';
+import { Sparkles, Pencil, X, Wand2, Plus, Minus, Loader2, ImagePlus, ChevronDown, ChevronUp, Check, Ratio, Scan, LayoutTemplate, Save, Trash2, RefreshCw, Eraser, Lightbulb, User, Users, Zap, Image as ImageIcon, Play, FileImage, FolderOpen, GripVertical, Video, Clock, Volume2, Music, Film, DollarSign, SkipForward, Rewind, FastForward, RotateCcw, AlertTriangle, CalendarDays } from 'lucide-react';
 import { GenerationConfig, ReferenceImage, ReferenceVideo, ReferenceAudio, Template, BrainstormCategory, SavedReferenceImage, IMAGE_MODEL_OPTIONS, VIDEO_MODEL_OPTIONS, VIDEO_ASPECT_RATIO_OPTIONS, VIDEO_QUALITY_OPTIONS, VIDEO_DURATION_OPTIONS, DEFAULT_VIDEO_MODEL, GenerationMode, VideoModelId, VideoOperation, VideoPromptIntent, VideoAspectRatio, VideoQuality, VideoDuration, estimateVideoCost, getVideoPromptIntent, getPromptEnhancementTarget, isEnhancedPromptStale } from '../types';
 import { enhancePrompt, enhanceVideoPrompt } from '../services/geminiService';
 import { compressImage, refreshMediaAccessUrl, estimateBase64Size, saveReferenceImage, getReferenceGallery, deleteReferenceImage, uploadVideoBlobToPublicUrl } from '../services/storageService';
@@ -45,6 +45,7 @@ import { WORKSPACE_IMPORTED_EVENT } from '../lib/workspaceTransferEvents';
 import { assignSeedanceFrames, getSeedanceFrameError } from '../lib/video/seedanceFrames';
 import { getYouTubeDraftKey, prepareYouTubeBrainstormDraft, type YouTubeBrainstormPreparation } from '../lib/youtube/youtubeBrainstorm';
 import { useLocale } from '../i18n/LocaleProvider';
+import { CampaignPlannerDialog } from './CampaignPlannerDialog';
 
 interface ControlsProps {
   config: GenerationConfig;
@@ -52,6 +53,7 @@ interface ControlsProps {
   onChange: React.Dispatch<React.SetStateAction<GenerationConfig>>;
   onGenerate: () => void;
   onBrainstormGenerate?: (request: BrainstormGenerationRequest) => void;
+  campaignStorageKey: string;
   isBrainstormPreparing?: boolean;
   isDraftLoading?: boolean;
   promptLoadVersion?: number;
@@ -344,6 +346,7 @@ export const Controls: React.FC<ControlsProps> = ({
   onChange,
   onGenerate,
   onBrainstormGenerate,
+  campaignStorageKey,
   isBrainstormPreparing = false,
   isDraftLoading = false,
   promptLoadVersion = 0,
@@ -468,6 +471,7 @@ export const Controls: React.FC<ControlsProps> = ({
   const brainstormSubmitRef = useRef(false);
   const [isBrainstormPanelOpen, setIsBrainstormPanelOpen] = useState(false);
   const [brainstormIdeaCount, setBrainstormIdeaCount] = useState(5);
+  const [isCampaignPlannerOpen, setIsCampaignPlannerOpen] = useState(false);
   const brainstormButtonRef = useRef<HTMLButtonElement>(null);
   const brainstormPanelRef = useRef<HTMLDivElement>(null);
   const [brainstormPanelPos, setBrainstormPanelPos] = useState({ bottom: 0, left: 0 });
@@ -3010,6 +3014,16 @@ export const Controls: React.FC<ControlsProps> = ({
                     document.body
                 )}
 
+                <button
+                  onClick={() => { setIsBrainstormPanelOpen(false); setIsCampaignPlannerOpen(true); }}
+                  title={t('Content campaign')}
+                  aria-label={t('Content campaign')}
+                  className="flex h-[42px] shrink-0 items-center justify-center gap-2 rounded-xl border border-violet-400/20 bg-violet-500/[0.08] px-3 text-violet-200 transition-colors hover:border-violet-300/40 hover:bg-violet-500/[0.15]"
+                >
+                  <CalendarDays className="h-4 w-4" />
+                  <span className="hidden text-xs font-semibold sm:inline">{t('Campaign')}</span>
+                </button>
+
                 </>)}
 
                 <div className="mx-1 h-7 w-px shrink-0 bg-white/[0.06]" />
@@ -3170,6 +3184,15 @@ export const Controls: React.FC<ControlsProps> = ({
         </div>
 
       </div>
+      <CampaignPlannerDialog
+        open={isCampaignPlannerOpen}
+        onClose={() => setIsCampaignPlannerOpen(false)}
+        storageKey={campaignStorageKey}
+        onUseVisualPrompt={prompt => {
+          onChange(current => ({ ...current, mode: 'image', prompt, originalPrompt: undefined, enhancedPrompt: undefined, enhancedForImageContextKey: undefined, promptPreparation: undefined }));
+          setIsCampaignPlannerOpen(false);
+        }}
+      />
     </div>
   );
 };

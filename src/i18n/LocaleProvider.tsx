@@ -55,6 +55,22 @@ const tr: Record<string, string> = {
   'Create Folder': 'Klasör oluştur', 'Cancel': 'İptal', 'Close': 'Kapat', 'History': 'Geçmiş',
   'All': 'Tümü', 'Images': 'Görseller', 'Videos': 'Videolar', 'No results': 'Sonuç bulunamadı',
   'Loading…': 'Yükleniyor…', 'Clear history': 'Geçmişi temizle', 'Folder': 'Klasör',
+  'Content campaign': 'İçerik kampanyası', 'Campaign': 'Kampanya',
+  'Turn one brief into a ready-to-edit publishing plan.': 'Tek bir brief ile düzenlenebilir bir yayın planı oluşturun.',
+  'What should this campaign achieve?': 'Bu kampanya neyi amaçlıyor?',
+  'Describe the topic, offer, and what you want people to do.': 'Konuyu, teklifi ve kitlenizin ne yapmasını istediğinizi anlatın.',
+  'Platform': 'Platform', 'Duration': 'Süre', '{count} days': '{count} gün',
+  'Audience (optional)': 'Hedef kitle (isteğe bağlı)', 'For example, people newly diagnosed with celiac disease': 'Örneğin, çölyak tanısı yeni konmuş kişiler',
+  'Brand voice (optional)': 'Marka dili (isteğe bağlı)', 'Warm, expert, playful…': 'Sıcak, uzman, eğlenceli…',
+  'Health-topic reminder: the planner avoids diagnosis and treatment promises. Check product and cross-contamination details before publishing.': 'Sağlık konusu hatırlatması: planlayıcı teşhis ve tedavi vaadi üretmemeye çalışır. Yayınlamadan önce ürün ve çapraz bulaşma bilgilerini kontrol edin.',
+  'Preparing your campaign…': 'Kampanya hazırlanıyor…', 'Create a new plan': 'Yeni plan oluştur', 'Create campaign plan': 'Kampanya planı oluştur',
+  'Could not create the campaign plan.': 'Kampanya planı oluşturulamadı.', 'Clipboard access is unavailable.': 'Panoya erişilemiyor.',
+  'The plan is a draft. Nothing is published or scheduled automatically.': 'Bu plan bir taslaktır. Hiçbir şey otomatik yayımlanmaz veya zamanlanmaz.',
+  'A week of content, from one brief': 'Tek brief ile bir haftalık içerik',
+  'The planner proposes varied daily formats, post goals, editable captions, hashtags and visual prompts. Review every day before using it.': 'Planlayıcı her gün için farklı formatlar, paylaşım hedefleri, düzenlenebilir açıklamalar, hashtag’ler ve görsel promptları önerir. Kullanmadan önce her günü inceleyin.',
+  'Draft campaign': 'Kampanya taslağı', 'days': 'gün', 'Day': 'Gün', 'Theme': 'Tema', 'Format': 'Format', 'Goal': 'Hedef', 'Content structure': 'İçerik akışı', 'Headline': 'Başlık', 'Caption': 'Paylaşım metni', 'Hashtags': 'Hashtag’ler', 'Visual prompt': 'Görsel promptu',
+  'Text only': 'Yalnızca metin', 'Image post': 'Görselli gönderi', 'Carousel': 'Kaydırmalı gönderi', 'Story': 'Hikâye', 'Reel': 'Reels',
+  'Copy caption': 'Metni kopyala', 'Use prompt for an image': 'Görsel oluşturmak için kullan', 'Cross-platform': 'Birden fazla platform',
 };
 
 type LocaleContextValue = { language: Language; setLanguage: (language: Language) => void; t: (text: string) => string };
