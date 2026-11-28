@@ -41,7 +41,6 @@ export const prepareImageJobPayload = async (body: any, callerDb: any, userId: s
   if (body.folderId != null && (typeof body.folderId !== 'string' || body.folderId.length > 200)) invalid('Invalid folder.');
   const references = body.referenceImages ?? [];
   if (!Array.isArray(references) || references.length > (body.model === SUNBURST_MODEL ? 16 : 14) || body.mask != null || body.maskUrl != null) invalid('Invalid reference images.');
-  if (provider === 'hermes' && references.length) invalid('Hermes currently supports text-to-image generation only. Remove reference images to continue.');
   const refs: ReferenceImage[] = references.map((ref: any) => {
     if (!ref || typeof ref.id !== 'string' || !ref.id || ref.id.length > 128 || typeof ref.data !== 'string' || ref.data.length > 4000) invalid('Invalid reference image.');
     let url: URL;

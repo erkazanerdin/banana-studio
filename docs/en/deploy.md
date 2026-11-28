@@ -49,9 +49,15 @@ Use an empty project reserved for this application. The baseline creates tables 
 15. To schedule the same post, Reel or Story to multiple accounts in one action, run [`20261127213000_meta_publish_multiple_accounts.sql`](../../supabase/migrations/20261127213000_meta_publish_multiple_accounts.sql). It creates all selected account jobs atomically.
 16. To page through the full scheduled publishing queue, run [`20261127214000_meta_publish_queue_pagination.sql`](../../supabase/migrations/20261127214000_meta_publish_queue_pagination.sql). The queue starts with the soonest scheduled jobs and loads later jobs in batches.
 17. To distribute worker capacity fairly across connected Instagram accounts, run [`20261127215000_meta_publish_fair_account_claim.sql`](../../supabase/migrations/20261127215000_meta_publish_fair_account_claim.sql). A sweep claims at most one ready job per account and skips accounts with an active publishing lease.
-18. Run [`20261128130000_meta_reel_video_size_limit.sql`](../../supabase/migrations/20261128130000_meta_reel_video_size_limit.sql) to enforce Instagram's 300 MB Reel video limit for both manual and automatic schedules.
-19. Run [`20261128140000_meta_skip_workspace_imports.sql`](../../supabase/migrations/20261128140000_meta_skip_workspace_imports.sql) so importing a desktop archive does not enqueue historical media for automatic publishing.
-20. Run [`20261128150000_meta_instagram_token_refresh_sweep.sql`](../../supabase/migrations/20261128150000_meta_instagram_token_refresh_sweep.sql) so the publishing Cron refreshes connected Instagram tokens before they expire, including when no post is currently due.
+18. Run [`20261128110000_hermes_provider_access.sql`](../../supabase/migrations/20261128110000_hermes_provider_access.sql) to configure Hermes provider access and administrator controls.
+19. Run [`20261128130000_meta_reel_video_size_limit.sql`](../../supabase/migrations/20261128130000_meta_reel_video_size_limit.sql) to enforce Instagram's 300 MB Reel video limit for both manual and automatic schedules.
+20. Run [`20261128140000_meta_skip_workspace_imports.sql`](../../supabase/migrations/20261128140000_meta_skip_workspace_imports.sql) so importing a desktop archive does not enqueue historical media for automatic publishing.
+21. Run [`20261128150000_hermes_provider_settings.sql`](../../supabase/migrations/20261128150000_hermes_provider_settings.sql) to store Hermes connection settings.
+22. Run [`20261128150000_meta_instagram_token_refresh_sweep.sql`](../../supabase/migrations/20261128150000_meta_instagram_token_refresh_sweep.sql) so the publishing Cron refreshes connected Instagram tokens before they expire, including when no post is currently due.
+23. Run [`20261128170000_meta_token_refresh_role_claim_compat.sql`](../../supabase/migrations/20261128170000_meta_token_refresh_role_claim_compat.sql) to grant the Meta token refresh job its required role claims.
+24. Run [`20261128173000_service_role_claim_compat.sql`](../../supabase/migrations/20261128173000_service_role_claim_compat.sql) to support server service-role verification.
+25. Run [`20261128180000_hermes_secret_role_claim_compat.sql`](../../supabase/migrations/20261128180000_hermes_secret_role_claim_compat.sql) to grant the service role access to the encrypted Hermes settings vault.
+26. Run [`20261128190000_hermes_text_model.sql`](../../supabase/migrations/20261128190000_hermes_text_model.sql) to use Hermes as a text model provider.
 
 **Alternative: apply migrations with the Supabase CLI.** From the repository root, sign in, link the new empty project, and preview the migration list first:
 
