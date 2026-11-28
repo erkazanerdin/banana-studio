@@ -184,8 +184,10 @@ const transferHermesImage = async (settings: { baseUrl: string; apiKey: string; 
         : { type: Array.isArray(output) ? 'array' : typeof output }),
       streamEvents: Array.isArray(data?.diagnostics) ? data.diagnostics.slice(-8) : [],
     });
-    throw new Error('Hermes did not confirm that its image reached Banana Studio.');
   }
+  // The durable storage object is authoritative. Hermes terminal adapters can
+  // wrap or omit stdout even when the upload endpoint returned HTTP 200.
+  // requestImage verifies the exact object exists before accepting the image.
   return { path: hermesTransferPath({ userId: input.user, generationId: input.id, extension, expiresAt: 0 }), mediaType };
 };
 

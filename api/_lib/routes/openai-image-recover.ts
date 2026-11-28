@@ -36,6 +36,30 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     let file;
     try { file = await readStoredImage(storage, path, row.metadata?.imageOutputSha256, true); }
     catch { return res.status(503).json({ error: 'Storage could not be checked. Try recovery again shortly.' }); }
+    if (!file) {
+      // Hermes uploads its result to a short lived, user-scoped transfer path
+      // before the worker copies it into the normal gallery namespace. A
+      // worker may fail after that upload (for example when stdout is wrapped
+      // by a gateway), so recover the already-paid image without regenerating.
+      const transferPath = `hermes-transfer/${user.id}/${body.id}.${extension}`;
+      let transferred;
+      try { transferred = await readStoredImage(storage, transferPath, undefined, true); }
+      catch { return res.status(503).json({ error: 'Storage could not be checked. Try recovery again shortly.' }); }
+      if (transferred) {
+        let blob;
+        try { blob = await storage.download(transferPath); }
+        catch { return res.status(503).json({ error: 'The saved Hermes image could not be copied into the gallery.' }); }
+        if (blob.error || !blob.data) return res.status(503).json({ error: 'The saved Hermes image could not be copied into the gallery.' });
+        const contentType = extension === 'jpg' ? 'image/jpeg' : extension === 'webp' ? 'image/webp' : 'image/png';
+        let saved;
+        try { saved = await storage.upload(path, Buffer.from(await blob.data.arrayBuffer()), { contentType, upsert: true }); }
+        catch { return res.status(503).json({ error: 'The saved Hermes image could not be copied into the gallery.' }); }
+        if (saved.error) return res.status(503).json({ error: 'The saved Hermes image could not be copied into the gallery.' });
+        await storage.remove([transferPath]).catch(() => {});
+        try { file = await readStoredImage(storage, path, undefined, true); }
+        catch { return res.status(503).json({ error: 'The copied Hermes image could not be verified.' }); }
+      }
+    }
     if (!file) continue;
     let url: string;
     try { url = await signedMediaUrl(storage, path); }
