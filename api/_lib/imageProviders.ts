@@ -117,6 +117,7 @@ const readHermesResponse = async (response: Response) => {
 };
 
 const shellQuote = (value: string) => `'${value.replace(/'/g, `'"'"'`)}'`;
+const powershellQuote = (value: string) => `'${value.replace(/'/g, `''`)}'`;
 
 const transferHermesImage = async (settings: { baseUrl: string; apiKey: string; model: string }, path: string, extension: 'png'|'jpg'|'webp', input: Record<string, any>, auditId: string) => {
   const host = process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL;
@@ -124,8 +125,13 @@ const transferHermesImage = async (settings: { baseUrl: string; apiKey: string; 
   const token = issueHermesImageTransfer({ userId: input.user, generationId: input.id, extension, expiresAt: Date.now() + 3 * 60_000 });
   const url = `https://${host.replace(/^https?:\/\//, '').replace(/\/$/, '')}/api/hermes-image-upload`;
   const mediaType = extension === 'jpg' ? 'image/jpeg' : `image/${extension}`;
-  const script = `import sys,urllib.request; p,t,u,m=sys.argv[1:]; d=open(p,"rb").read(); r=urllib.request.Request(u,data=d,headers={"Authorization":"Bearer "+t,"Content-Type":m},method="POST"); print(urllib.request.urlopen(r,timeout=90).read().decode())`;
-  const command = `python3 -c ${shellQuote(script)} -- ${shellQuote(path)} ${shellQuote(token)} ${shellQuote(url)} ${shellQuote(mediaType)}`;
+  const windowsPath = /^[a-zA-Z]:\\/.test(path);
+  const command = windowsPath
+    ? `powershell.exe -NoProfile -NonInteractive -Command "$ErrorActionPreference='Stop'; $ProgressPreference='SilentlyContinue'; Invoke-WebRequest -Uri ${powershellQuote(url)} -Method Post -Headers @{ Authorization = ${powershellQuote(`Bearer ${token}`)} } -ContentType ${powershellQuote(mediaType)} -InFile ${powershellQuote(path)} | Select-Object -ExpandProperty Content"`
+    : (() => {
+      const script = `import sys,urllib.request; p,t,u,m=sys.argv[1:]; d=open(p,"rb").read(); r=urllib.request.Request(u,data=d,headers={"Authorization":"Bearer "+t,"Content-Type":m},method="POST"); print(urllib.request.urlopen(r,timeout=90).read().decode())`;
+      return `python3 -c ${shellQuote(script)} ${shellQuote(path)} ${shellQuote(token)} ${shellQuote(url)} ${shellQuote(mediaType)}`;
+    })();
   const response = await fetch(`${settings.baseUrl.replace(/\/+$/, '')}/responses`, { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(150_000),
     headers: { Authorization: `Bearer ${settings.apiKey}`, 'Content-Type': 'application/json', 'X-Client-Request-Id': auditId },
     body: JSON.stringify({ model: settings.model, stream: true,
@@ -187,10 +193,10 @@ export async function requestImage(provider: AIProvider, model: string, input: R
     let imageResult = image.result;
     // Hermes may wrap the local file path in a sentence or Markdown.
     // Extract only an allow-listed image path before issuing the one-time relay.
-    const embeddedImagePath = imageResult.match(/(?:~[\\/]|[a-zA-Z]:\\\\|\/)[^\s"'`<>]*?\.(?:png|jpe?g|webp)/i)?.[0]
+    const embeddedImagePath = imageResult.match(/(?:~[\\/]|[a-zA-Z]:\\|\/)[^\s"'`<>]*?\.(?:png|jpe?g|webp)/i)?.[0]
       ?.replace(/[),.;\]]+$/, '');
     if (embeddedImagePath) imageResult = embeddedImagePath;
-    if (imageResult.startsWith('/') || imageResult.startsWith('~/') || /^[a-zA-Z]:\\\\/.test(imageResult)) {
+    if (imageResult.startsWith('/') || imageResult.startsWith('~/') || /^[a-zA-Z]:\\/.test(imageResult)) {
       const extension = imageResult.toLowerCase().match(/\.(png|jpe?g|webp)$/)?.[1];
       if (!extension) return Response.json({ error: { message: 'Hermes returned an unsupported image file.', type: 'gateway_error', code: 'hermes_unsupported_image_format' } }, { status: 502 });
       const normalizedExtension = extension === 'jpeg' ? 'jpg' : extension as 'png'|'jpg'|'webp';
