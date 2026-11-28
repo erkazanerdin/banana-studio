@@ -3,6 +3,8 @@ import { createTaskDeadline, waitForTask } from '../lib/shared/asyncTask';
 import { configureTextModelPreferences, GEMINI_THINKING_LEVELS, resolveTextModelPreferences, type TextModelPreferences } from '../lib/prompts/textModels';
 import { TEXT_MODEL_OPTIONS } from '../types';
 import { isOpenAIReasoningEffort } from '../lib/prompts/openaiText';
+import { getProviderAvailability } from './providerRouting';
+import { DEFAULT_TEXT_MODEL } from '../types';
 
 export type SavedTextPreferences = TextModelPreferences & { source: 'personal' | 'all'; revision: number; canSaveAll: boolean;
   preferredModel?: TextModelPreferences['model']; openRouterConfigured?: boolean };
@@ -33,7 +35,12 @@ export const saveTextPreferences = (scope: TextPreferenceScope, preferences: Tex
 
 /** Every new creative task reads the server before capturing its immutable settings. */
 export const startTextPreferencesSync = (userId: string): (() => void) => {
-  const stop = configureTextModelPreferences(() => requestPreferences(undefined, undefined, userId));
+  const stop = configureTextModelPreferences(async () => {
+    const preferences = await requestPreferences(undefined, undefined, userId);
+    if (preferences.model !== 'hermes') return preferences;
+    const availability = await getProviderAvailability();
+    return availability.hermes ? preferences : { ...preferences, model: DEFAULT_TEXT_MODEL };
+  });
   void Promise.resolve(resolveTextModelPreferences()).catch(() => { /* The next action or Settings surfaces a retryable error. */ });
   return stop;
 };

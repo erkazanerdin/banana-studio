@@ -6,6 +6,8 @@ import { OPENAI_TEXT_MODEL, getTextModel, getOpenAIReasoningEffort, getGeminiThi
 import { DEFAULT_OPENAI_REASONING, OPENAI_REASONING_EFFORTS, type OpenAIReasoningEffort } from '../lib/prompts/openaiText';
 import { DEFAULT_OPENROUTER_REASONING, OPENROUTER_TEXT_MODEL, OPENROUTER_REASONING_EFFORTS } from '../lib/prompts/openrouterText';
 import { loadTextPreferences, saveTextPreferences, type SavedTextPreferences, type TextPreferenceScope } from '../services/textPreferencesService';
+import { getProviderAvailability } from '../services/providerRouting';
+import { DEFAULT_TEXT_MODEL } from '../types';
 
 export const TextModelSettings: React.FC = () => {
   const [selectedModel, setSelectedModel] = useState(getTextModel);
@@ -16,13 +18,19 @@ export const TextModelSettings: React.FC = () => {
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [reload, setReload] = useState(0);
+  const [hermesAvailable, setHermesAvailable] = useState(false);
   const apply = (value: SavedTextPreferences) => {
     setSaved(value); setSelectedModel(value.preferredModel || value.model); setThinkingLevel(value.thinkingLevel); setReasoningEffort(value.reasoningEffort);
   };
   useEffect(() => {
     let active = true;
     setBusy('loading'); setError('');
-    loadTextPreferences().then(value => { if (active) apply(value); })
+    Promise.all([loadTextPreferences(), getProviderAvailability().catch(() => ({ hermes: false }))]).then(([value, availability]) => {
+      if (!active) return;
+      const allowed = availability.hermes === true;
+      setHermesAvailable(allowed);
+      apply(value.model === 'hermes' && !allowed ? { ...value, model: DEFAULT_TEXT_MODEL } : value);
+    })
       .catch(error => { if (active) setError(error instanceof Error ? error.message : 'Unable to load settings.'); })
       .finally(() => { if (active) setBusy(null); });
     return () => { active = false; };
@@ -47,7 +55,7 @@ export const TextModelSettings: React.FC = () => {
         Used for Enhance, Brainstorm, variations and the final YouTube video brief. Gemini reads the footage first. Changes apply after saving; running requests keep their settings.
       </p>
       <div className="space-y-2">
-        {TEXT_MODEL_OPTIONS.map(option => (
+        {TEXT_MODEL_OPTIONS.filter(option => option.value !== 'hermes' || hermesAvailable).map(option => (
           <label key={option.value} className={`flex w-full min-w-0 cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors focus-within:ring-2 focus-within:ring-violet-400 ${
             selectedModel === option.value
               ? 'bg-violet-600/10 border-violet-500/50 text-white'
@@ -66,7 +74,7 @@ export const TextModelSettings: React.FC = () => {
           </label>
         ))}
       </div>
-      {selectedModel !== OPENAI_TEXT_MODEL && selectedModel !== OPENROUTER_TEXT_MODEL && (
+      {selectedModel !== OPENAI_TEXT_MODEL && selectedModel !== OPENROUTER_TEXT_MODEL && selectedModel !== 'hermes' && (
         <label className="mt-4 block text-sm text-gray-300">
           Gemini thinking
           <select aria-label="Gemini thinking" value={thinkingLevel}
@@ -94,7 +102,7 @@ export const TextModelSettings: React.FC = () => {
           className="flex items-center justify-center gap-2 rounded-xl bg-violet-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-violet-500 disabled:opacity-50">
           {busy === 'me' && <Loader2 className="h-4 w-4 animate-spin" />}{isLocalWorkspace() ? 'Save on this computer' : 'Save for me'}
         </button>
-        {!isLocalWorkspace() && saved?.canSaveAll && <button type="button" disabled={!!busy} onClick={() => void save('all')}
+        {!isLocalWorkspace() && saved?.canSaveAll && selectedModel !== 'hermes' && <button type="button" disabled={!!busy} onClick={() => void save('all')}
           className="flex items-center justify-center gap-2 rounded-xl border border-violet-400/40 px-4 py-2.5 text-sm font-semibold text-violet-200 hover:bg-violet-500/10 disabled:opacity-50">
           {busy === 'all' && <Loader2 className="h-4 w-4 animate-spin" />}Save for all
         </button>}

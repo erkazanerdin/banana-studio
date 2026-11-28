@@ -161,6 +161,16 @@ const generateContent = async (
  * function so the API key never reaches the browser.
  */
 const routeTextContent = async (request: GenerateContentRequest, options?: TextTaskOptions) => {
+  if (request.model === 'hermes') {
+    const config = request.config as any;
+    const video = (request.contents as any)?.parts?.some((part: any) => part.fileData);
+    const normalized = { ...request,
+      reasoningEffort: request.reasoningEffort || ({ LOW: 'low', MEDIUM: 'medium', HIGH: 'high' } as const)[config?.thinkingConfig?.thinkingLevel as 'LOW' | 'MEDIUM' | 'HIGH'],
+      usageContext: request.usageContext || { action: 'enhance' as const, prompt: video ? '[youtube-video-brief]' : '[text-task]' },
+      ...(video ? { outputFormat: 'youtube_analysis' as const } : {}),
+    };
+    return generateContent(normalized, '/api/hermes-text-generate', options);
+  }
   const provider = await selectProvider(request.model, options?.signal);
   const config = request.config as any;
   const video = (request.contents as any)?.parts?.some((part: any) => part.fileData);

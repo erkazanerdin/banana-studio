@@ -12,6 +12,7 @@ import geminiGenerate from './_lib/routes/gemini-generate.js';
 import geminiStatus from './_lib/routes/gemini-status.js';
 import imageJobSweep from './_lib/routes/image-job-sweep.js';
 import hermesSettings from './_lib/routes/hermes-settings.js';
+import hermesTextGenerate from './_lib/routes/hermes-text-generate.js';
 import openaiImageEnqueue from './_lib/routes/openai-image-enqueue.js';
 import openaiImageGenerate from './_lib/routes/openai-image-generate.js';
 import openaiImageRecover from './_lib/routes/openai-image-recover.js';
@@ -50,6 +51,7 @@ const handlers: Record<string, Handler> = {
   'gemini-status': geminiStatus,
   'image-job-sweep': imageJobSweep,
   'hermes-settings': hermesSettings,
+  'hermes-text-generate': hermesTextGenerate,
   'openai-image-enqueue': openaiImageEnqueue,
   'openai-image-generate': openaiImageGenerate,
   'openai-image-recover': openaiImageRecover,
