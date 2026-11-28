@@ -75,6 +75,7 @@ const tr: Record<string, string> = {
   'No image selected': 'Görsel seçilmedi', 'Choose a generated image to see it here.': 'Burada görmek için galeriden oluşturulmuş bir görsel seçin.',
   'Generated images will appear here after you create one.': 'Görsel oluşturduğunuzda burada görünür.',
   'Suggested for you': 'Senin için önerilenler', 'Preview updates as you edit. Instagram may render the published post differently.': 'Düzenledikçe önizleme güncellenir. Instagram yayımlanan içeriği farklı gösterebilir.',
+  'Scroll inside the phone to see the full caption. Preview updates as you edit; Instagram may render the published post differently.': 'Açıklamanın tamamını görmek için telefon önizlemesini kaydırın. Düzenledikçe önizleme güncellenir; Instagram yayımlanan içeriği farklı gösterebilir.',
 };
 
 type LocaleContextValue = { language: Language; setLanguage: (language: Language) => void; t: (text: string) => string };

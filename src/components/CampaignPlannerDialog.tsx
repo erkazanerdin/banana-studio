@@ -22,6 +22,7 @@ export function CampaignPlannerDialog({ open, onClose, onUseVisualPrompt, storag
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
   const [hydratedStorageId, setHydratedStorageId] = useState('');
+  const [loadedMediaRatio, setLoadedMediaRatio] = useState<string | undefined>();
   const storageId = useMemo(() => `${STORAGE_PREFIX}${storageKey}`, [storageKey]);
 
   useEffect(() => {
@@ -69,9 +70,11 @@ export function CampaignPlannerDialog({ open, onClose, onUseVisualPrompt, storag
     return () => window.removeEventListener('keydown', keydown);
   }, [open, isGenerating, onClose]);
 
-  if (!open) return null;
   const selected = plan?.days[selectedDay];
   const previewMedia = selected?.previewMediaId ? images.find(image => image.id === selected.previewMediaId) : undefined;
+  useEffect(() => { setLoadedMediaRatio(undefined); }, [previewMedia?.id]);
+
+  if (!open) return null;
   const fieldClass = 'w-full rounded-xl border border-white/10 bg-[#0b1018] px-3 py-2.5 text-sm text-white outline-none placeholder:text-gray-500 focus:border-violet-400/60';
   const formatLabel = (format: CampaignFormat) => t(({ text: 'Text only', image: 'Image post', carousel: 'Carousel', story: 'Story', reel: 'Reel' } as const)[format]);
   const patchDay = (patch: Partial<CampaignDay>) => setPlan(current => current ? ({ ...current, days: current.days.map((day, index) => index === selectedDay ? { ...day, ...patch } : day) }) : current);
@@ -114,7 +117,7 @@ export function CampaignPlannerDialog({ open, onClose, onUseVisualPrompt, storag
           {plan && selected && <>
             <div className="mb-5 flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs font-medium uppercase tracking-wider text-violet-300">{t('Draft campaign')}</p><h3 className="mt-1 text-xl font-semibold text-white">{plan.title}</h3><p className="mt-1 text-xs text-gray-400">{t('Audience')}: {plan.audience}</p></div><span className="rounded-full border border-white/10 px-3 py-1 text-xs text-gray-300">{plan.days.length} {t('days')} · {platform}</span></div>
             <div className="mb-5 flex gap-2 overflow-x-auto pb-2">{plan.days.map((day, index) => <button key={day.day} onClick={() => { setSelectedDay(index); setCopied(false); }} aria-pressed={selectedDay === index} className={`min-w-24 rounded-xl border px-3 py-2 text-left transition ${selectedDay === index ? 'border-violet-400/50 bg-violet-500/15' : 'border-white/[0.08] bg-[#0b1018] hover:border-white/20'}`}><span className="block text-[10px] uppercase tracking-wide text-gray-500">{t('Day')} {day.day}{day.previewMediaId ? ' · ✓' : ''}</span><span className="mt-1 block max-w-32 truncate text-xs font-medium text-gray-200">{day.theme}</span></button>)}</div>
-            <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_300px]">
+            <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
             <article className="space-y-4 rounded-2xl border border-white/[0.08] bg-[#0b1018] p-4 sm:p-5">
               <div className="grid gap-3 sm:grid-cols-[1fr_180px]"><label className="text-xs font-medium text-gray-400">{t('Theme')}<input value={selected.theme} onChange={event => patchDay({ theme: event.target.value })} className={`${fieldClass} mt-1.5`} /></label><label className="text-xs font-medium text-gray-400">{t('Format')}<select value={selected.format} onChange={event => patchDay({ format: event.target.value as CampaignFormat })} className={`${fieldClass} mt-1.5`}>{FORMATS.map(value => <option value={value} key={value}>{formatLabel(value)}</option>)}</select></label></div>
               <label className="block text-xs font-medium text-gray-400">{t('Goal')}<input value={selected.goal} onChange={event => patchDay({ goal: event.target.value })} className={`${fieldClass} mt-1.5`} /></label>
@@ -125,7 +128,7 @@ export function CampaignPlannerDialog({ open, onClose, onUseVisualPrompt, storag
               <label className="block text-xs font-medium text-gray-400">{t('Visual prompt')}<textarea value={selected.visualPrompt} onChange={event => patchDay({ visualPrompt: event.target.value })} rows={4} className={`${fieldClass} mt-1.5 resize-y leading-relaxed`} /></label>
               <div className="flex flex-wrap gap-2 border-t border-white/[0.07] pt-4"><button onClick={copyCaption} className="inline-flex items-center gap-2 rounded-lg border border-white/10 px-3 py-2 text-xs font-medium text-gray-200 hover:bg-white/5">{copied ? <Check className="h-4 w-4 text-emerald-300" /> : <Clipboard className="h-4 w-4" />}{copied ? t('Copied') : t('Copy caption')}</button><button onClick={() => onUseVisualPrompt(selected.visualPrompt)} className="inline-flex items-center gap-2 rounded-lg bg-violet-500/15 px-3 py-2 text-xs font-medium text-violet-200 hover:bg-violet-500/25"><ImageIcon className="h-4 w-4" />{t('Use prompt for an image')}</button></div>
             </article>
-            <aside className="rounded-2xl border border-white/[0.08] bg-[#0b1018] p-4" aria-label={t('Instagram preview')}>
+            <aside className="rounded-2xl border border-white/[0.08] bg-[#0b1018] p-4 xl:sticky xl:top-2" aria-label={t('Instagram preview')}>
               <div className="mb-3 flex items-center justify-between"><h4 className="flex items-center gap-2 text-sm font-semibold text-white"><Instagram className="h-4 w-4 text-pink-300" />{t('Instagram preview')}</h4><span className="text-[10px] text-gray-500">{t('Live preview')}</span></div>
               <label className="mb-3 block text-[11px] text-gray-400">{t('Preview image')}
                 <select value={selected.previewMediaId || ''} onChange={event => patchDay({ previewMediaId: event.target.value || undefined })} className={`${fieldClass} mt-1.5 !py-2`}>
@@ -133,18 +136,20 @@ export function CampaignPlannerDialog({ open, onClose, onUseVisualPrompt, storag
                   {images.map(image => <option key={image.id} value={image.id}>{image.mediaType === 'video' ? '▶ ' : ''}{image.prompt.slice(0, 72) || image.id}</option>)}
                 </select>
               </label>
-              <div className={`mx-auto overflow-hidden rounded-xl border border-white/10 bg-[#141b25] ${selected.format === 'story' || selected.format === 'reel' ? 'max-w-[190px]' : 'w-full'}`}>
-                <div className="flex items-center gap-2 px-3 py-2.5"><span className="grid h-7 w-7 place-items-center rounded-full bg-gradient-to-br from-amber-300 via-pink-500 to-violet-600 text-[10px] font-bold text-white">N</span><div className="min-w-0 flex-1"><p className="truncate text-[11px] font-semibold text-white">@novaglutensiz</p><p className="text-[9px] text-gray-500">{selected.format === 'reel' ? t('Reels') : selected.format === 'story' ? t('Story') : t('Suggested for you')}</p></div><span className="text-gray-400">•••</span></div>
-                <div className={`relative grid place-items-center overflow-hidden bg-gradient-to-br from-violet-950/40 via-[#202836] to-rose-950/30 ${selected.format === 'story' || selected.format === 'reel' ? 'aspect-[9/16]' : 'aspect-[4/5]'}`}>
-                  {previewMedia?.mediaType === 'video' ? <video src={previewMedia.url} poster={previewMedia.thumbnailUrl} controls playsInline className="h-full w-full object-cover" /> : previewMedia ? <img src={previewMedia.thumbnailUrl || previewMedia.url} alt={selected.theme} className="h-full w-full object-cover" /> : <div className="max-w-[190px] px-5 text-center"><ImageIcon className="mx-auto h-8 w-8 text-violet-300/50" /><p className="mt-2 text-[11px] leading-relaxed text-gray-400">{images.length ? t('Choose a generated image to see it here.') : t('Generated images will appear here after you create one.')}</p></div>}
+              <div className="mx-auto h-[min(68dvh,700px)] min-h-[480px] w-full max-w-[300px] rounded-[2rem] border-[5px] border-[#252c37] bg-[#070a0f] p-1.5 shadow-xl shadow-black/30">
+                <div className="h-full overflow-y-auto overscroll-contain rounded-[1.45rem] border border-white/10 bg-[#141b25] [scrollbar-width:thin] [scrollbar-color:#475569_transparent]">
+                <div className="sticky top-0 z-10 flex items-center gap-2 border-b border-white/[0.06] bg-[#141b25]/95 px-3 py-2.5 backdrop-blur"><span className="grid h-7 w-7 place-items-center rounded-full bg-gradient-to-br from-amber-300 via-pink-500 to-violet-600 text-[10px] font-bold text-white">N</span><div className="min-w-0 flex-1"><p className="truncate text-[11px] font-semibold text-white">@novaglutensiz</p><p className="text-[9px] text-gray-500">{selected.format === 'reel' ? t('Reels') : selected.format === 'story' ? t('Story') : t('Suggested for you')}</p></div><span className="text-gray-400">•••</span></div>
+                <div className="relative grid w-full place-items-center overflow-hidden bg-gradient-to-br from-violet-950/40 via-[#202836] to-rose-950/30" style={{ aspectRatio: selected.format === 'story' || selected.format === 'reel' ? '9 / 16' : loadedMediaRatio || previewMedia?.aspectRatio?.replace(':', ' / ') || '1 / 1' }}>
+                  {previewMedia?.mediaType === 'video' ? <video src={previewMedia.url} poster={previewMedia.thumbnailUrl} controls playsInline onLoadedMetadata={event => { const video = event.currentTarget; if (video.videoWidth && video.videoHeight) setLoadedMediaRatio(`${video.videoWidth} / ${video.videoHeight}`); }} className="h-full w-full object-contain" /> : previewMedia ? <img src={previewMedia.url} alt={selected.theme} onLoad={event => { const image = event.currentTarget; if (image.naturalWidth && image.naturalHeight) setLoadedMediaRatio(`${image.naturalWidth} / ${image.naturalHeight}`); }} className="h-full w-full object-contain" /> : <div className="max-w-[190px] px-5 py-10 text-center"><ImageIcon className="mx-auto h-8 w-8 text-violet-300/50" /><p className="mt-2 text-[11px] leading-relaxed text-gray-400">{images.length ? t('Choose a generated image to see it here.') : t('Generated images will appear here after you create one.')}</p></div>}
                   {(selected.format === 'story' || selected.format === 'reel') && <div className="pointer-events-none absolute inset-x-3 bottom-4 rounded-lg bg-black/45 p-2 text-xs font-semibold leading-snug text-white drop-shadow">{selected.headline}</div>}
                 </div>
-                <div className="px-3 pb-3 pt-2"><div className="mb-2 flex items-center gap-3 text-white"><Heart className="h-4 w-4" /><MessageCircle className="h-4 w-4" /><Send className="h-4 w-4" /><Bookmark className="ml-auto h-4 w-4" /></div>
+                <div className="px-3 pb-4 pt-2"><div className="mb-2 flex items-center gap-3 text-white"><Heart className="h-4 w-4" /><MessageCircle className="h-4 w-4" /><Send className="h-4 w-4" /><Bookmark className="ml-auto h-4 w-4" /></div>
                   {selected.format !== 'story' && selected.format !== 'reel' && <><p className="text-[11px] font-semibold text-white">{selected.headline || '@novaglutensiz'}</p><p className="mt-1 whitespace-pre-wrap break-words text-[10px] leading-relaxed text-gray-200">{selected.caption}</p>{selected.hashtags.length > 0 && <p className="mt-1 break-words text-[10px] text-sky-300">{selected.hashtags.join(' ')}</p>}</>}
-                  {(selected.format === 'story' || selected.format === 'reel') && <p className="line-clamp-3 text-[10px] leading-relaxed text-gray-200">{selected.caption} {selected.hashtags.join(' ')}</p>}
+                  {(selected.format === 'story' || selected.format === 'reel') && <p className="whitespace-pre-wrap break-words text-[10px] leading-relaxed text-gray-200">{selected.caption} {selected.hashtags.join(' ')}</p>}
+                </div>
                 </div>
               </div>
-              <p className="mt-3 text-[10px] leading-relaxed text-gray-500">{t('Preview updates as you edit. Instagram may render the published post differently.')}</p>
+              <p className="mt-3 text-[10px] leading-relaxed text-gray-500">{t('Scroll inside the phone to see the full caption. Preview updates as you edit; Instagram may render the published post differently.')}</p>
             </aside>
             </div>
           </>}

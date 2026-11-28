@@ -21,6 +21,7 @@ export interface CampaignPreviewMedia {
   prompt: string;
   originalPrompt?: string;
   mediaType: 'image' | 'video';
+  aspectRatio?: string;
 }
 export interface CampaignPlan {
   title: string;
