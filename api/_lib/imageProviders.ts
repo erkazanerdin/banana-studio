@@ -32,9 +32,14 @@ const readHermesResponse = async (response: Response) => {
     try { event = JSON.parse(payload); } catch { return; }
     if (diagnostics.size < 16) {
       const eventType = typeof event?.type === 'string' ? event.type.slice(0, 80) : 'untyped';
-      const itemType = event?.item?.type || event?.output_item?.type;
-      const outputTypes = Array.isArray(event?.response?.output) ? event.response.output.map((value: any) => value?.type).filter((value: any) => typeof value === 'string').slice(0, 8) : [];
-      diagnostics.add(`${eventType}${itemType ? ` item=${String(itemType).slice(0, 60)}` : ''}${outputTypes.length ? ` output=${outputTypes.join(',')}` : ''} fields=${Object.keys(event).slice(0, 12).join(',')}`);
+      const item = event?.item || event?.output_item;
+      const itemType = item?.type;
+      const itemName = typeof item?.name === 'string' ? item.name.slice(0, 60) : '';
+      const itemFields = item && typeof item === 'object' ? Object.keys(item).slice(0, 12).join(',') : '';
+      const outputTypes = Array.isArray(event?.response?.output) ? event.response.output.map((value: any) => `${value?.type || 'unknown'}${value?.name ? `:${String(value.name).slice(0, 40)}` : ''}[${value && typeof value === 'object' ? Object.keys(value).slice(0, 8).join(',') : ''}]`).slice(0, 8) : [];
+      const outputValue = typeof item?.output === 'string' ? item.output : '';
+      const outputMeta = outputValue ? ` outputLength=${outputValue.length} outputKind=${/^data:image\/[a-z0-9.+-]+;base64,/i.test(outputValue) ? 'image_data' : 'non_data'} outputJsonKeys=${(() => { try { const parsed = JSON.parse(outputValue); return typeof parsed === 'object' && parsed ? Object.keys(parsed).slice(0, 10).join(',') : typeof parsed; } catch { return 'text'; } })()}` : '';
+      diagnostics.add(`${eventType}${itemType ? ` item=${String(itemType).slice(0, 60)}` : ''}${itemName ? ` name=${itemName}` : ''}${itemFields ? ` itemFields=${itemFields}` : ''}${outputMeta}${outputTypes.length ? ` responseOutput=${outputTypes.join(';')}` : ''} fields=${Object.keys(event).slice(0, 12).join(',')}`);
     }
     if (event?.type === 'error' || event?.type === 'response.failed') streamError = safeStreamError(event?.error || event?.response?.error || event);
     // Hermes follows the Responses API streaming contract: the completed image
