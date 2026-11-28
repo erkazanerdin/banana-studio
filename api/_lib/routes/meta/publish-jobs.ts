@@ -1,0 +1,67 @@
+import type { VercelRequest, VercelResponse } from '@vercel/node';
+import { applyCors, createServiceRoleClient, requireUser } from '../../auth.js';
+import { cleanupPreparedImage } from '../../metaMediaCleanup.js';
+
+export default async function handler(req: VercelRequest, res: VercelResponse) {
+  applyCors(res); res.setHeader('Cache-Control', 'private, no-store');
+  if (req.method === 'OPTIONS') return res.status(200).end();
+  if (!['GET','POST'].includes(req.method || '')) return res.status(405).json({ error: 'Method not allowed' });
+  const user = await requireUser(req, res); if (!user) return;
+  const db = createServiceRoleClient(); if (!db) return res.status(503).json({ error: 'Publishing storage is unavailable.' });
+  if (req.method === 'GET') {
+    const before = typeof req.query?.before === 'string' ? req.query.before : null;
+    const beforeId = typeof req.query?.beforeId === 'string' ? req.query.beforeId : null;
+    if ((before === null) !== (beforeId === null) || before !== null && (!Number.isFinite(Date.parse(before)) || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(beforeId || ''))) {
+      return res.status(400).json({ error: 'Invalid publishing queue cursor.' });
+    }
+    const { data, error } = await db.rpc('list_meta_publish_jobs_page', {
+      p_user_id: user.id,
+      // Preserve database timestamp precision: converting through JS Date would
+      // truncate PostgreSQL microseconds and could repeat rows at page boundaries.
+      p_before_scheduled_at: before,
+      p_before_id: beforeId,
+      p_limit: 100,
+    });
+    if (error) return res.status(503).json({ error: 'Publishing schedule could not be loaded.' });
+    const jobs = data || [];
+    const last = jobs.at(-1);
+    const nextCursor = jobs.length === 100 && last ? { scheduledAt: last.scheduled_at, id: last.id } : null;
+    return res.status(200).json({ jobs, nextCursor });
+  }
+  let body: any;
+  try { body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body; }
+  catch { return res.status(400).json({ error: 'Invalid JSON body.' }); }
+  if (body?.action === 'cancel') {
+    if (typeof body?.id !== 'string') return res.status(400).json({ error: 'Invalid scheduled post.' });
+    const { data, error } = await db.rpc('cancel_meta_publish_job', { p_user_id: user.id, p_id: body.id });
+    if (error) return res.status(503).json({ error: 'Scheduled post could not be cancelled.' });
+    if (data !== true) return res.status(409).json({ error: 'This post is already being published or has finished.' });
+    await cleanupPreparedImage(db, body.id);
+    return res.status(200).json({ ok: true });
+  }
+  const { generationId, mediaType, caption, scheduledAt } = body || {};
+  const accountIds: unknown = Array.isArray(body?.accountIds) ? body.accountIds : typeof body?.accountId === 'string' ? [body.accountId] : null;
+  if (!Array.isArray(accountIds) || accountIds.length < 1 || accountIds.length > 20
+    || accountIds.some(id => typeof id !== 'string' || !id) || new Set(accountIds).size !== accountIds.length
+    || typeof generationId !== 'string' || !['POST','REEL','STORY'].includes(mediaType)
+    || typeof caption !== 'string' || caption.length > 2200 || typeof scheduledAt !== 'string' || !Number.isFinite(Date.parse(scheduledAt))) {
+    return res.status(400).json({ error: 'Choose one or more unique accounts and enter valid media, caption and schedule details.' });
+  }
+  const { data, error } = await db.rpc('create_meta_publish_jobs', {
+    p_user_id: user.id, p_account_ids: accountIds, p_generation_id: generationId,
+    p_media_type: mediaType, p_caption: caption, p_scheduled_at: new Date(scheduledAt).toISOString(),
+  });
+  if (error) {
+    const allowedErrors = [
+      'Instagram Story videos must be 3 to 60 seconds long.',
+      'Instagram Reels must be 3 seconds to 15 minutes long.',
+      'Instagram Reels must be 15 minutes or shorter.',
+      'Instagram video publishing requires an MP4 or MOV file.',
+      'Instagram Story videos must be 100 MB or smaller.',
+      'Instagram Reels must be 300 MB or smaller.',
+    ];
+    const message = allowedErrors.find(candidate => error.message?.includes(candidate));
+    return res.status(400).json({ error: message || 'The media or schedule is not eligible for publishing.' });
+  }
+  return res.status(201).json({ ids: data, id: Array.isArray(data) ? data[0] : null });
+}

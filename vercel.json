@@ -4,6 +4,9 @@
       "experimentalTriggers": [{ "type": "queue/v2beta", "topic": "banana-image-jobs", "retryAfterSeconds": 60, "maxDeliveries": 10000 }]
     }
   },
+  "rewrites": [
+    { "source": "/api/:path*", "destination": "/api/router?__route=:path*" }
+  ],
   "headers": [
     {
       "source": "/share.html",
