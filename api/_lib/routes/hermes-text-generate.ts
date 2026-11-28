@@ -73,7 +73,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     providerStatus = response.status;
     const data = await waitForTask(response.json().catch(() => null), deadline.signal);
     providerRequestId = typeof data?.id === 'string' ? data.id : null;
-    if (!response.ok) return res.status(response.status >= 500 ? 502 : response.status).json({ error: `Hermes text request failed (HTTP ${response.status}). Check the model ID and gateway support.` });
+    if (!response.ok) {
+      const error = response.status === 522 || response.status === 524 || response.status === 504
+        ? `Hermes gateway could not reach or receive a timely response from its upstream service (HTTP ${response.status}). This is a Hermes server availability issue, not a model ID error. Check the Hermes server and try again later.`
+        : response.status >= 500
+          ? `Hermes gateway failed while processing the text request (HTTP ${response.status}). Check Hermes server logs and upstream availability.`
+          : `Hermes rejected the text request (HTTP ${response.status}). Check the model ID and gateway support.`;
+      return res.status(response.status >= 500 ? 502 : response.status).json({ error });
+    }
     const choice = data?.choices?.[0];
     if (choice?.finish_reason !== 'stop' && choice?.finish_reason !== 'length') return res.status(502).json({ error: 'Hermes returned an incomplete response. Shorten the request and try again.' });
     let text = typeof choice?.message?.content === 'string' ? choice.message.content : '';
