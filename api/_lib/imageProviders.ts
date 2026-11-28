@@ -155,7 +155,7 @@ export async function requestImage(provider: AIProvider, model: string, input: R
       return Response.json({ error: { message: 'Hermes completed without returning an image.', type: 'gateway_error', code: 'hermes_no_image_result' } }, { status: 502 });
     }
     let imageResult = image.result;
-    if (imageResult.startsWith('/') || /^[a-zA-Z]:\\\\/.test(imageResult)) {
+    if (imageResult.startsWith('/') || imageResult.startsWith('~/') || /^[a-zA-Z]:\\\\/.test(imageResult)) {
       const mediaUrl = new URL('/api/media', settings.baseUrl);
       mediaUrl.searchParams.set('path', imageResult);
       const mediaResponse = await fetch(mediaUrl, { redirect: 'error', signal, headers: { Authorization: `Bearer ${key}` } });
