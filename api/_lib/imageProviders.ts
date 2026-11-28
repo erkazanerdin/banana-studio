@@ -153,6 +153,16 @@ const transferHermesImage = async (settings: { baseUrl: string; apiKey: string; 
   if (!response.ok) throw new Error(`Hermes transfer request failed (${response.status}).`);
   const data: any = await readHermesResponse(response);
   if (data?.error) throw new Error('Hermes transfer tool failed.');
+  const confirmed = (Array.isArray(data?.toolOutputs) ? data.toolOutputs : []).some((output: unknown) => {
+    if (typeof output !== 'string') return false;
+    const receipt = output.match(/\{\s*"ok"\s*:\s*true\s*,\s*"size"\s*:\s*\d+\s*\}/);
+    if (!receipt) return false;
+    try { const parsed = JSON.parse(receipt[0]); return Number.isSafeInteger(parsed.size) && parsed.size > 0; } catch { return false; }
+  });
+  if (!confirmed) {
+    console.warn('Hermes image transfer was not confirmed', { auditId, outputs: Array.isArray(data?.toolOutputs) ? data.toolOutputs.length : 0 });
+    throw new Error('Hermes did not confirm that its image reached Banana Studio.');
+  }
   return { path: hermesTransferPath({ userId: input.user, generationId: input.id, extension, expiresAt: 0 }), mediaType };
 };
 
@@ -206,7 +216,7 @@ export async function requestImage(provider: AIProvider, model: string, input: R
     if (data?.error) return Response.json({ error: {
       message: 'Hermes image generation failed.',
       type: data.error.type === 'gateway_stream_error' ? 'gateway_stream_error' : 'gateway_error',
-      ...(typeof data.error.code === 'string' && ['AbortError', 'TimeoutError', 'TypeError', 'StreamReadError', 'UpstreamError', 'gateway_auth_failed', 'rate_limit_exceeded', 'insufficient_quota', 'hermes_no_image_result', 'hermes_unsupported_image_format', 'gateway_http_400', 'gateway_http_401', 'gateway_http_403', 'gateway_http_404', 'gateway_http_408', 'gateway_http_413', 'gateway_http_422', 'gateway_http_429', 'gateway_http_500', 'gateway_http_502', 'gateway_http_503', 'gateway_http_504'].includes(data.error.code) ? { code: data.error.code } : {}),
+      ...(typeof data.error.code === 'string' && ['AbortError', 'TimeoutError', 'TypeError', 'StreamReadError', 'UpstreamError', 'gateway_auth_failed', 'rate_limit_exceeded', 'insufficient_quota', 'hermes_no_image_result', 'hermes_unsupported_image_format', 'hermes_transfer_failed', 'hermes_transfer_missing', 'gateway_http_400', 'gateway_http_401', 'gateway_http_403', 'gateway_http_404', 'gateway_http_408', 'gateway_http_413', 'gateway_http_422', 'gateway_http_429', 'gateway_http_500', 'gateway_http_502', 'gateway_http_503', 'gateway_http_504'].includes(data.error.code) ? { code: data.error.code } : {}),
     } }, { status: 502 });
     const image = Array.isArray(data?.output) ? data.output.find((item: any) => item?.type === 'image_generation_call') : null;
     const candidate: HermesImageCandidate | null = image?.candidate || findHermesImageCandidate(image?.result);
@@ -222,11 +232,13 @@ export async function requestImage(provider: AIProvider, model: string, input: R
       let transfer;
       try { transfer = await transferHermesImage({ ...settings, apiKey: key }, candidate.value, normalizedExtension, input, auditId); }
       catch (error) {
-        console.warn('Hermes image transfer failed', { auditId, reason: error instanceof Error ? error.message.slice(0, 100) : 'unknown' });
-        return Response.json({ error: { message: 'Hermes could not transfer its generated image to Banana Studio.', type: 'gateway_error', code: 'hermes_unsupported_image_format' } }, { status: 502 });
+        return Response.json({ error: { message: 'Hermes could not confirm the image transfer to Banana Studio.', type: 'gateway_error', code: 'hermes_transfer_failed' } }, { status: 502 });
       }
       const { data: file, error } = await db.storage.from('media').download(transfer.path);
-      if (error || !file) return Response.json({ error: { message: 'Banana Studio could not read the transferred image.', type: 'gateway_error', code: 'hermes_unsupported_image_format' } }, { status: 502 });
+      if (error || !file) {
+        console.warn('Hermes image transfer file was not found in storage', { auditId, storageCode: error?.statusCode || error?.name || 'missing_file' });
+        return Response.json({ error: { message: 'Banana Studio could not find Hermes’ transferred image in storage.', type: 'gateway_error', code: 'hermes_transfer_missing' } }, { status: 502 });
+      }
       const bytes = Buffer.from(await file.arrayBuffer());
       await db.storage.from('media').remove([transfer.path]).catch(() => {});
       imageBytes = bytes;
