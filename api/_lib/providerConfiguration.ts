@@ -6,7 +6,7 @@ import { codexAvailable } from './codexImage.js';
 
 export const providerAvailability = (): ProviderAvailability => ({
   ...Object.fromEntries(Object.entries(PROVIDER_KEYS).map(([provider, key]) => [provider, Boolean(process.env[key]?.trim()) && process.env[`${provider.toUpperCase()}_ENABLED`] !== 'false'])),
-  codex: codexAvailable(),
+  hermes: false, codex: codexAvailable(),
 });
 export const chooseProvider = (model: string, preference?: unknown) => resolveProvider(model, preference, providerAvailability());
-export const providerKey = (provider: AIProvider): string | undefined => provider === 'codex' ? undefined : process.env[PROVIDER_KEYS[provider]];
+export const providerKey = (provider: AIProvider): string | undefined => provider === 'codex' || provider === 'hermes' ? undefined : process.env[PROVIDER_KEYS[provider]];

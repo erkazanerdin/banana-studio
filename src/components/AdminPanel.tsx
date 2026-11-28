@@ -19,6 +19,7 @@ import { TextModelSettings } from './TextModelSettings';
 import { AdminModelUsage, AdminProviderUsage } from './AdminModelUsage';
 import { AdminUsageFilter } from './AdminUsageFilter';
 import { AdminUsagePeriod, resolveAdminUsageRange } from '../lib/admin/adminUsageRange';
+import { HermesSettings } from './HermesSettings';
 
 type AdminTab = 'usage' | 'access' | 'settings';
 
@@ -523,6 +524,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ isOpen, onClose, onViewU
         ) : activeTab === 'settings' ? (
           <div className="p-4 sm:p-6">
             <div className="max-w-2xl">
+              <HermesSettings />
               <TextModelSettings />
 
               <div className="mb-6">

@@ -2,8 +2,9 @@ import { GoogleGenAI } from '@google/genai';
 import { OPENROUTER_MODELS, type AIProvider } from '../../src/lib/providers.js';
 import { providerImageData } from './providerMedia.js';
 import { requestCodexImage } from './codexImage.js';
+import { readHermesProviderSettings } from './hermesSettings.js';
 
-export const imageProviderModel = (provider: AIProvider, model: string, references: boolean): string => provider === 'codex' ? 'codex/image_gen' : provider === 'openrouter'
+export const imageProviderModel = (provider: AIProvider, model: string, references: boolean, hermesModel?: string): string => provider === 'codex' ? 'codex/image_gen' : provider === 'hermes' ? hermesModel || 'gpt-5.6-luna' : provider === 'openrouter'
   ? OPENROUTER_MODELS[model] : provider === 'fal'
     ? model === 'gpt-image-2.5-sunburst' ? `openai/gpt-image-2.5/sunburst/${references ? 'edit' : 'text-to-image'}`
       : `${model === 'gemini-nano-banana-2.1' ? 'google/nano-banana-2.1' : 'fal-ai/nano-banana-pro'}${references ? '/edit' : ''}`
@@ -13,6 +14,27 @@ export const imageProviderModel = (provider: AIProvider, model: string, referenc
 export async function requestImage(provider: AIProvider, model: string, input: Record<string, any>, db: any, key: string, auditId: string): Promise<Response> {
   const signal = AbortSignal.timeout(250_000);
   const { resolution, aspect_ratio, ...openaiInput } = input;
+  if (provider === 'hermes') {
+    if (input.images?.length) return Response.json({ error: 'Hermes currently supports text-to-image generation only. Remove reference images to continue.' }, { status: 400 });
+    const settings = await readHermesProviderSettings();
+    if (!key || !settings.apiKey) return Response.json({ error: 'Hermes gateway API key is not configured.' }, { status: 503 });
+    const response = await fetch(`${settings.baseUrl.replace(/\/+$/, '')}/images/generations`, {
+      method: 'POST', redirect: 'error', signal,
+      headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', 'X-Client-Request-Id': auditId },
+      body: JSON.stringify({ model: settings.model, prompt: input.prompt, n: 1,
+        ...(typeof input.size === 'string' && input.size !== 'auto' ? { size: input.size } : {}),
+        quality: input.quality, output_format: input.output_format, response_format: 'b64_json', user: input.user }),
+    });
+    if (!response.ok) return response;
+    const data = await response.json();
+    const image = data?.data?.[0];
+    if (typeof image?.b64_json === 'string' && image.b64_json.startsWith('data:image/')) {
+      const match = image.b64_json.match(/^data:(image\/(?:png|jpeg|webp));base64,([a-zA-Z0-9+/=]+)$/);
+      if (!match) return Response.json({ error: 'Hermes returned an unsupported image format.' }, { status: 502 });
+      image.b64_json = match[2]; image.media_type = match[1];
+    }
+    return Response.json(data, { headers: { 'x-request-id': response.headers.get('x-request-id') || '' } });
+  }
   if (provider === 'codex' && model === 'gpt-image-2.5-sunburst') return requestCodexImage(input, url => providerImageData(db, url), signal);
   if (provider === 'openai') return fetch(`https://api.openai.com/v1/images/${input.images?.length ? 'edits' : 'generations'}`, {
     method: 'POST', redirect: 'error', signal,

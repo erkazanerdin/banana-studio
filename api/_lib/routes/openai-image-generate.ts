@@ -1,6 +1,7 @@
 import { chooseProviderForUser, providerKeyForUser } from '../providerSecrets.js';
 import { PROVIDER_LABELS, type AIProvider } from '../../../src/lib/providers.js';
 import { imageProviderModel, requestImage } from '../imageProviders.js';
+import { readHermesProviderSettings } from '../hermesSettings.js';
 import { isReferenceUrl, providerImageUrl } from '../providerMedia.js';
 import { getPersonId, cleanPersonName } from '../../../src/lib/references/personReferences.js';
 import { normalizePromptPreparation } from '../../../src/lib/prompts/promptPreparation.js';
@@ -57,12 +58,15 @@ export async function executeOpenAIImage(req:VercelRequest,res:VercelResponse,co
   let provider: AIProvider;
   try { provider = await chooseProviderForUser(user.id, body.model, body.provider ?? (context.guard && body.model === SUNBURST_MODEL ? 'openai' : 'auto')); } catch (error) { return res.status(503).json({ error: (error as Error).message }); }
   const key = provider === 'codex' ? '' : (await providerKeyForUser(user.id, provider)) || '';
+  const hermesSettings = provider === 'hermes' ? await readHermesProviderSettings().catch(() => null) : null;
+  if (provider === 'hermes' && !hermesSettings) return res.status(503).json({ error: 'Hermes settings are unavailable. Contact the administrator.' });
   const options = getOpenAIImageOptions(body.model === SUNBURST_MODEL ? body.options : undefined);
   let size = getOpenAIImageSize({ ...body, openaiImageOptions: options });
   const optionError = validateOpenAIImageOptions(options) || validateOpenAIImageSize(size);
   if (optionError) return res.status(400).json({ error: optionError });
   const refs = body.referenceImages ?? [];
   if (!Array.isArray(refs) || refs.length > (body.model === SUNBURST_MODEL ? 16 : 14) || refs.some((r: any) => !r || !isImageUrl(r.data))) return res.status(400).json({ error: 'Provide up to 16 HTTPS reference images.' });
+  if (provider === 'hermes' && refs.length) return res.status(400).json({ error: 'Hermes currently supports text-to-image generation only. Remove reference images to continue.' });
   if (refs.some((r: any) => r.isEditSource != null && typeof r.isEditSource !== 'boolean')) return res.status(400).json({ error: 'Invalid edit source role.' });
   if (refs.some((r: any) => r.isThumbnailStyle != null && typeof r.isThumbnailStyle !== 'boolean')) return res.status(400).json({ error: 'Invalid thumbnail style role.' });
   if (refs.some((r: any) => r.editRegion != null && !isValidEditRegion(r.editRegion))) return res.status(400).json({ error: 'Invalid edit area.' });
@@ -113,7 +117,7 @@ export async function executeOpenAIImage(req:VercelRequest,res:VercelResponse,co
   // An INSERT also makes duplicate submissions with the same ID fail before
   // OpenAI is charged; no upsert may take over another user's generation.
   const startedAt = Date.now();
-  const metadata: Record<string, unknown> = { generationProvider: provider, providerModel: imageProviderModel(provider, body.model, generationReferences.length > 0), originalPrompt: body.originalPrompt, youtubeSource: normalizeYouTubeSource(body.youtubeSource),
+  const metadata: Record<string, unknown> = { generationProvider: provider, providerModel: imageProviderModel(provider, body.model, generationReferences.length > 0, hermesSettings?.model), originalPrompt: body.originalPrompt, youtubeSource: normalizeYouTubeSource(body.youtubeSource),
     promptPreparation: normalizePromptPreparation(body.promptPreparation),
     openaiImageOptions: body.model !== SUNBURST_MODEL ? undefined : protectedSource ? { ...options, size: 'custom', width: protectedSource.info.width, height: protectedSource.info.height } : options,
     openaiStartedAt: startedAt, generationStartedAt: startedAt,
@@ -173,7 +177,7 @@ export async function executeOpenAIImage(req:VercelRequest,res:VercelResponse,co
         return res.status(202).json({ code:deferred?'IMAGE_PROVIDER_RATE_WAIT':'IMAGE_PROVIDER_RATE_STATE_UNKNOWN',retryAfter });
       }
       metadata.openaiError = { status: response.status, ...(providerErrorCode ? { code: providerErrorCode } : {}) };
-      const error = new Error(provider === 'openai' ? openAIErrorMessage(response.status, providerErrorCode) : provider === 'codex' ? `Codex could not create the image: ${String(data?.error?.message || response.status).slice(0, 500)}` : `${PROVIDER_LABELS[provider]} rejected the image request (${response.status}). Check the prompt, references, model access and account credit.`) as Error & { status?: number };
+      const error = new Error(provider === 'openai' ? openAIErrorMessage(response.status, providerErrorCode) : provider === 'codex' ? `Codex could not create the image: ${String(data?.error?.message || response.status).slice(0, 500)}` : provider === 'hermes' && [401,403].includes(response.status) ? 'Hermes rejected its API key. An administrator can update it in Admin → Settings.' : `${PROVIDER_LABELS[provider]} rejected the image request (${response.status}). Check the prompt, references, model access and account credit.`) as Error & { status?: number };
       error.status = response.status;
       throw error;
     }

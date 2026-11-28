@@ -2,6 +2,7 @@ import { PROVIDER_KEYS, resolveProvider, type AIProvider, type KeyedProvider } f
 import { createServiceRoleClient } from './auth.js';
 import { codexAvailable } from './codexImage.js';
 import { decryptServerSecret, encryptServerSecret } from './secretEncryption.js';
+import { hermesAccessForUser, readHermesProviderSettings } from './hermesSettings.js';
 
 export type StoredProvider = KeyedProvider | 'youtube';
 export const KEYED_PROVIDERS: readonly StoredProvider[] = [...Object.keys(PROVIDER_KEYS) as KeyedProvider[], 'youtube'];
@@ -19,6 +20,10 @@ function decryptProviderKey(userId: string, provider: StoredProvider, row: { cip
 
 export async function providerKeyForUser(userId: string, provider: AIProvider | 'youtube'): Promise<string | undefined> {
   if (provider === 'codex') return undefined;
+  if (provider === 'hermes') {
+    if (!await hermesAccessForUser(userId)) return undefined;
+    return (await readHermesProviderSettings()).apiKey?.trim() || undefined;
+  }
   let userKey: string | undefined;
   if (process.env.BANANA_RUNTIME !== 'local') {
     const db = createServiceRoleClient();
@@ -35,14 +40,18 @@ export async function providerKeyForUser(userId: string, provider: AIProvider | 
 export async function providerAvailabilityForUser(userId: string): Promise<Record<AIProvider, boolean>> {
   if (process.env.BANANA_RUNTIME === 'local') {
     const keyed = Object.fromEntries(Object.entries(PROVIDER_KEYS).map(([provider, env]) => [provider, Boolean(process.env[env]?.trim()) && process.env[`${provider.toUpperCase()}_ENABLED`] !== 'false'])) as Record<KeyedProvider, boolean>;
-    return { ...keyed, codex: codexAvailable() };
+    return { ...keyed, hermes: false, codex: codexAvailable() };
   }
   const saved = await savedProviderNames(userId);
   const keyed = Object.fromEntries(Object.entries(PROVIDER_KEYS).map(([provider, env]) => {
       const name = provider as KeyedProvider;
       return [name, (saved.has(name) || Boolean(process.env[env]?.trim())) && process.env[`${name.toUpperCase()}_ENABLED`] !== 'false'];
     })) as Record<KeyedProvider, boolean>;
-  return { ...keyed, codex: false };
+  let hermes = false;
+  if (await hermesAccessForUser(userId)) {
+    try { hermes = Boolean((await readHermesProviderSettings()).apiKey); } catch { hermes = false; }
+  }
+  return { ...keyed, hermes, codex: false };
 }
 
 export async function chooseProviderForUser(userId: string, model: string, preference?: unknown) {
