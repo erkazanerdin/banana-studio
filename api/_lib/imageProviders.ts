@@ -31,7 +31,7 @@ const readHermesResponse = async (response: Response) => {
     if (!payload || payload === '[DONE]') return;
     let event: any;
     try { event = JSON.parse(payload); } catch { return; }
-    if (diagnostics.size < 16) {
+    if (diagnostics.size < 32) {
       const eventType = typeof event?.type === 'string' ? event.type.slice(0, 80) : 'untyped';
       const item = event?.item || event?.output_item;
       const itemType = item?.type;
@@ -47,7 +47,17 @@ const readHermesResponse = async (response: Response) => {
           if (parsed && typeof parsed === 'object') return `output=string(${outputValue.length}) jsonKeys=${Object.keys(parsed).slice(0, 10).join(',')}`;
           return `output=string(${outputValue.length}) kind=${/^data:image\/[a-z0-9.+-]+;base64,/i.test(outputValue) ? 'image_data' : 'text_or_url'}`;
         }
-        if (Array.isArray(outputValue)) return `output=array(${outputValue.length}) first=${outputValue[0] && typeof outputValue[0] === 'object' ? Object.keys(outputValue[0]).slice(0, 10).join(',') : typeof outputValue[0]}`;
+        if (Array.isArray(outputValue)) {
+          const first = outputValue[0];
+          if (first && typeof first === 'object') {
+            const text = typeof first.text === 'string' ? first.text : '';
+            const flags = [text.includes('data:image/') ? 'image_data' : '', /https?:\/\//i.test(text) ? 'contains_url' : '', /base64/i.test(text) ? 'mentions_base64' : '', /image/i.test(text) ? 'mentions_image' : '', /error|failed/i.test(text) ? 'mentions_error' : ''].filter(Boolean).join(',') || 'plain_text';
+            let jsonKeys = '';
+            try { const parsed = JSON.parse(text); if (parsed && typeof parsed === 'object') jsonKeys = Object.keys(parsed).slice(0, 10).join(','); } catch { /* ordinary text */ }
+            return `output=array(${outputValue.length}) first=${Object.keys(first).slice(0, 10).join(',')} textLength=${text.length} textKind=${flags}${jsonKeys ? ` textJsonKeys=${jsonKeys}` : ''}`;
+          }
+          return `output=array(${outputValue.length}) first=${typeof first}`;
+        }
         if (outputValue && typeof outputValue === 'object') return `output=object keys=${Object.keys(outputValue).slice(0, 12).map(key => `${key}:${typeof outputValue[key]}`).join(',')}`;
         return outputValue === undefined ? '' : `output=${typeof outputValue}`;
       })();
