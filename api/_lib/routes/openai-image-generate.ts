@@ -17,6 +17,18 @@ import { saveGeneratedImage, readStoredImage, imageSha256, signedMediaUrl, canon
 import { startOpenAIRequest } from '../openaiGuard.js';
 import { openAIErrorMessage, safeOpenAIErrorCode, imageRateLimitDelay } from '../openaiError.js';
 
+const hermesImageErrorMessage = (status?: number, code?: string): string => {
+  if (status === 522 || code === 'gateway_http_522') return 'Hermes could not connect to its image service (HTTP 522). This is a Hermes/Cloudflare upstream connection failure, not a campaign prompt problem. Check Hermes server health and provider usage before retrying.';
+  if (status === 524 || status === 504 || code === 'gateway_http_504' || code === 'TimeoutError') return 'Hermes timed out while generating the image. It may still have billed the request; check provider usage before retrying.';
+  if ([401, 403].includes(status || 0) || code === 'gateway_auth_failed') return 'Hermes rejected its API key. An administrator can update it in Admin → Settings.';
+  if (status === 429 || code === 'rate_limit_exceeded') return 'Hermes is rate limited. Check provider usage and try again later.';
+  if (code === 'hermes_no_image_result') return 'Hermes finished without returning an image. Check that this model supports the Responses API image_generation tool.';
+  if (code === 'hermes_unsupported_image_format') return 'Hermes returned an image format the app cannot import. Configure Hermes to return PNG, JPEG, WebP or a supported local image path.';
+  if (code === 'gateway_http_400' || code === 'gateway_http_404' || code === 'gateway_http_422') return `Hermes rejected the image request (HTTP ${status || code.slice(-3)}). Check the configured model and image_generation tool support.`;
+  if (status && status >= 500) return `Hermes image service failed (HTTP ${status}). Check Hermes server logs and provider usage before retrying.`;
+  return `Hermes could not finish the image${status ? ` (HTTP ${status})` : ''}. Check provider usage before retrying.`;
+};
+
 // Match the existing deployment's 300-second function budget. No automatic
 // retry of a billable request; the saved row can be recovered after a reload.
 export const config = { maxDuration: 300 };
@@ -242,7 +254,7 @@ export async function executeOpenAIImage(req:VercelRequest,res:VercelResponse,co
     }
     const message = error?.name === 'TimeoutError' && provider !== 'codex'
       ? `${PROVIDER_LABELS[provider]} exceeded the request time limit. It may still have billed this request. Check usage before generating again.`
-      : error instanceof SavedImageError ? error.message : provider === 'codex' ? String(error?.message || 'Codex could not finish the image.').slice(0, 600) : provider === 'openai' ? openAIErrorMessage(error?.status, providerErrorCode) : `${PROVIDER_LABELS[provider]} could not finish the image. Check provider usage before submitting again.`;
+      : error instanceof SavedImageError ? error.message : provider === 'codex' ? String(error?.message || 'Codex could not finish the image.').slice(0, 600) : provider === 'openai' ? openAIErrorMessage(error?.status, providerErrorCode) : provider === 'hermes' ? hermesImageErrorMessage(error?.status ?? providerStatus, providerErrorCode) : `${PROVIDER_LABELS[provider]} could not finish the image. Check provider usage before submitting again.`;
     console.warn('OpenAI image request failed', { id: body.id, auditId: guard.id, status: providerStatus ?? null,
       code: providerErrorCode ?? null, elapsedMs: Date.now() - startedAt });
     await db.from('generations').update({ status: 'failed', metadata: { ...metadata, error: message } }).eq('id', body.id).eq('user_id', user.id);
