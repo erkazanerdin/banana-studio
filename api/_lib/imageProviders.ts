@@ -236,20 +236,49 @@ export async function requestImage(provider: AIProvider, model: string, input: R
       if (imageUrl.origin !== new URL(settings.baseUrl).origin || imageUrl.username || imageUrl.password) {
         return Response.json({ error: { message: 'Hermes returned an image outside its trusted origin.', type: 'gateway_error', code: 'hermes_unsupported_image_format' } }, { status: 502 });
       }
-      const file = await fetch(imageUrl, { redirect: 'error', signal });
-      const contentLength = Number(file.headers.get('content-length'));
-      if (!file.ok || (Number.isFinite(contentLength) && contentLength > 50 * 1024 * 1024)) {
-        return Response.json({ error: { message: 'Hermes image download failed.', type: 'gateway_error', code: 'hermes_unsupported_image_format' } }, { status: 502 });
+      // Gateways often return an authenticated media URL or a JSON envelope
+      // (for example { b64_json }) from that URL. Fetch it with the same
+      // credential and unwrap JSON instead of handing its bytes to sharp.
+      let resolved = false;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const file = await fetch(imageUrl, { redirect: 'error', signal, headers: { Authorization: `Bearer ${key}`, Accept: 'image/*, application/json' } });
+        const contentLength = Number(file.headers.get('content-length'));
+        if (!file.ok || (Number.isFinite(contentLength) && contentLength > 50 * 1024 * 1024)) {
+          return Response.json({ error: { message: 'Hermes image download failed.', type: 'gateway_error', code: 'hermes_unsupported_image_format' } }, { status: 502 });
+        }
+        let downloaded: Buffer;
+        try { downloaded = await readBoundedResponse(file, 50 * 1024 * 1024); }
+        catch { return Response.json({ error: { message: 'Hermes image exceeds the output limit.', type: 'gateway_error', code: 'hermes_unsupported_image_format' } }, { status: 502 }); }
+        const mediaType = (file.headers.get('content-type') || '').split(';')[0].toLowerCase();
+        if (mediaType.startsWith('image/')) { imageBytes = downloaded; resolved = true; break; }
+        if (mediaType.includes('json')) {
+          let envelope: unknown;
+          try { envelope = JSON.parse(downloaded.toString('utf8')); } catch { /* invalid JSON response */ }
+          const nested = findHermesImageCandidate(envelope);
+          if (nested && (nested.kind === 'data' || nested.kind === 'base64')) {
+            imageBytes = parseHermesImageData(nested); resolved = true; break;
+          }
+          if (nested?.kind === 'url') {
+            try { imageUrl = new URL(nested.value, imageUrl); } catch { break; }
+            if (imageUrl.origin !== new URL(settings.baseUrl).origin || imageUrl.username || imageUrl.password) break;
+            continue;
+          }
+        }
+        // Some gateways omit content-type for raw PNG/JPEG responses.
+        imageBytes = downloaded; resolved = true; break;
       }
-      try { imageBytes = await readBoundedResponse(file, 50 * 1024 * 1024); }
-      catch { return Response.json({ error: { message: 'Hermes image exceeds the output limit.', type: 'gateway_error', code: 'hermes_unsupported_image_format' } }, { status: 502 }); }
+      if (!resolved) return Response.json({ error: { message: 'Hermes image URL did not return supported image data.', type: 'gateway_error', code: 'hermes_unsupported_image_format' } }, { status: 502 });
     } else {
       try { imageBytes = parseHermesImageData(candidate); }
       catch { return Response.json({ error: { message: 'Hermes returned an unsupported image encoding.', type: 'gateway_error', code: 'hermes_unsupported_image_format' } }, { status: 502 }); }
     }
     try { imageBytes = await normalizeHermesRaster(imageBytes); }
     catch (error) {
-      console.warn('Hermes image could not be decoded', { auditId, reason: error instanceof Error ? error.message.slice(0, 100) : 'unknown', candidate: candidate.kind });
+      console.warn('Hermes image could not be decoded', {
+        auditId, reason: error instanceof Error ? error.message.slice(0, 100) : 'unknown', candidate: candidate.kind,
+        mediaType: candidate.mediaType || 'unspecified', byteLength: imageBytes.length,
+        signature: imageBytes.subarray(0, 16).toString('hex'),
+      });
       return Response.json({ error: { message: 'Hermes returned an image that could not be decoded. The gateway response was normalized as PNG; verify that the model returned a complete raster image.', type: 'gateway_error', code: 'hermes_unsupported_image_format' } }, { status: 502 });
     }
     return Response.json({ data: [{ b64_json: imageBytes.toString('base64'), media_type: 'image/png' }], usage: data?.usage ?? null,
