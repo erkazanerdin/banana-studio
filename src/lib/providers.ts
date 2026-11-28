@@ -18,7 +18,8 @@ export const MODEL_ROUTES: Record<string, readonly AIProvider[]> = {
   'gpt-image-2.5-sunburst': ['openai', 'openrouter', 'fal', 'hermes', 'codex'],
   'gemini-3-pro-image-preview': ['fal', 'gemini', 'openrouter', 'hermes'],
   'gemini-nano-banana-2.1': ['fal', 'gemini', 'openrouter', 'hermes'],
-  'anthropic/claude-opus-5.5': ['anthropic', 'openrouter'],
+  // Opus can also be served by the administrator-configured OpenAI-compatible Hermes gateway.
+  'anthropic/claude-opus-5.5': ['anthropic', 'openrouter', 'hermes'],
   'gpt-6.1-sol': ['openai', 'openrouter'],
   'gemini-3.8-flash': ['gemini', 'openrouter'],
   'seedance-2.0': ['evolink', 'fal', 'openrouter'],

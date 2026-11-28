@@ -179,6 +179,7 @@ const routeTextContent = async (request: GenerateContentRequest, options?: TextT
     usageContext: request.usageContext || { action: 'enhance' as const, prompt: video ? '[youtube-video-brief]' : '[text-task]' },
     ...(video ? { outputFormat: 'youtube_analysis' as const } : {}),
   };
+  if (provider === 'hermes') return generateContent({ ...normalized, model: 'hermes' }, '/api/hermes-text-generate', options);
   return generateContent(normalized, provider === 'openrouter' ? '/api/openrouter-text-generate' : provider === 'anthropic' ? '/api/anthropic-text-generate' : provider === 'openai' ? '/api/openai-text-generate' : GEMINI_ENDPOINT, options);
 };
 export const getGeminiClient = () => ({

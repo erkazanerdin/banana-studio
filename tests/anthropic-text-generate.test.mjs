@@ -41,10 +41,12 @@ const brief = (extra = {}) => ({ model: 'anthropic/claude-opus-5.5', reasoningEf
 
 process.env.ANTHROPIC_API_KEY = 'sk-ant-test';
 
-test('Opus 5.5 is served directly by Anthropic first, OpenRouter second', () => {
-  assert.deepEqual(MODEL_ROUTES['anthropic/claude-opus-5.5'], ['anthropic', 'openrouter']);
+test('Opus 5.5 supports Anthropic, OpenRouter, or the configured Hermes gateway', () => {
+  assert.deepEqual(MODEL_ROUTES['anthropic/claude-opus-5.5'], ['anthropic', 'openrouter', 'hermes']);
   assert.equal(resolveProvider('anthropic/claude-opus-5.5', 'auto', { anthropic: true }), 'anthropic');
   assert.equal(resolveProvider('anthropic/claude-opus-5.5', 'auto', { openrouter: true }), 'openrouter');
+  assert.equal(resolveProvider('anthropic/claude-opus-5.5', 'hermes', { hermes: true }), 'hermes');
+  assert.equal(resolveProvider('anthropic/claude-opus-5.5', 'auto', { hermes: true }), 'hermes');
   assert.throws(() => resolveProvider('gpt-6.1-sol', 'anthropic', { anthropic: true }));
 });
 
