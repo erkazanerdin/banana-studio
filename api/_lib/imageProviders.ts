@@ -77,17 +77,27 @@ export async function requestImage(provider: AIProvider, model: string, input: R
           ...(input.background ? { background: input.background } : {}) }],
         tool_choice: { type: 'image_generation' }, user: input.user }),
     });
-    if (!response.ok) return response;
+    if (!response.ok) {
+      const contentType = response.headers.get('content-type') || '';
+      const payload = contentType.includes('application/json') ? await response.json().catch(() => null) : null;
+      const upstreamCode = payload?.error?.code;
+      const safeCodes = new Set(['gateway_auth_failed', 'rate_limit_exceeded', 'insufficient_quota', 'invalid_model', 'model_not_found', 'unsupported_parameter', 'invalid_parameter', 'server_error', 'api_error']);
+      const code = typeof upstreamCode === 'string' && safeCodes.has(upstreamCode) ? upstreamCode : `gateway_http_${response.status}`;
+      return Response.json({ error: { message: 'Hermes gateway rejected image generation.', type: 'gateway_http_error', code } }, {
+        status: response.status,
+        headers: { 'x-request-id': response.headers.get('x-request-id') || '' },
+      });
+    }
     const data = await readHermesResponse(response);
     if (data?.error) return Response.json({ error: {
       message: 'Hermes image generation failed.',
       type: data.error.type === 'gateway_stream_error' ? 'gateway_stream_error' : 'gateway_error',
-      ...(typeof data.error.code === 'string' && ['AbortError', 'TimeoutError', 'TypeError', 'StreamReadError', 'UpstreamError', 'gateway_auth_failed', 'rate_limit_exceeded', 'insufficient_quota'].includes(data.error.code) ? { code: data.error.code } : {}),
+      ...(typeof data.error.code === 'string' && ['AbortError', 'TimeoutError', 'TypeError', 'StreamReadError', 'UpstreamError', 'gateway_auth_failed', 'rate_limit_exceeded', 'insufficient_quota', 'hermes_no_image_result', 'hermes_unsupported_image_format', 'gateway_http_400', 'gateway_http_401', 'gateway_http_403', 'gateway_http_404', 'gateway_http_408', 'gateway_http_413', 'gateway_http_422', 'gateway_http_429', 'gateway_http_500', 'gateway_http_502', 'gateway_http_503', 'gateway_http_504'].includes(data.error.code) ? { code: data.error.code } : {}),
     } }, { status: 502 });
     const image = Array.isArray(data?.output) ? data.output.find((item: any) => item?.type === 'image_generation_call') : null;
-    if (typeof image?.result !== 'string' || !image.result) return Response.json({ error: 'Hermes completed without returning an image.' }, { status: 502 });
+    if (typeof image?.result !== 'string' || !image.result) return Response.json({ error: { message: 'Hermes completed without returning an image.', type: 'gateway_error', code: 'hermes_no_image_result' } }, { status: 502 });
     const match = image.result.match(/^(?:data:(image\/(?:png|jpeg|webp));base64,)?([a-zA-Z0-9+/=]+)$/);
-    if (!match) return Response.json({ error: 'Hermes returned an unsupported image format.' }, { status: 502 });
+    if (!match) return Response.json({ error: { message: 'Hermes returned an unsupported image format.', type: 'gateway_error', code: 'hermes_unsupported_image_format' } }, { status: 502 });
     const mediaType = match[1] || `image/${format}`;
     return Response.json({ data: [{ b64_json: match[2], media_type: mediaType }], usage: data?.usage ?? null,
       output_format: mediaType.split('/')[1] }, { headers: { 'x-request-id': response.headers.get('x-request-id') || '' } });
