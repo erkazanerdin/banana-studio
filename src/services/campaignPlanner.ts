@@ -89,7 +89,9 @@ Yalnızca şu JSON'u döndür: {"goal":"...","structure":"...","headline":"...",
 
 const FORMATS = new Set<CampaignFormat>(['text', 'image', 'carousel', 'story', 'reel']);
 
-export const campaignPrompt = (input: { brief: string; platform: string; audience: string; voice: string; days: number }) => `Create a practical ${input.days}-day social media content campaign in Turkish.
+export const campaignPrompt = (input: { brief: string; platform: string; audience: string; voice: string; days: number; language?: 'tr' | 'en' }) => {
+  const visualPromptLanguage = input.language === 'en' ? 'English' : 'Turkish';
+  return `Create a practical ${input.days}-day social media content campaign in Turkish.
 User brief: ${input.brief.trim()}
 Platform: ${input.platform}
 Audience: ${input.audience || 'Infer a suitable audience from the brief.'}
@@ -102,10 +104,11 @@ Requirements:
 - Return exactly ${input.days} days, numbered 1 to ${input.days}, with a different useful theme each day and a varied mix of the requested formats.
 - Every caption must be ready to edit and publish, helpful and specific, with an appropriate call to action. Never fabricate research, statistics, endorsements, or product details.
 - Make structure useful for its format: a post layout for image, a slide-by-slide outline for carousel, 3 concise frames for story, or a hook, short spoken script, shot list and CTA for reel. For text format, say that no visual is required.
-- Provide a visualPrompt for every day, including text-first formats, so the user can optionally make an accompanying visual. Describe a complete image or video-cover frame in English but keep any requested visible copy in Turkish and quote it exactly.
+- Provide a visualPrompt for every day, including text-first formats, so the user can optionally make an accompanying visual. Write the entire visualPrompt, including visual direction and any requested visible copy, in ${visualPromptLanguage}. Do not switch languages inside the visualPrompt.
 - Keep hashtags relevant and modest (3–6 per day). Avoid repetitive captions.
 - For celiac disease or gluten-free living topics, avoid diagnosing, treatment promises, or medical advice. Do not imply that a product is safe unless that fact is supplied in the brief. Encourage checking labels/cross-contamination details when relevant.
 - Return a complete JSON object with all fields. Do not ask follow-up questions; make sensible assumptions.`;
+};
 
 const extractJson = (raw: string): unknown => {
   const stripped = raw.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
@@ -143,7 +146,7 @@ export const normalizeCampaignPlan = (raw: string, expectedDays: number): Campai
   };
 };
 
-export const createCampaignPlan = async (input: { brief: string; platform: string; audience: string; voice: string; days: number }, signal?: AbortSignal) => {
+export const createCampaignPlan = async (input: { brief: string; platform: string; audience: string; voice: string; days: number; language?: 'tr' | 'en' }, signal?: AbortSignal) => {
   const preferences = await resolveTextModelPreferences();
   signal?.throwIfAborted();
   const result = await getGeminiClient().models.generateContent({

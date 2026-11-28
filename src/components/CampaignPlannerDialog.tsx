@@ -101,7 +101,7 @@ export function CampaignPlannerDialog({ open, onClose, onUseVisualPrompt, storag
   const generate = async () => {
     if (!brief.trim() || isGenerating) return;
     setIsGenerating(true); setError('');
-    try { const result = await createCampaignPlan({ brief, platform, audience, voice, days: dayCount }); setPlan(result); setSelectedDay(0); setSavedDraftId(''); setDraftStatus('draft'); }
+    try { const result = await createCampaignPlan({ brief, platform, audience, voice, days: dayCount, language }); setPlan(result); setSelectedDay(0); setSavedDraftId(''); setDraftStatus('draft'); }
     catch (cause) { setError(cause instanceof Error ? cause.message : t('Could not create the campaign plan.')); }
     finally { setIsGenerating(false); }
   };
