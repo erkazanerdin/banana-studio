@@ -6,6 +6,8 @@ import { readHermesProviderSettings } from './hermesSettings.js';
 import { hermesTransferPath, issueHermesImageTransfer, type HermesImageExtension } from './hermesImageTransfer.js';
 import { findHermesImageCandidate, normalizeHermesRaster, parseHermesImageData, type HermesImageCandidate } from './hermesImage.js';
 
+const MAX_HERMES_TOOL_OUTPUT_CHARS = 16 * 1024;
+
 export const imageProviderModel = (provider: AIProvider, model: string, references: boolean, hermesModel?: string): string => provider === 'codex' ? 'codex/image_gen' : provider === 'hermes' ? hermesModel || 'gpt-5.6-luna' : provider === 'openrouter'
   ? OPENROUTER_MODELS[model] : provider === 'fal'
     ? model === 'gpt-image-2.5-sunburst' ? `openai/gpt-image-2.5/sunburst/${references ? 'edit' : 'text-to-image'}`
@@ -66,8 +68,8 @@ const readHermesResponse = async (response: Response) => {
       })();
       const outputCall = itemType === 'function_call_output' && typeof item?.call_id === 'string' ? callNames.get(item.call_id) : '';
     if (itemType === 'function_call_output' && outputCall === 'terminal') {
-      if (typeof item.output === 'string') toolOutputs.push(item.output.slice(0, 1000));
-      else if (Array.isArray(item.output)) for (const part of item.output) if (typeof part?.text === 'string') toolOutputs.push(part.text.slice(0, 1000));
+      if (typeof item.output === 'string') toolOutputs.push(item.output.slice(0, MAX_HERMES_TOOL_OUTPUT_CHARS));
+      else if (Array.isArray(item.output)) for (const part of item.output) if (typeof part?.text === 'string') toolOutputs.push(part.text.slice(0, MAX_HERMES_TOOL_OUTPUT_CHARS));
     }
       diagnostics.add(`${eventType}${itemType ? ` item=${String(itemType).slice(0, 60)}` : ''}${itemName ? ` name=${itemName}` : ''}${outputCall ? ` for=${outputCall}` : ''}${itemFields ? ` itemFields=${itemFields}` : ''}${outputShape ? ` ${outputShape}` : ''}${outputTypes.length ? ` responseOutput=${outputTypes.join(';')}` : ''} fields=${Object.keys(event).slice(0, 12).join(',')}`);
     }
