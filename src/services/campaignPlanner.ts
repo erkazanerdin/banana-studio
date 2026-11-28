@@ -28,6 +28,64 @@ export interface CampaignPlan {
   audience: string;
   days: CampaignDay[];
 }
+export type CampaignRewriteField = 'goal' | 'structure' | 'headline' | 'caption';
+export type CampaignDraftStatus = 'draft' | 'ready';
+
+const requestCampaignText = async (prompt: string, usageTag: string) => {
+  const preferences = await resolveTextModelPreferences();
+  const result = await getGeminiClient().models.generateContent({
+    model: preferences.model,
+    contents: { parts: [{ text: prompt }] },
+    config: { thinkingConfig: { thinkingLevel: preferences.thinkingLevel } },
+    reasoningEffort: preferences.reasoningEffort,
+    usageContext: { action: 'variation', prompt: `[campaign:${usageTag}] ${prompt.slice(0, 360)}` },
+  });
+  const text = result.text?.trim();
+  if (!text) throw new Error('Yapay zekâ boş bir yanıt verdi. Yeniden deneyin.');
+  return text;
+};
+
+const campaignContext = (input: { brief: string; platform: string; audience: string; voice: string; plan: CampaignPlan; day: CampaignDay }) => `Ana kampanya konusu ve brief: ${input.brief}
+Platform: ${input.platform}
+Hedef kitle: ${input.audience || input.plan.audience || 'Kampanyaya uygun kitle'}
+Marka dili: ${input.voice || 'Sıcak, açık, güvenilir'}
+Kampanya başlığı: ${input.plan.title}
+Günün sabit konusu: ${input.day.theme}
+Mevcut gün hedefi: ${input.day.goal}
+Gün formatı: ${input.day.format}
+Bu günün diğer mevcut içerik alanları (bağlamı koru):
+İçerik akışı: ${input.day.structure}
+Başlık: ${input.day.headline}
+Paylaşım metni: ${input.day.caption}`;
+
+export const regenerateCampaignField = async (input: Parameters<typeof campaignContext>[0] & { field: CampaignRewriteField }) => {
+  const labels: Record<CampaignRewriteField, string> = { goal: 'hedef', structure: 'içerik akışı', headline: 'başlık', caption: 'paylaşım metni' };
+  const limits: Record<CampaignRewriteField, number> = { goal: 240, structure: 2000, headline: 180, caption: 2400 };
+  const result = await requestCampaignText(`Bir Türkçe sosyal medya kampanyası editörüsün. Yalnızca istenen tek alan için yeni bir alternatif yaz.
+${campaignContext(input)}
+
+Yenilenecek alan: ${labels[input.field]}
+Kurallar: Günün sabit konusuna ve ana kampanya amacına bağlı kal. Diğer alanları yeniden yazma ve yanıtına alan etiketi, açıklama, tırnak veya Markdown ekleme. ${input.field === 'caption' ? 'Yayıma hazır, doğal Türkçe ve uygun bir eylem çağrısı kullan; hashtag ekleme, onlar ayrı alanda tutuluyor.' : input.field === 'structure' ? 'Format için uygulanabilir ve anlaşılır bir içerik akışı üret.' : input.field === 'goal' ? 'Tek cümlede ölçülü ve açık bir iletişim hedefi yaz.' : 'Kısa, dikkat çekici, doğal Türkçe bir başlık yaz.'}
+Yanıtı ${limits[input.field]} karakteri aşmadan ver.`, `rewrite-${input.field}`);
+  return result.replace(/^['"“”]+|['"“”]+$/g, '').slice(0, limits[input.field]);
+};
+
+export const regenerateCampaignDay = async (input: Parameters<typeof campaignContext>[0]) => {
+  const raw = await requestCampaignText(`Bir Türkçe sosyal medya kampanyası editörüsün. Yalnızca seçili günün hedef, içerik akışı, başlık ve paylaşım metnini baştan yaz.
+${campaignContext(input)}
+
+Günün sabit konusu ve formatı aynen korunmalı; kampanyanın ana konusu, hedef kitlesi ve marka diliyle uyumlu, bu güne özel yeni bir içerik paketi oluştur. Değiştirilecek dört alan birbiriyle tutarlı olsun. Format ${input.day.format} ise içerik akışını o formata uyarla. Başlık 180, hedef 240, içerik akışı 2000, paylaşım metni 2400 karakteri aşmasın. Paylaşım metni yayıma hazır, doğal Türkçe ve eylem çağrılı olsun; hashtag ekleme. Konu sağlık veya beslenmeyle ilgiliyse teşhis, tedavi ya da doğrulanmamış ürün güvenliği iddiası üretme.
+Yalnızca şu JSON'u döndür: {"goal":"...","structure":"...","headline":"...","caption":"..."}`, 'rewrite-day');
+  const value = extractJson(raw) as Partial<Record<CampaignRewriteField, unknown>>;
+  const fields: CampaignRewriteField[] = ['goal', 'structure', 'headline', 'caption'];
+  if (fields.some(field => typeof value?.[field] !== 'string' || !(value[field] as string).trim())) throw new Error('Yapay zekâ günün tüm alanlarını üretemedi. Yeniden deneyin.');
+  return {
+    goal: (value.goal as string).trim().slice(0, 240),
+    structure: (value.structure as string).trim().slice(0, 2000),
+    headline: (value.headline as string).trim().slice(0, 180),
+    caption: (value.caption as string).trim().slice(0, 2400),
+  };
+};
 
 const FORMATS = new Set<CampaignFormat>(['text', 'image', 'carousel', 'story', 'reel']);
 

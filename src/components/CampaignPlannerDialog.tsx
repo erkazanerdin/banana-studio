@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Bookmark, CalendarDays, Check, Clipboard, Heart, Image as ImageIcon, Instagram, Loader2, MessageCircle, Send, Sparkles, X } from 'lucide-react';
+import { BadgeCheck, Bookmark, CalendarDays, Check, Clipboard, Heart, Image as ImageIcon, Instagram, Loader2, MessageCircle, RefreshCw, Save, Send, Sparkles, X } from 'lucide-react';
 import { useLocale } from '../i18n/LocaleProvider';
-import { createCampaignPlan, type CampaignDay, type CampaignFormat, type CampaignPlan, type CampaignPreviewMedia } from '../services/campaignPlanner';
+import { createCampaignPlan, regenerateCampaignDay, regenerateCampaignField, type CampaignDay, type CampaignDraftStatus, type CampaignFormat, type CampaignPlan, type CampaignPreviewMedia, type CampaignRewriteField } from '../services/campaignPlanner';
+import { listCampaignDrafts, saveCampaignDraft, type CampaignDraft } from '../services/campaignDrafts';
 
 const STORAGE_PREFIX = 'banana-studio-campaign-draft:';
 const FORMATS: CampaignFormat[] = ['text', 'image', 'carousel', 'story', 'reel'];
@@ -23,6 +24,12 @@ export function CampaignPlannerDialog({ open, onClose, onUseVisualPrompt, storag
   const [copied, setCopied] = useState(false);
   const [hydratedStorageId, setHydratedStorageId] = useState('');
   const [loadedMediaRatio, setLoadedMediaRatio] = useState<string | undefined>();
+  const [savedDrafts, setSavedDrafts] = useState<CampaignDraft[]>([]);
+  const [savedDraftId, setSavedDraftId] = useState('');
+  const [draftStatus, setDraftStatus] = useState<CampaignDraftStatus>('draft');
+  const [isLoadingDrafts, setIsLoadingDrafts] = useState(false);
+  const [isSavingDraft, setIsSavingDraft] = useState(false);
+  const [rewriting, setRewriting] = useState<string | null>(null);
   const storageId = useMemo(() => `${STORAGE_PREFIX}${storageKey}`, [storageKey]);
 
   useEffect(() => {
@@ -45,6 +52,12 @@ export function CampaignPlannerDialog({ open, onClose, onUseVisualPrompt, storag
     if (!open || hydratedStorageId !== storageId) return;
     try { sessionStorage.setItem(storageId, JSON.stringify({ brief, platform, audience, voice, dayCount, plan })); } catch { /* Draft remains available until this dialog closes. */ }
   }, [open, storageId, hydratedStorageId, brief, platform, audience, voice, dayCount, plan]);
+
+  useEffect(() => {
+    if (!open) return;
+    setIsLoadingDrafts(true);
+    void listCampaignDrafts(storageKey).then(setSavedDrafts).catch(cause => setError(cause instanceof Error ? cause.message : t('Saved campaigns could not be loaded.'))).finally(() => setIsLoadingDrafts(false));
+  }, [open, storageKey, t]);
 
   useEffect(() => {
     if (!open || !plan || !images.length) return;
@@ -77,14 +90,50 @@ export function CampaignPlannerDialog({ open, onClose, onUseVisualPrompt, storag
   if (!open) return null;
   const fieldClass = 'w-full rounded-xl border border-white/10 bg-[#0b1018] px-3 py-2.5 text-sm text-white outline-none placeholder:text-gray-500 focus:border-violet-400/60';
   const formatLabel = (format: CampaignFormat) => t(({ text: 'Text only', image: 'Image post', carousel: 'Carousel', story: 'Story', reel: 'Reel' } as const)[format]);
-  const patchDay = (patch: Partial<CampaignDay>) => setPlan(current => current ? ({ ...current, days: current.days.map((day, index) => index === selectedDay ? { ...day, ...patch } : day) }) : current);
+  const patchDay = (patch: Partial<CampaignDay>) => { setDraftStatus('draft'); setPlan(current => current ? ({ ...current, days: current.days.map((day, index) => index === selectedDay ? { ...day, ...patch } : day) }) : current); };
   const generate = async () => {
     if (!brief.trim() || isGenerating) return;
     setIsGenerating(true); setError('');
-    try { const result = await createCampaignPlan({ brief, platform, audience, voice, days: dayCount }); setPlan(result); setSelectedDay(0); }
+    try { const result = await createCampaignPlan({ brief, platform, audience, voice, days: dayCount }); setPlan(result); setSelectedDay(0); setSavedDraftId(''); setDraftStatus('draft'); }
     catch (cause) { setError(cause instanceof Error ? cause.message : t('Could not create the campaign plan.')); }
     finally { setIsGenerating(false); }
   };
+  const openSavedDraft = (id: string) => {
+    const draft = savedDrafts.find(item => item.id === id);
+    if (!draft) return;
+    setBrief(draft.brief); setPlatform(draft.platform); setAudience(draft.audience); setVoice(draft.voice); setDayCount(draft.dayCount);
+    setPlan(draft.plan); setSelectedDay(0); setSavedDraftId(draft.id); setDraftStatus(draft.status); setError('');
+  };
+  const persistDraft = async (status: CampaignDraftStatus) => {
+    if (!plan || isSavingDraft) return;
+    setIsSavingDraft(true); setError('');
+    try {
+      const draft = await saveCampaignDraft(storageKey, {
+        id: savedDraftId || crypto.randomUUID(), title: plan.title || brief.slice(0, 180), status,
+        brief, platform, audience, voice, dayCount, plan,
+      });
+      setSavedDraftId(draft.id); setDraftStatus(status);
+      setSavedDrafts(current => [draft, ...current.filter(item => item.id !== draft.id)].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)));
+    } catch (cause) { setError(cause instanceof Error ? cause.message : t('Campaign draft could not be saved.')); }
+    finally { setIsSavingDraft(false); }
+  };
+  const rewriteField = async (field: CampaignRewriteField) => {
+    if (!plan || !selected || rewriting) return;
+    setRewriting(field); setError('');
+    try {
+      const value = await regenerateCampaignField({ brief, platform, audience, voice, plan, day: selected, field });
+      patchDay({ [field]: value });
+    } catch (cause) { setError(cause instanceof Error ? cause.message : t('AI could not rewrite this field.')); }
+    finally { setRewriting(null); }
+  };
+  const rewriteDay = async () => {
+    if (!plan || !selected || rewriting) return;
+    setRewriting('day'); setError('');
+    try { patchDay(await regenerateCampaignDay({ brief, platform, audience, voice, plan, day: selected })); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : t('AI could not rewrite this day.')); }
+    finally { setRewriting(null); }
+  };
+  const rewriteButton = (field: CampaignRewriteField) => <button type="button" onClick={() => void rewriteField(field)} disabled={!!rewriting || isGenerating} title={t('Regenerate with AI')} aria-label={t('Regenerate with AI')} className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-violet-400/20 px-2 py-1.5 text-[10px] font-medium text-violet-200 hover:bg-violet-500/10 disabled:opacity-50">{rewriting === field ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}{t('Regenerate')}</button>;
   const copyCaption = async () => {
     if (!selected) return;
     const text = `${selected.headline}\n\n${selected.caption}\n\n${selected.hashtags.join(' ')}`.trim();
@@ -100,30 +149,40 @@ export function CampaignPlannerDialog({ open, onClose, onUseVisualPrompt, storag
       </header>
       <div className="grid min-h-0 flex-1 overflow-y-auto lg:grid-cols-[330px_minmax(0,1fr)]">
         <aside className="space-y-4 border-b border-white/[0.08] p-4 lg:overflow-y-auto lg:border-b-0 lg:border-r lg:p-5">
-          <label className="block text-xs font-medium text-gray-300">{t('What should this campaign achieve?')}<textarea value={brief} onChange={event => setBrief(event.target.value)} rows={5} maxLength={3000} className={`${fieldClass} mt-2 resize-y leading-relaxed`} placeholder={t('Describe the topic, offer, and what you want people to do.')} /></label>
+          <label className="block text-xs font-medium text-gray-300">{t('What should this campaign achieve?')}<textarea value={brief} onChange={event => { setBrief(event.target.value); setDraftStatus('draft'); }} rows={5} maxLength={3000} className={`${fieldClass} mt-2 resize-y leading-relaxed`} placeholder={t('Describe the topic, offer, and what you want people to do.')} /></label>
           <div className="grid grid-cols-2 gap-3">
-            <label className="text-xs font-medium text-gray-300">{t('Platform')}<select value={platform} onChange={event => setPlatform(event.target.value)} className={`${fieldClass} mt-2`}><option>Instagram</option><option>TikTok</option><option>Facebook</option><option>LinkedIn</option><option>{t('Cross-platform')}</option></select></label>
-            <label className="text-xs font-medium text-gray-300">{t('Duration')}<select value={dayCount} onChange={event => setDayCount(Number(event.target.value))} className={`${fieldClass} mt-2`}>{[3, 5, 7, 14].map(value => <option key={value} value={value}>{t('{count} days').replace('{count}', String(value))}</option>)}</select></label>
+            <label className="text-xs font-medium text-gray-300">{t('Platform')}<select value={platform} onChange={event => { setPlatform(event.target.value); setDraftStatus('draft'); }} className={`${fieldClass} mt-2`}><option>Instagram</option><option>TikTok</option><option>Facebook</option><option>LinkedIn</option><option>{t('Cross-platform')}</option></select></label>
+            <label className="text-xs font-medium text-gray-300">{t('Duration')}<select value={dayCount} onChange={event => { setDayCount(Number(event.target.value)); setDraftStatus('draft'); }} className={`${fieldClass} mt-2`}>{[3, 5, 7, 14].map(value => <option key={value} value={value}>{t('{count} days').replace('{count}', String(value))}</option>)}</select></label>
           </div>
-          <label className="block text-xs font-medium text-gray-300">{t('Audience (optional)')}<input value={audience} onChange={event => setAudience(event.target.value)} maxLength={200} className={`${fieldClass} mt-2`} placeholder={t('For example, people newly diagnosed with celiac disease')} /></label>
-          <label className="block text-xs font-medium text-gray-300">{t('Brand voice (optional)')}<input value={voice} onChange={event => setVoice(event.target.value)} maxLength={200} className={`${fieldClass} mt-2`} placeholder={t('Warm, expert, playful…')} /></label>
+          <label className="block text-xs font-medium text-gray-300">{t('Audience (optional)')}<input value={audience} onChange={event => { setAudience(event.target.value); setDraftStatus('draft'); }} maxLength={200} className={`${fieldClass} mt-2`} placeholder={t('For example, people newly diagnosed with celiac disease')} /></label>
+          <label className="block text-xs font-medium text-gray-300">{t('Brand voice (optional)')}<input value={voice} onChange={event => { setVoice(event.target.value); setDraftStatus('draft'); }} maxLength={200} className={`${fieldClass} mt-2`} placeholder={t('Warm, expert, playful…')} /></label>
           <div className="rounded-xl border border-amber-400/15 bg-amber-300/[0.04] p-3 text-xs leading-relaxed text-amber-100/75">{t('Health-topic reminder: the planner avoids diagnosis and treatment promises. Check product and cross-contamination details before publishing.')}</div>
-          <button onClick={generate} disabled={!brief.trim() || isGenerating} className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-violet-500 to-fuchsia-500 px-4 py-3 text-sm font-semibold text-white hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50">{isGenerating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}{isGenerating ? t('Preparing your campaign…') : plan ? t('Create a new plan') : t('Create campaign plan')}</button>
+          <button onClick={generate} disabled={!brief.trim() || isGenerating || !!rewriting} className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-violet-500 to-fuchsia-500 px-4 py-3 text-sm font-semibold text-white hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50">{isGenerating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}{isGenerating ? t('Preparing your campaign…') : plan ? t('Create a new plan') : t('Create campaign plan')}</button>
           {error && <p role="alert" className="text-xs leading-relaxed text-rose-300">{error}</p>}
           <p className="text-[11px] leading-relaxed text-gray-500">{t('The plan is a draft. Nothing is published or scheduled automatically.')}</p>
         </aside>
         <main className="min-h-[360px] p-4 lg:overflow-y-auto lg:p-6">
+          <div className="mb-4 flex justify-end">
+            <label className="w-full max-w-sm text-[11px] text-gray-400">{t('Saved campaigns')}
+              <select value={savedDraftId} onChange={event => openSavedDraft(event.target.value)} disabled={isLoadingDrafts || isSavingDraft} className={`${fieldClass} mt-1.5 !py-2`}>
+                <option value="">{isLoadingDrafts ? t('Loading saved campaigns…') : savedDrafts.length ? t('Open a saved campaign…') : t('No saved campaigns yet')}</option>
+                {savedDrafts.map(draft => <option key={draft.id} value={draft.id}>{draft.title} · {t(draft.status === 'ready' ? 'Ready to publish' : 'Draft')}</option>)}
+              </select>
+            </label>
+          </div>
           {!plan && <div className="grid h-full min-h-[330px] place-items-center rounded-2xl border border-dashed border-white/10 bg-white/[0.015] p-8 text-center"><div className="max-w-md"><CalendarDays className="mx-auto h-10 w-10 text-violet-300/70" /><h3 className="mt-4 text-lg font-semibold text-white">{t('A week of content, from one brief')}</h3><p className="mt-2 text-sm leading-relaxed text-gray-400">{t('The planner proposes varied daily formats, post goals, editable captions, hashtags and visual prompts. Review every day before using it.')}</p></div></div>}
           {plan && selected && <>
-            <div className="mb-5 flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs font-medium uppercase tracking-wider text-violet-300">{t('Draft campaign')}</p><h3 className="mt-1 text-xl font-semibold text-white">{plan.title}</h3><p className="mt-1 text-xs text-gray-400">{t('Audience')}: {plan.audience}</p></div><span className="rounded-full border border-white/10 px-3 py-1 text-xs text-gray-300">{plan.days.length} {t('days')} · {platform}</span></div>
+            <div className="mb-5 flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs font-medium uppercase tracking-wider text-violet-300">{t('Draft campaign')}</p><h3 className="mt-1 text-xl font-semibold text-white">{plan.title}</h3><p className="mt-1 text-xs text-gray-400">{t('Audience')}: {plan.audience}</p><span className={`mt-2 inline-flex items-center gap-1 rounded-full border px-2 py-1 text-[10px] ${draftStatus === 'ready' ? 'border-emerald-400/20 bg-emerald-400/5 text-emerald-200' : 'border-white/10 text-gray-400'}`}>{draftStatus === 'ready' ? <BadgeCheck className="h-3 w-3" /> : <Save className="h-3 w-3" />}{t(draftStatus === 'ready' ? 'Ready to publish' : 'Draft')}</span></div><div className="flex flex-wrap items-center gap-2"><span className="rounded-full border border-white/10 px-3 py-1 text-xs text-gray-300">{plan.days.length} {t('days')} · {platform}</span><button type="button" onClick={() => void persistDraft('draft')} disabled={isSavingDraft || !!rewriting} className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 px-3 py-2 text-xs font-medium text-gray-200 hover:bg-white/5 disabled:opacity-50">{isSavingDraft && draftStatus === 'draft' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}{t('Save as draft')}</button><button type="button" onClick={() => void persistDraft('ready')} disabled={isSavingDraft || !!rewriting} className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600/90 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50">{isSavingDraft && draftStatus !== 'ready' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <BadgeCheck className="h-3.5 w-3.5" />}{t('Approve as ready')}</button></div></div>
+            {error && <p role="alert" className="mb-4 rounded-lg border border-rose-400/20 bg-rose-400/5 px-3 py-2 text-xs text-rose-200">{error}</p>}
             <div className="mb-5 flex gap-2 overflow-x-auto pb-2">{plan.days.map((day, index) => <button key={day.day} onClick={() => { setSelectedDay(index); setCopied(false); }} aria-pressed={selectedDay === index} className={`min-w-24 rounded-xl border px-3 py-2 text-left transition ${selectedDay === index ? 'border-violet-400/50 bg-violet-500/15' : 'border-white/[0.08] bg-[#0b1018] hover:border-white/20'}`}><span className="block text-[10px] uppercase tracking-wide text-gray-500">{t('Day')} {day.day}{day.previewMediaId ? ' · ✓' : ''}</span><span className="mt-1 block max-w-32 truncate text-xs font-medium text-gray-200">{day.theme}</span></button>)}</div>
+            <div className="mb-4 flex justify-end"><button type="button" onClick={() => void rewriteDay()} disabled={!!rewriting || isGenerating} className="inline-flex items-center gap-2 rounded-lg border border-violet-400/25 bg-violet-500/10 px-3 py-2 text-xs font-medium text-violet-100 hover:bg-violet-500/20 disabled:opacity-50">{rewriting === 'day' ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}{t('Regenerate this day')}</button></div>
             <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
             <article className="space-y-4 rounded-2xl border border-white/[0.08] bg-[#0b1018] p-4 sm:p-5">
               <div className="grid gap-3 sm:grid-cols-[1fr_180px]"><label className="text-xs font-medium text-gray-400">{t('Theme')}<input value={selected.theme} onChange={event => patchDay({ theme: event.target.value })} className={`${fieldClass} mt-1.5`} /></label><label className="text-xs font-medium text-gray-400">{t('Format')}<select value={selected.format} onChange={event => patchDay({ format: event.target.value as CampaignFormat })} className={`${fieldClass} mt-1.5`}>{FORMATS.map(value => <option value={value} key={value}>{formatLabel(value)}</option>)}</select></label></div>
-              <label className="block text-xs font-medium text-gray-400">{t('Goal')}<input value={selected.goal} onChange={event => patchDay({ goal: event.target.value })} className={`${fieldClass} mt-1.5`} /></label>
-              <label className="block text-xs font-medium text-gray-400">{t('Content structure')}<textarea value={selected.structure} onChange={event => patchDay({ structure: event.target.value })} rows={4} className={`${fieldClass} mt-1.5 resize-y leading-relaxed`} /></label>
-              <label className="block text-xs font-medium text-gray-400">{t('Headline')}<input value={selected.headline} onChange={event => patchDay({ headline: event.target.value })} className={`${fieldClass} mt-1.5`} /></label>
-              <label className="block text-xs font-medium text-gray-400">{t('Caption')}<textarea value={selected.caption} onChange={event => patchDay({ caption: event.target.value })} rows={6} className={`${fieldClass} mt-1.5 resize-y leading-relaxed`} /></label>
+              <label className="block text-xs font-medium text-gray-400"><span className="flex items-center justify-between gap-2">{t('Goal')}{rewriteButton('goal')}</span><input value={selected.goal} onChange={event => patchDay({ goal: event.target.value })} className={`${fieldClass} mt-1.5`} /></label>
+              <label className="block text-xs font-medium text-gray-400"><span className="flex items-center justify-between gap-2">{t('Content structure')}{rewriteButton('structure')}</span><textarea value={selected.structure} onChange={event => patchDay({ structure: event.target.value })} rows={4} className={`${fieldClass} mt-1.5 resize-y leading-relaxed`} /></label>
+              <label className="block text-xs font-medium text-gray-400"><span className="flex items-center justify-between gap-2">{t('Headline')}{rewriteButton('headline')}</span><input value={selected.headline} onChange={event => patchDay({ headline: event.target.value })} className={`${fieldClass} mt-1.5`} /></label>
+              <label className="block text-xs font-medium text-gray-400"><span className="flex items-center justify-between gap-2">{t('Caption')}{rewriteButton('caption')}</span><textarea value={selected.caption} onChange={event => patchDay({ caption: event.target.value })} rows={6} className={`${fieldClass} mt-1.5 resize-y leading-relaxed`} /></label>
               <label className="block text-xs font-medium text-gray-400">{t('Hashtags')}<input value={selected.hashtags.join(' ')} onChange={event => patchDay({ hashtags: event.target.value.split(/\s+/).filter(Boolean) })} className={`${fieldClass} mt-1.5`} /></label>
               <label className="block text-xs font-medium text-gray-400">{t('Visual prompt')}<textarea value={selected.visualPrompt} onChange={event => patchDay({ visualPrompt: event.target.value })} rows={4} className={`${fieldClass} mt-1.5 resize-y leading-relaxed`} /></label>
               <div className="flex flex-wrap gap-2 border-t border-white/[0.07] pt-4"><button onClick={copyCaption} className="inline-flex items-center gap-2 rounded-lg border border-white/10 px-3 py-2 text-xs font-medium text-gray-200 hover:bg-white/5">{copied ? <Check className="h-4 w-4 text-emerald-300" /> : <Clipboard className="h-4 w-4" />}{copied ? t('Copied') : t('Copy caption')}</button><button onClick={() => onUseVisualPrompt(selected.visualPrompt)} className="inline-flex items-center gap-2 rounded-lg bg-violet-500/15 px-3 py-2 text-xs font-medium text-violet-200 hover:bg-violet-500/25"><ImageIcon className="h-4 w-4" />{t('Use prompt for an image')}</button></div>
