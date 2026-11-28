@@ -1,9 +1,11 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { createServiceRoleClient } from './_lib/auth.js';
-import { hermesTransferPath, verifyHermesImageTransfer } from './_lib/hermesImageTransfer.js';
+import { hermesTransferPath, verifyHermesImageTransfer, type HermesImageExtension } from './_lib/hermesImageTransfer.js';
+import sharp from 'sharp';
 
 export const config = { api: { bodyParser: false }, maxDuration: 60 };
 const limit = 25 * 1024 * 1024;
+const mimeByExtension: Record<HermesImageExtension, string> = { png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp', avif: 'image/avif', gif: 'image/gif', tif: 'image/tiff', bmp: 'image/bmp' };
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   res.setHeader('Cache-Control', 'no-store');
@@ -11,7 +13,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const auth = req.headers.authorization || '';
   const transfer = auth.startsWith('Bearer ') ? verifyHermesImageTransfer(auth.slice(7)) : null;
   if (!transfer) return res.status(401).json({ error: 'Invalid or expired transfer.' });
-  const expectedType = transfer.extension === 'jpg' ? 'image/jpeg' : `image/${transfer.extension}`;
+  const expectedType = mimeByExtension[transfer.extension];
   const contentType = (req.headers['content-type'] || '').split(';')[0].toLowerCase();
   if (contentType !== expectedType) return res.status(415).json({ error: 'Unsupported image type.' });
   const chunks: Buffer[] = [];
@@ -25,12 +27,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
   } catch { return res.status(400).json({ error: 'Image upload was interrupted.' }); }
   const bytes = Buffer.concat(chunks);
-  const valid = transfer.extension === 'png'
-    ? bytes.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex'))
-    : transfer.extension === 'jpg'
-      ? bytes[0] === 0xff && bytes[1] === 0xd8 && bytes.at(-2) === 0xff && bytes.at(-1) === 0xd9
-      : bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WEBP';
-  if (!valid) return res.status(415).json({ error: 'Uploaded file is not a valid image.' });
+  try {
+    const metadata = await sharp(bytes, { limitInputPixels: 40_000_000, failOn: 'error' }).metadata();
+    const expectedFormat = transfer.extension === 'jpg' ? 'jpeg' : transfer.extension === 'tif' ? 'tiff' : transfer.extension === 'avif' ? 'heif' : transfer.extension;
+    if (metadata.format !== expectedFormat) return res.status(415).json({ error: 'Uploaded file does not match its image format.' });
+  } catch { return res.status(415).json({ error: 'Uploaded file is not a supported raster image.' }); }
   const db = createServiceRoleClient();
   if (!db) return res.status(503).json({ error: 'Image storage is unavailable.' });
   const path = hermesTransferPath(transfer);

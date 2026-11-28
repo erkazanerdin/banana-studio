@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
-export type HermesImageTransfer = { userId: string; generationId: string; extension: 'png'|'jpg'|'webp'; expiresAt: number };
+export type HermesImageExtension = 'png'|'jpg'|'webp'|'avif'|'gif'|'tif'|'bmp';
+export type HermesImageTransfer = { userId: string; generationId: string; extension: HermesImageExtension; expiresAt: number };
 const secret = () => process.env.SUPABASE_SERVICE_ROLE_KEY || '';
 const sign = (payload: string) => createHmac('sha256', secret()).update(payload).digest('base64url');
 
@@ -20,7 +21,7 @@ export const verifyHermesImageTransfer = (token: string): HermesImageTransfer | 
   try {
     const value = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
     if (!value || !/^[0-9a-f-]{36}$/i.test(value.userId) || !/^[a-zA-Z0-9_-]{1,128}$/.test(value.generationId)
-      || !['png','jpg','webp'].includes(value.extension) || !Number.isSafeInteger(value.expiresAt)
+      || !['png','jpg','webp','avif','gif','tif','bmp'].includes(value.extension) || !Number.isSafeInteger(value.expiresAt)
       || value.expiresAt < Date.now() || value.expiresAt > Date.now() + 5 * 60_000) return null;
     return value as HermesImageTransfer;
   } catch { return null; }

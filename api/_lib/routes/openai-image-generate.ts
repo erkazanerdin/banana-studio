@@ -23,7 +23,7 @@ const hermesImageErrorMessage = (status?: number, code?: string): string => {
   if ([401, 403].includes(status || 0) || code === 'gateway_auth_failed') return 'Hermes rejected its API key. An administrator can update it in Admin → Settings.';
   if (status === 429 || code === 'rate_limit_exceeded') return 'Hermes is rate limited. Check provider usage and try again later.';
   if (code === 'hermes_no_image_result') return 'Hermes finished without returning an image. Check that this model supports the Responses API image_generation tool.';
-  if (code === 'hermes_unsupported_image_format') return 'Hermes returned an image format the app cannot import. Configure Hermes to return PNG, JPEG, WebP or a supported local image path.';
+  if (code === 'hermes_unsupported_image_format') return 'Hermes response could not be decoded as a complete raster image. The app normalizes supported image formats automatically; check the Hermes model response and server logs.';
   if (code === 'gateway_http_400' || code === 'gateway_http_404' || code === 'gateway_http_422') return `Hermes rejected the image request (HTTP ${status || code.slice(-3)}). Check the configured model and image_generation tool support.`;
   if (status && status >= 500) return `Hermes image service failed (HTTP ${status}). Check Hermes server logs and provider usage before retrying.`;
   return `Hermes could not finish the image${status ? ` (HTTP ${status})` : ''}. Check provider usage before retrying.`;
