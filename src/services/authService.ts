@@ -484,6 +484,7 @@ export interface AuthorizedEmail {
   id: string;
   email: string;
   is_active: boolean;
+  hermes_enabled: boolean;
   created_at: string;
 }
 
@@ -519,6 +520,13 @@ export const removeAuthorizedEmail = async (id: string): Promise<void> => {
 
   if (error) throw error;
   if (!data?.length) throw new Error('This email still has access. Refresh the list; you may no longer be an admin.');
+};
+
+export const setAuthorizedEmailHermesAccess = async (id: string, enabled: boolean): Promise<void> => {
+  const { data, error } = await supabase.from('authorized_emails')
+    .update({ hermes_enabled: enabled }).eq('id', id).select('id');
+  if (error) throw error;
+  if (!data?.length) throw new Error('Hermes access was not changed. Refresh the user list and try again.');
 };
 
 // Admin: Reset all usage logs (clears estimated costs and counts)

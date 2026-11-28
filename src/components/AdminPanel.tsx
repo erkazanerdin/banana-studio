@@ -2,13 +2,14 @@ import { submitOnEnter } from './submitOnEnter';
 import { H3_MAX_MODE_OPTIONS } from '../lib/video/h3Max';
 import { H3_MAX_OUTPUT_RATES } from '../lib/video/h3MaxPricing';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { X, Loader2, Image as ImageIcon, DollarSign, BarChart3, RefreshCw, ShieldCheck, Plus, Trash2, Mail, Settings, Video, Wand2, ExternalLink, ChevronDown } from 'lucide-react';
+import { X, Loader2, Image as ImageIcon, DollarSign, BarChart3, RefreshCw, ShieldCheck, Plus, Trash2, Mail, Settings, Video, Wand2, ExternalLink, ChevronDown, Server } from 'lucide-react';
 import { AdminUserSummary, VideoQuality, getEvoLinkVideoPricing, isSeedance25PromoActive } from '../types';
 import {
   getAdminUsageSummary,
   getAuthorizedEmails,
   addAuthorizedEmail,
   removeAuthorizedEmail,
+  setAuthorizedEmailHermesAccess,
   resetUsageLogs,
   getProviderUsageSummary,
   AuthorizedEmail,
@@ -47,6 +48,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ isOpen, onClose, onViewU
   const [newEmail, setNewEmail] = useState('');
   const [isAddingEmail, setIsAddingEmail] = useState(false);
   const [removingId, setRemovingId] = useState<string | null>(null);
+  const [hermesUpdatingId, setHermesUpdatingId] = useState<string | null>(null);
   const [accessError, setAccessError] = useState<string | null>(null);
   const [isResetting, setIsResetting] = useState(false);
 
@@ -147,6 +149,18 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ isOpen, onClose, onViewU
     } finally {
       setRemovingId(null);
     }
+  };
+
+  const handleHermesAccess = async (entry: AuthorizedEmail) => {
+    if (hermesUpdatingId) return;
+    setHermesUpdatingId(entry.id);
+    setAccessError(null);
+    try {
+      await setAuthorizedEmailHermesAccess(entry.id, !entry.hermes_enabled);
+      setAuthorizedEmails(current => current.map(row => row.id === entry.id ? { ...row, hermes_enabled: !entry.hermes_enabled } : row));
+    } catch (error) {
+      setAccessError(error instanceof Error ? error.message : 'Could not update Hermes access.');
+    } finally { setHermesUpdatingId(null); }
   };
 
   if (!isOpen) return null;
@@ -481,8 +495,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ isOpen, onClose, onViewU
                         <p className="text-[10px] text-gray-600">
                           Added {new Date(entry.created_at).toLocaleDateString()}
                         </p>
+                        <span className={`mt-1 inline-flex items-center gap-1 text-[10px] ${entry.hermes_enabled ? 'text-emerald-300' : 'text-gray-500'}`}><Server className="h-3 w-3" />Hermes {entry.hermes_enabled ? 'enabled' : 'not allowed'}</span>
                       </div>
                     </div>
+                    <button type="button" onClick={() => void handleHermesAccess(entry)} disabled={hermesUpdatingId !== null} aria-pressed={entry.hermes_enabled} className={`mr-1 flex min-h-10 shrink-0 items-center gap-2 rounded-lg border px-3 text-xs font-medium transition-colors disabled:opacity-50 ${entry.hermes_enabled ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-200' : 'border-white/10 text-gray-400 hover:bg-white/5'}`} title={entry.hermes_enabled ? 'Disable Hermes for this user' : 'Allow Hermes for this user'}>
+                      {hermesUpdatingId === entry.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Server className="h-3.5 w-3.5" />}
+                      <span>{entry.hermes_enabled ? 'Hermes on' : 'Allow Hermes'}</span>
+                    </button>
                     <button
                       onClick={() => handleRemoveEmail(entry)}
                       disabled={removingId === entry.id}
