@@ -177,11 +177,33 @@ const transferHermesImage = async (settings: { baseUrl: string; apiKey: string; 
   const confirmed = confirmsReceipt(data?.toolOutputs);
   if (!confirmed) {
     const outputs: unknown[] = Array.isArray(data?.toolOutputs) ? data.toolOutputs : [];
+    const summarizeToolOutput = (value: unknown, depth = 0): { exitCode?: number; hasError: boolean; errorKind?: string } => {
+      if (depth > 5 || value == null) return { hasError: false };
+      if (Array.isArray(value)) {
+        const summaries = value.map(item => summarizeToolOutput(item, depth + 1));
+        return summaries.find(item => item.hasError) || summaries.find(item => item.exitCode !== undefined) || { hasError: false };
+      }
+      if (typeof value === 'object') {
+        const record = value as Record<string, unknown>;
+        const child = summarizeToolOutput(record.output, depth + 1);
+        const errorText = typeof record.error === 'string' ? record.error : '';
+        return {
+          ...(typeof record.exit_code === 'number' ? { exitCode: record.exit_code } : child.exitCode !== undefined ? { exitCode: child.exitCode } : {}),
+          hasError: Boolean(errorText) || child.hasError,
+          ...((/timed?\s*out|timeout/i.test(errorText) ? 'timeout' : /not found|no such file/i.test(errorText) ? 'file_missing' : /HTTP Error|HTTPError|status code/i.test(errorText) ? 'http_error' : errorText ? 'other' : child.errorKind) ? { errorKind: /timed?\s*out|timeout/i.test(errorText) ? 'timeout' : /not found|no such file/i.test(errorText) ? 'file_missing' : /HTTP Error|HTTPError|status code/i.test(errorText) ? 'http_error' : errorText ? 'other' : child.errorKind } : {}),
+        };
+      }
+      if (typeof value === 'string') {
+        try { return summarizeToolOutput(JSON.parse(value), depth + 1); } catch { return { hasError: /error|exception|failed/i.test(value) }; }
+      }
+      return { hasError: false };
+    };
     console.warn('Hermes image transfer was not confirmed', {
       auditId, outputs: outputs.length,
       outputShapes: outputs.map(output => typeof output === 'string'
         ? { type: 'text', length: output.length, hasReceiptMarkers: /\bok\b/i.test(output) && /\bsize\b/i.test(output) }
         : { type: Array.isArray(output) ? 'array' : typeof output }),
+      terminalResults: outputs.map(output => summarizeToolOutput(output)),
       streamEvents: Array.isArray(data?.diagnostics) ? data.diagnostics.slice(-8) : [],
     });
   }
@@ -259,9 +281,23 @@ export async function requestImage(provider: AIProvider, model: string, input: R
       catch (error) {
         return Response.json({ error: { message: 'Hermes could not confirm the image transfer to Banana Studio.', type: 'gateway_error', code: 'hermes_transfer_failed' } }, { status: 502 });
       }
-      const { data: file, error } = await db.storage.from('media').download(transfer.path);
+      let file: Blob | null = null;
+      let error: any = null;
+      // Supabase Storage can briefly lag behind a successful upload, especially
+      // when the image was transferred from a separate Hermes worker.
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const result = await db.storage.from('media').download(transfer.path);
+        file = result.data;
+        error = result.error;
+        if (file && !error) break;
+        if (attempt < 4) await new Promise(resolve => setTimeout(resolve, 350 * (attempt + 1)));
+      }
       if (error || !file) {
-        console.warn('Hermes image transfer file was not found in storage', { auditId, storageCode: error?.statusCode || error?.name || 'missing_file' });
+        console.warn('Hermes image transfer file was not found in storage', {
+          auditId,
+          storageCode: error?.statusCode || error?.name || 'missing_file',
+          storageErrorKind: /not found|object not found/i.test(String(error?.message || '')) ? 'object_missing' : error ? 'storage_read_failed' : 'object_missing',
+        });
         return Response.json({ error: { message: 'Banana Studio could not find Hermes’ transferred image in storage.', type: 'gateway_error', code: 'hermes_transfer_missing' } }, { status: 502 });
       }
       const bytes = Buffer.from(await file.arrayBuffer());

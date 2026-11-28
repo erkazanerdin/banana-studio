@@ -12,20 +12,32 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed.' });
   const auth = req.headers.authorization || '';
   const transfer = auth.startsWith('Bearer ') ? verifyHermesImageTransfer(auth.slice(7)) : null;
-  if (!transfer) return res.status(401).json({ error: 'Invalid or expired transfer.' });
+  if (!transfer) {
+    console.warn('Hermes image upload rejected', { reason: 'invalid_or_expired_transfer' });
+    return res.status(401).json({ error: 'Invalid or expired transfer.' });
+  }
   const expectedType = mimeByExtension[transfer.extension];
   const contentType = (req.headers['content-type'] || '').split(';')[0].toLowerCase();
-  if (contentType !== expectedType) return res.status(415).json({ error: 'Unsupported image type.' });
+  if (contentType !== expectedType) {
+    console.warn('Hermes image upload rejected', { reason: 'content_type_mismatch', extension: transfer.extension });
+    return res.status(415).json({ error: 'Unsupported image type.' });
+  }
   const chunks: Buffer[] = [];
   let size = 0;
   try {
     for await (const chunk of req) {
       const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
       size += bytes.length;
-      if (size > limit) return res.status(413).json({ error: 'Image exceeds the upload limit.' });
+      if (size > limit) {
+        console.warn('Hermes image upload rejected', { reason: 'size_limit', extension: transfer.extension });
+        return res.status(413).json({ error: 'Image exceeds the upload limit.' });
+      }
       chunks.push(bytes);
     }
-  } catch { return res.status(400).json({ error: 'Image upload was interrupted.' }); }
+  } catch {
+    console.warn('Hermes image upload interrupted', { extension: transfer.extension });
+    return res.status(400).json({ error: 'Image upload was interrupted.' });
+  }
   const bytes = Buffer.concat(chunks);
   try {
     const metadata = await sharp(bytes, { limitInputPixels: 40_000_000, failOn: 'error' }).metadata();
@@ -37,8 +49,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const path = hermesTransferPath(transfer);
   const { error } = await db.storage.from('media').upload(path, bytes, { contentType: expectedType, upsert: false });
   if (error) {
-    if (/already exists|duplicate/i.test(error.message || '')) return res.status(409).json({ error: 'This transfer was already used.' });
+    if (/already exists|duplicate/i.test(error.message || '')) {
+      console.warn('Hermes image upload conflicted', { reason: 'duplicate_transfer', extension: transfer.extension, size: bytes.length });
+      return res.status(409).json({ error: 'This transfer was already used.' });
+    }
+    console.error('Hermes image upload storage failed', { reason: error.name || 'storage_error', extension: transfer.extension, size: bytes.length });
     return res.status(503).json({ error: 'Image storage failed.' });
   }
+  console.info('Hermes image upload stored', { extension: transfer.extension, size: bytes.length });
   return res.status(200).json({ ok: true, size: bytes.length });
 }
