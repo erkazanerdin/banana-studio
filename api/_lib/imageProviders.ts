@@ -72,6 +72,21 @@ const readHermesResponse = async (response: Response) => {
     }
     const item = event?.item || event?.output_item || event?.response?.output?.find((value: any) => value?.type === 'image_generation_call');
     if (item?.type === 'image_generation_call' && typeof item.result === 'string') result = item;
+    if (item?.type === 'function_call_output' && callNames.get(item.call_id) === 'image_generate') {
+      const content = Array.isArray(item.output) ? item.output : [];
+      for (const part of content) {
+        if (typeof part?.text !== 'string') continue;
+        try {
+          const payload = JSON.parse(part.text);
+          const image = typeof payload?.image === 'string' ? payload.image
+            : typeof payload?.image?.url === 'string' ? payload.image.url
+              : typeof payload?.image?.data === 'string' ? payload.image.data
+                : typeof payload?.image?.b64_json === 'string' ? payload.image.b64_json
+                  : typeof payload?.result === 'string' ? payload.result : null;
+          if (typeof image === 'string' && image) result = { type: 'image_generation_call', result: image };
+        } catch { /* tool may return a non-JSON text message */ }
+      }
+    }
     if (event?.type === 'response.completed' && event.response) {
       result = event.response.output?.find((value: any) => value?.type === 'image_generation_call' && typeof value.result === 'string') || result;
     }
@@ -139,7 +154,22 @@ export async function requestImage(provider: AIProvider, model: string, input: R
       console.warn('Hermes image stream contained no recognized image result', { auditId, events: data?.diagnostics || [] });
       return Response.json({ error: { message: 'Hermes completed without returning an image.', type: 'gateway_error', code: 'hermes_no_image_result' } }, { status: 502 });
     }
-    const match = image.result.match(/^(?:data:(image\/(?:png|jpeg|webp));base64,)?([a-zA-Z0-9+/=]+)$/);
+    let imageResult = image.result;
+    if (/^https:\/\//i.test(imageResult)) {
+      const imageUrl = new URL(imageResult);
+      if (imageUrl.origin !== new URL(settings.baseUrl).origin || imageUrl.username || imageUrl.password) {
+        return Response.json({ error: { message: 'Hermes returned an image outside its trusted origin.', type: 'gateway_error', code: 'hermes_unsupported_image_format' } }, { status: 502 });
+      }
+      const file = await fetch(imageUrl, { redirect: 'error', signal });
+      const mediaType = (file.headers.get('content-type') || '').split(';')[0].toLowerCase();
+      if (!file.ok || !['image/png', 'image/jpeg', 'image/webp'].includes(mediaType)) {
+        return Response.json({ error: { message: 'Hermes image download failed.', type: 'gateway_error', code: 'hermes_unsupported_image_format' } }, { status: 502 });
+      }
+      const bytes = Buffer.from(await file.arrayBuffer());
+      if (!bytes.length || bytes.length > 50 * 1024 * 1024) return Response.json({ error: { message: 'Hermes image exceeds the output limit.', type: 'gateway_error', code: 'hermes_unsupported_image_format' } }, { status: 502 });
+      imageResult = `data:${mediaType};base64,${bytes.toString('base64')}`;
+    }
+    const match = imageResult.match(/^(?:data:(image\/(?:png|jpeg|webp));base64,)?([a-zA-Z0-9+/=]+)$/);
     if (!match) return Response.json({ error: { message: 'Hermes returned an unsupported image format.', type: 'gateway_error', code: 'hermes_unsupported_image_format' } }, { status: 502 });
     const mediaType = match[1] || `image/${format}`;
     return Response.json({ data: [{ b64_json: match[2], media_type: mediaType }], usage: data?.usage ?? null,
