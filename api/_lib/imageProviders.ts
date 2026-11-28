@@ -185,6 +185,11 @@ export async function requestImage(provider: AIProvider, model: string, input: R
       return Response.json({ error: { message: 'Hermes completed without returning an image.', type: 'gateway_error', code: 'hermes_no_image_result' } }, { status: 502 });
     }
     let imageResult = image.result;
+    // Hermes may wrap the local file path in a sentence or Markdown.
+    // Extract only an allow-listed image path before issuing the one-time relay.
+    const embeddedImagePath = imageResult.match(/(?:~[\\/]|[a-zA-Z]:\\\\|\/)[^\s"'`<>]*?\.(?:png|jpe?g|webp)/i)?.[0]
+      ?.replace(/[),.;\]]+$/, '');
+    if (embeddedImagePath) imageResult = embeddedImagePath;
     if (imageResult.startsWith('/') || imageResult.startsWith('~/') || /^[a-zA-Z]:\\\\/.test(imageResult)) {
       const extension = imageResult.toLowerCase().match(/\.(png|jpe?g|webp)$/)?.[1];
       if (!extension) return Response.json({ error: { message: 'Hermes returned an unsupported image file.', type: 'gateway_error', code: 'hermes_unsupported_image_format' } }, { status: 502 });
