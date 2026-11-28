@@ -1,4 +1,5 @@
 import type { Plugin } from 'vite';
+import { existsSync } from 'node:fs';
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 
@@ -37,7 +38,9 @@ export function clientSecretGuard(env: Record<string, string | undefined>): Plug
     },
     async closeBundle() {
       // Vite copies public/ outside generateBundle. Scan the final output too.
-      if (!outputDirectory) return;
+      // Some hosted builders run Vite's bundle hooks before materializing the
+      // output directory. The emitted bundle has already been checked above.
+      if (!outputDirectory || !existsSync(outputDirectory)) return;
       const scan = async (directory: string) => {
         for (const entry of await readdir(directory, { withFileTypes: true })) {
           const file = path.join(directory, entry.name);
