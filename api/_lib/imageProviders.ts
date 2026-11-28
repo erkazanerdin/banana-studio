@@ -135,7 +135,10 @@ const readBoundedResponse = async (response: Response, limit: number) => {
 };
 
 const transferHermesImage = async (settings: { baseUrl: string; apiKey: string; model: string }, path: string, extension: HermesImageExtension, input: Record<string, any>, auditId: string) => {
-  const host = process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL;
+  // Use this exact deployment's hostname. A queued image worker can run on a
+  // deployment URL while the stable production alias already points elsewhere;
+  // crossing deployments can make their signed transfer tokens unverifiable.
+  const host = process.env.VERCEL_URL || process.env.VERCEL_PROJECT_PRODUCTION_URL;
   if (!host) throw new Error('The image transfer endpoint is unavailable.');
   const token = issueHermesImageTransfer({ userId: input.user, generationId: input.id, extension, expiresAt: Date.now() + 3 * 60_000 });
   const url = `https://${host.replace(/^https?:\/\//, '').replace(/\/$/, '')}/api/hermes-image-upload`;
