@@ -10,6 +10,42 @@ export const imageProviderModel = (provider: AIProvider, model: string, referenc
       : `${model === 'gemini-nano-banana-2.1' ? 'google/nano-banana-2.1' : 'fal-ai/nano-banana-pro'}${references ? '/edit' : ''}`
     : model;
 
+const readHermesResponse = async (response: Response) => {
+  const contentType = response.headers.get('content-type') || '';
+  if (!contentType.includes('text/event-stream') || !response.body) return response.json();
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let result: any = null;
+  let streamError: any = null;
+  const consume = (frame: string) => {
+    const payload = frame.split(/\r?\n/).filter(line => line.startsWith('data:')).map(line => line.slice(5).trimStart()).join('\n');
+    if (!payload || payload === '[DONE]') return;
+    let event: any;
+    try { event = JSON.parse(payload); } catch { return; }
+    if (event?.type === 'error' || event?.type === 'response.failed') streamError = event?.error || event?.response?.error || event;
+    const item = event?.item || event?.output_item || event?.response?.output?.find((value: any) => value?.type === 'image_generation_call');
+    if (item?.type === 'image_generation_call' && typeof item.result === 'string') result = item;
+    if (event?.type === 'response.completed' && event.response) {
+      result = event.response.output?.find((value: any) => value?.type === 'image_generation_call' && typeof value.result === 'string') || result;
+    }
+  };
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      buffer += decoder.decode(value || new Uint8Array(), { stream: !done });
+      const frames = buffer.split(/\r?\n\r?\n/);
+      buffer = frames.pop() || '';
+      for (const frame of frames) consume(frame);
+      if (done) break;
+    }
+    if (buffer.trim()) consume(buffer);
+  } finally { reader.releaseLock(); }
+  if (streamError) return { error: streamError };
+  return { output: result ? [result] : [], usage: undefined };
+};
+
 /** All destinations and fields are server-owned. One paid request, no provider retry. */
 export async function requestImage(provider: AIProvider, model: string, input: Record<string, any>, db: any, key: string, auditId: string): Promise<Response> {
   const signal = AbortSignal.timeout(250_000);
@@ -25,7 +61,7 @@ export async function requestImage(provider: AIProvider, model: string, input: R
     const response = await fetch(`${settings.baseUrl.replace(/\/+$/, '')}/responses`, {
       method: 'POST', redirect: 'error', signal,
       headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', 'X-Client-Request-Id': auditId },
-      body: JSON.stringify({ model: settings.model, input: input.prompt,
+      body: JSON.stringify({ model: settings.model, input: input.prompt, stream: true,
         tools: [{ type: 'image_generation', action: 'generate', format,
           ...(typeof input.size === 'string' && input.size !== 'auto' ? { size: input.size } : {}),
           ...(input.quality ? { quality: input.quality } : {}),
@@ -33,7 +69,8 @@ export async function requestImage(provider: AIProvider, model: string, input: R
         tool_choice: { type: 'image_generation' }, user: input.user }),
     });
     if (!response.ok) return response;
-    const data = await response.json();
+    const data = await readHermesResponse(response).catch(() => null);
+    if (data?.error) return Response.json({ error: { message: 'Hermes image generation failed.', type: 'gateway_error' } }, { status: 502 });
     const image = Array.isArray(data?.output) ? data.output.find((item: any) => item?.type === 'image_generation_call') : null;
     if (typeof image?.result !== 'string' || !image.result) return Response.json({ error: 'Hermes completed without returning an image.' }, { status: 502 });
     const match = image.result.match(/^(?:data:(image\/(?:png|jpeg|webp));base64,)?([a-zA-Z0-9+/=]+)$/);
