@@ -186,7 +186,7 @@ const transferHermesImage = async (settings: { baseUrl: string; apiKey: string; 
   const confirmed = confirmsReceipt(data?.toolOutputs);
   if (!confirmed) {
     const outputs: unknown[] = Array.isArray(data?.toolOutputs) ? data.toolOutputs : [];
-    const summarizeToolOutput = (value: unknown, depth = 0): { exitCode?: number; hasError: boolean; errorKind?: string } => {
+    const summarizeToolOutput = (value: unknown, depth = 0): { exitCode?: number; hasError: boolean; errorKind?: string; safeError?: string } => {
       if (depth > 5 || value == null) return { hasError: false };
       if (Array.isArray(value)) {
         const summaries = value.map(item => summarizeToolOutput(item, depth + 1));
@@ -196,14 +196,22 @@ const transferHermesImage = async (settings: { baseUrl: string; apiKey: string; 
         const record = value as Record<string, unknown>;
         const child = summarizeToolOutput(record.output, depth + 1);
         const errorText = typeof record.error === 'string' ? record.error : '';
+        const safeError = errorText
+          .replace(/Bearer\s+[^\s"']+/gi, 'Bearer [redacted]')
+          .replace(/https?:\/\/[^\s"']+/gi, '[url redacted]')
+          .replace(/((?:sk|key|token)[-_a-z0-9]*\s*[:=])\s*[^\s,"'}]+/gi, '$1 [redacted]')
+          .replace(/[A-Z]:\\[^\s"']+/gi, '[path redacted]')
+          .replace(/\s+/g, ' ')
+          .slice(0, 240);
         return {
           ...(typeof record.exit_code === 'number' ? { exitCode: record.exit_code } : child.exitCode !== undefined ? { exitCode: child.exitCode } : {}),
           hasError: Boolean(errorText) || child.hasError,
+          ...(safeError ? { safeError } : child.safeError ? { safeError: child.safeError } : {}),
           ...((/timed?\s*out|timeout/i.test(errorText) ? 'timeout' : /not found|no such file/i.test(errorText) ? 'file_missing' : /HTTP Error|HTTPError|status code/i.test(errorText) ? 'http_error' : errorText ? 'other' : child.errorKind) ? { errorKind: /timed?\s*out|timeout/i.test(errorText) ? 'timeout' : /not found|no such file/i.test(errorText) ? 'file_missing' : /HTTP Error|HTTPError|status code/i.test(errorText) ? 'http_error' : errorText ? 'other' : child.errorKind } : {}),
         };
       }
       if (typeof value === 'string') {
-        try { return summarizeToolOutput(JSON.parse(value), depth + 1); } catch { return { hasError: /error|exception|failed/i.test(value) }; }
+        try { return summarizeToolOutput(JSON.parse(value), depth + 1); } catch { return { hasError: /error|exception|failed/i.test(value), ...( /error|exception|failed/i.test(value) ? { safeError: value.replace(/Bearer\s+[^\s"']+/gi, 'Bearer [redacted]').replace(/https?:\/\/[^\s"']+/gi, '[url redacted]').replace(/\s+/g, ' ').slice(0, 240) } : {}) }; }
       }
       return { hasError: false };
     };
