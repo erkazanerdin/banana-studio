@@ -18,22 +18,29 @@ export async function requestImage(provider: AIProvider, model: string, input: R
     if (input.images?.length) return Response.json({ error: 'Hermes currently supports text-to-image generation only. Remove reference images to continue.' }, { status: 400 });
     const settings = await readHermesProviderSettings();
     if (!key || !settings.apiKey) return Response.json({ error: 'Hermes gateway API key is not configured.' }, { status: 503 });
-    const response = await fetch(`${settings.baseUrl.replace(/\/+$/, '')}/images/generations`, {
+    // Hermes exposes GPT-5.6 Luna through the Responses API image_generation
+    // tool. Its gateway does not implement the standalone /images/generations
+    // endpoint, even though the model supports image generation in Responses.
+    const format = ['png', 'jpeg', 'webp'].includes(String(input.output_format)) ? input.output_format : 'png';
+    const response = await fetch(`${settings.baseUrl.replace(/\/+$/, '')}/responses`, {
       method: 'POST', redirect: 'error', signal,
       headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', 'X-Client-Request-Id': auditId },
-      body: JSON.stringify({ model: settings.model, prompt: input.prompt, n: 1,
-        ...(typeof input.size === 'string' && input.size !== 'auto' ? { size: input.size } : {}),
-        quality: input.quality, output_format: input.output_format, response_format: 'b64_json', user: input.user }),
+      body: JSON.stringify({ model: settings.model, input: input.prompt,
+        tools: [{ type: 'image_generation', action: 'generate', format,
+          ...(typeof input.size === 'string' && input.size !== 'auto' ? { size: input.size } : {}),
+          ...(input.quality ? { quality: input.quality } : {}),
+          ...(input.background ? { background: input.background } : {}) }],
+        tool_choice: { type: 'image_generation' }, user: input.user }),
     });
     if (!response.ok) return response;
     const data = await response.json();
-    const image = data?.data?.[0];
-    if (typeof image?.b64_json === 'string' && image.b64_json.startsWith('data:image/')) {
-      const match = image.b64_json.match(/^data:(image\/(?:png|jpeg|webp));base64,([a-zA-Z0-9+/=]+)$/);
-      if (!match) return Response.json({ error: 'Hermes returned an unsupported image format.' }, { status: 502 });
-      image.b64_json = match[2]; image.media_type = match[1];
-    }
-    return Response.json(data, { headers: { 'x-request-id': response.headers.get('x-request-id') || '' } });
+    const image = Array.isArray(data?.output) ? data.output.find((item: any) => item?.type === 'image_generation_call') : null;
+    if (typeof image?.result !== 'string' || !image.result) return Response.json({ error: 'Hermes completed without returning an image.' }, { status: 502 });
+    const match = image.result.match(/^(?:data:(image\/(?:png|jpeg|webp));base64,)?([a-zA-Z0-9+/=]+)$/);
+    if (!match) return Response.json({ error: 'Hermes returned an unsupported image format.' }, { status: 502 });
+    const mediaType = match[1] || `image/${format}`;
+    return Response.json({ data: [{ b64_json: match[2], media_type: mediaType }], usage: data?.usage ?? null,
+      output_format: mediaType.split('/')[1] }, { headers: { 'x-request-id': response.headers.get('x-request-id') || '' } });
   }
   if (provider === 'codex' && model === 'gpt-image-2.5-sunburst') return requestCodexImage(input, url => providerImageData(db, url), signal);
   if (provider === 'openai') return fetch(`https://api.openai.com/v1/images/${input.images?.length ? 'edits' : 'generations'}`, {
