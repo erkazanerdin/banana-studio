@@ -41,6 +41,7 @@ import { galleryCardLabel, isCardActivationKey } from '../lib/gallery/cardKeyboa
 import { getGalleryAspectRatio, getGalleryCardStyle, getGallerySwipeDirection, isGalleryDismissSwipe, getNavigableGalleryMedia, type GallerySwipeStart } from './galleryPresentation';
 import { GALLERY_DRAG_TYPE, GALLERY_DRAG_ID, GALLERY_DRAG_MEDIA_IDS, getDraggedMediaIds, readGalleryDragPayload, getMediaIdsForMove, canMoveGalleryFolder, type GalleryDragPayload } from './galleryDragDrop';
 import { WORKSPACE_IMPORTED_EVENT } from '../lib/workspaceTransferEvents';
+import { useLocale } from '../i18n/LocaleProvider';
 
 const GalleryImageEditor = React.lazy(() => import('./GalleryImageEditor').then(module => ({ default: module.GalleryImageEditor })));
 const ImageCompareDialog = React.lazy(() => import('./ImageCompareDialog').then(module => ({ default: module.ImageCompareDialog })));
@@ -82,6 +83,7 @@ interface GalleryProps {
   onRecoverImage?: (image: GeneratedMedia) => Promise<void>;
   onGenerateVariation?: (image: GeneratedMedia) => void;
   onEditGenerate?: (config: GenerationConfig) => Promise<string[]>;
+  onUsePrompt?: (prompt: string) => void;
   imageEditTextModel?: TextModelId;
   onCancelBrainstorm?: (batchId: string) => void;
   onToggleHistory: () => void;
@@ -729,6 +731,7 @@ export const Gallery: React.FC<GalleryProps> = ({
   onRecoverImage,
   onGenerateVariation,
   onEditGenerate,
+  onUsePrompt,
   imageEditTextModel,
   onCancelBrainstorm,
   onDelete,
@@ -750,6 +753,7 @@ export const Gallery: React.FC<GalleryProps> = ({
   galleryLoadError = null,
   onExitAdminGallery,
 }) => {
+  const { t } = useLocale();
   // --- State ---
   const [folders, setFolders] = useState<Folder[]>([]);
   const [sharingFolder, setSharingFolder] = useState<Folder | null>(null);
@@ -2041,7 +2045,7 @@ export const Gallery: React.FC<GalleryProps> = ({
       onDragEnd={clearDragState}
     >
 
-      <HelpCenter open={isHelpCenterOpen} onClose={() => setIsHelpCenterOpen(false)} />
+      <HelpCenter open={isHelpCenterOpen} onClose={() => setIsHelpCenterOpen(false)} onUsePrompt={onUsePrompt} />
       {sharingFolder && !isReadOnly && <LazyDialogErrorBoundary><React.Suspense fallback={dialogLoading}><FolderShareDialog key={sharingFolder.id} folder={sharingFolder} onClose={() => setSharingFolder(null)} /></React.Suspense></LazyDialogErrorBoundary>}
 
       {isCreatingFolder && !isReadOnly && (
@@ -2282,19 +2286,19 @@ export const Gallery: React.FC<GalleryProps> = ({
                   {!isReadOnly && <button
                     onClick={openCreateFolderModal}
                     className="flex h-10 items-center justify-center gap-2 rounded-xl border border-violet-400/30 bg-violet-500/15 px-3 text-xs font-semibold text-violet-200 shadow-sm transition-all hover:-translate-y-0.5 hover:border-violet-300/45 hover:bg-violet-500/25 hover:text-white"
-                    title="New Folder"
+                    title={t('New Folder')}
                   >
                     <FolderPlus className="h-4 w-4" />
-                    <span className="hidden xl:inline">New Folder</span>
+                    <span className="hidden xl:inline">{t('New Folder')}</span>
                   </button>}
                 </div>
               </>
           </div>
 
           <div className="order-2 ml-auto flex shrink-0 items-center gap-1.5 md:order-3 sm:gap-2">
-            <button ref={searchButtonRef} onClick={openSearch} aria-label="Search gallery" aria-haspopup="dialog" aria-expanded={isSearchOpen} aria-keyshortcuts="Meta+K Control+K /" title="Search gallery (⌘K / Ctrl+K or /)"
+            <button ref={searchButtonRef} onClick={openSearch} aria-label={t('Search gallery')} aria-haspopup="dialog" aria-expanded={isSearchOpen} aria-keyshortcuts="Meta+K Control+K /" title={`${t('Search gallery')} (⌘K / Ctrl+K or /)`}
               className="flex h-10 min-w-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-white/[0.08] bg-[#161b22] px-3 text-gray-400 transition-colors hover:border-violet-400/40 hover:text-white">
-              <Search className="h-4 w-4" /><span className="hidden xl:inline text-sm">Search</span><kbd className="hidden 2xl:inline text-[10px] text-gray-500">⌘ / Ctrl K</kbd>
+              <Search className="h-4 w-4" /><span className="hidden xl:inline text-sm">{t('Search')}</span><kbd className="hidden 2xl:inline text-[10px] text-gray-500">⌘ / Ctrl K</kbd>
             </button>
             <button
               onClick={() => {
@@ -2303,11 +2307,11 @@ export const Gallery: React.FC<GalleryProps> = ({
                 setIsGridMenuOpen(false);
                 setIsUserMenuOpen(false);
               }}
-              aria-label="Open Help Center"
+              aria-label={t('Open Help Center')}
               aria-haspopup="dialog"
               aria-expanded={isHelpCenterOpen}
               className={`grid h-10 w-10 place-items-center rounded-xl border transition-colors ${isHelpCenterOpen ? 'border-violet-400/60 bg-violet-600 text-white' : 'border-white/[0.08] bg-[#161b22] text-gray-400 hover:border-white/15 hover:text-white'}`}
-              title="Help Center"
+              title={t('Help Center')}
             >
               <CircleQuestionMark className="h-4 w-4" />
             </button>
@@ -2321,7 +2325,7 @@ export const Gallery: React.FC<GalleryProps> = ({
                   setIsGridMenuOpen(false);
                   setIsUserMenuOpen(false);
                 }}
-                aria-label="Notifications"
+                aria-label={t('Notifications')}
                 aria-describedby={toasts.length > 0 ? 'notification-count' : undefined}
                 aria-expanded={isNotificationPanelOpen}
                 className={`relative grid h-10 w-10 place-items-center rounded-xl border transition-colors ${isNotificationPanelOpen
@@ -2330,7 +2334,7 @@ export const Gallery: React.FC<GalleryProps> = ({
                       ? 'border-violet-500/40 bg-[#161b22] text-violet-400 hover:border-violet-400/70'
                       : 'border-white/[0.08] bg-[#161b22] text-gray-400 hover:border-white/15 hover:text-white'
                   }`}
-                title="Notifications"
+                title={t('Notifications')}
               >
                 <Bell className="w-4 h-4" />
                 {toasts.length > 0 && (

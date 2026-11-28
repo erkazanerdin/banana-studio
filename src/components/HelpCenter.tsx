@@ -16,10 +16,12 @@ import {
   WandSparkles,
   X,
 } from 'lucide-react';
+import { useLocale } from '../i18n/LocaleProvider';
 
 interface HelpCenterProps {
   open: boolean;
   onClose: () => void;
+  onUsePrompt?: (prompt: string) => void;
 }
 
 type HelpSectionId = 'start' | 'references' | 'images' | 'videos' | 'models' | 'prompts' | 'troubleshooting';
@@ -124,8 +126,11 @@ const ModelCard: React.FC<{ name: string; badge: string; badgeTone: string; best
   </div>
 );
 
-export const HelpCenter: React.FC<HelpCenterProps> = ({ open, onClose }) => {
+export const HelpCenter: React.FC<HelpCenterProps> = ({ open, onClose, onUsePrompt }) => {
+  const { t, language } = useLocale();
   const [activeSection, setActiveSection] = useState<HelpSectionId>('start');
+  const [coach, setCoach] = useState({ subject: '', scene: '', style: '', camera: '', preserve: '', avoid: '' });
+  const [copied, setCopied] = useState(false);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   // Callers pass inline handlers; a parent re-render must not re-run the focus effect.
   const closeRef = useRef(onClose);
@@ -155,6 +160,15 @@ export const HelpCenter: React.FC<HelpCenterProps> = ({ open, onClose }) => {
     document.getElementById(`help-${sectionId}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
+  const generatedPrompt = [
+    coach.subject.trim() && `${language === 'tr' ? 'Ana konu' : 'Main subject'}: ${coach.subject.trim()}`,
+    coach.scene.trim() && `${language === 'tr' ? 'Sahne' : 'Scene'}: ${coach.scene.trim()}`,
+    coach.style.trim() && `${language === 'tr' ? 'Görsel stil' : 'Visual style'}: ${coach.style.trim()}`,
+    coach.camera.trim() && `${language === 'tr' ? 'Kamera ve kadraj' : 'Camera and framing'}: ${coach.camera.trim()}`,
+    coach.preserve.trim() && `${language === 'tr' ? 'Korunacak ayrıntılar' : 'Preserve'}: ${coach.preserve.trim()}`,
+    coach.avoid.trim() && `${language === 'tr' ? 'Kaçınılacaklar' : 'Avoid'}: ${coach.avoid.trim()}`,
+  ].filter(Boolean).join('. ');
+
   return (
     <div className="fixed inset-0 z-[400] bg-[#080b10]/90 p-0 backdrop-blur-md sm:p-3 lg:p-5" role="dialog" aria-modal="true" aria-labelledby="help-center-title">
       <div className="mx-auto flex h-full max-w-[1500px] flex-col overflow-hidden border-white/10 bg-[#0d1117] shadow-2xl sm:rounded-3xl sm:border">
@@ -162,8 +176,8 @@ export const HelpCenter: React.FC<HelpCenterProps> = ({ open, onClose }) => {
           <div className="flex min-w-0 items-center gap-3">
             <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-violet-500/15 text-violet-300"><CircleQuestionMark className="h-5 w-5" /></div>
             <div className="min-w-0">
-              <h1 id="help-center-title" className="truncate text-base font-bold text-white sm:text-lg">Help Center</h1>
-              <p className="hidden text-xs text-gray-500 sm:block">Kısa fikrini Brainstorm ve Enhance ile üretime hazırla</p>
+              <h1 id="help-center-title" className="truncate text-base font-bold text-white sm:text-lg">{t('Help & prompt guide')}</h1>
+              <p className="hidden text-xs text-gray-500 sm:block">{language === 'tr' ? 'Kısa fikrini Brainstorm ve Enhance ile üretime hazırla' : 'Turn an idea into a production-ready prompt with Brainstorm and Enhance'}</p>
             </div>
           </div>
           <div className="flex items-center gap-3">
@@ -198,6 +212,19 @@ export const HelpCenter: React.FC<HelpCenterProps> = ({ open, onClose }) => {
           <main className="custom-scrollbar min-h-0 flex-1 overflow-y-auto scroll-smooth">
             <div className="mx-auto max-w-5xl px-4 py-8 sm:px-7 sm:py-10 lg:px-10 lg:py-12">
               <section id="help-start" className="scroll-mt-6 border-b border-white/[0.08] pb-14">
+                <div className="mb-9 rounded-2xl border border-violet-500/25 bg-gradient-to-br from-violet-500/[0.12] to-cyan-500/[0.05] p-5 sm:p-7">
+                  <div className="flex items-center gap-3"><div className="grid h-10 w-10 place-items-center rounded-xl bg-violet-500/20 text-violet-200"><WandSparkles className="h-5 w-5" /></div><div><h2 className="text-lg font-bold text-white">{t('Prompt Coach')}</h2><p className="mt-1 text-sm text-gray-400">{t('A clear subject, a specific scene, and a few visual details make a strong prompt.')}</p></div></div>
+                  <p className="mt-4 text-xs leading-5 text-gray-400">{t('Write your prompt in Turkish or English. The selected AI model may follow English visual terms more consistently.')}</p>
+                  <div className="mt-5 grid gap-3 sm:grid-cols-2">
+                    {([
+                      ['subject', 'Subject', 'A red bicycle'], ['scene', 'Describe the scene', 'On a rainy Istanbul street at dusk'],
+                      ['style', 'Visual style', 'Cinematic editorial photography'], ['camera', 'Camera and framing (optional)', 'Wide shot, eye-level, soft backlight'],
+                      ['preserve', 'Details to preserve (optional)', 'Keep the product logo readable'], ['avoid', 'Things to avoid (optional)', 'No extra text or people'],
+                    ] as const).map(([key, label, placeholder]) => <label key={key} className="text-xs font-medium text-gray-300">{t(label)}<input value={coach[key]} onChange={event => setCoach(current => ({ ...current, [key]: event.target.value }))} placeholder={placeholder} className="mt-1.5 w-full rounded-xl border border-white/10 bg-[#0b1016] px-3 py-2.5 text-sm text-white placeholder:text-gray-600 focus:border-violet-400/50 focus:outline-none" /></label>)}
+                  </div>
+                  <div className="mt-4 rounded-xl border border-white/[0.08] bg-black/20 p-4"><p className="whitespace-pre-wrap text-sm leading-6 text-gray-200">{generatedPrompt || t('Enter a subject to build your prompt.')}</p></div>
+                  <div className="mt-3 flex flex-wrap gap-2"><button type="button" disabled={!generatedPrompt} onClick={async () => { await navigator.clipboard.writeText(generatedPrompt); setCopied(true); window.setTimeout(() => setCopied(false), 1800); }} className="rounded-lg border border-white/10 px-3 py-2 text-xs font-semibold text-gray-200 disabled:opacity-40">{copied ? t('Copied') : t('Copy prompt')}</button>{onUsePrompt && <button type="button" disabled={!generatedPrompt} onClick={() => { onUsePrompt(generatedPrompt); onClose(); }} className="rounded-lg bg-violet-600 px-3 py-2 text-xs font-semibold text-white disabled:opacity-40">{t('Use this prompt')}</button>}</div>
+                </div>
                 <SectionHeading eyebrow="01 · Hızlı başlangıç" title="Kısa yaz, doğru aracı kullan, sonra üret" description="Uzun ve teknik prompt yazmana gerek yok. İsteğini basitçe anlat; yeni görsel fikirlerinde Brainstorm, üretim ve edit isteklerinde ise Enhance sana yardımcı olsun." />
                 <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
                   {[

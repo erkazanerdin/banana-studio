@@ -44,6 +44,7 @@ import { useUnloadWarning } from '../lib/shared/unloadWarning';
 import { WORKSPACE_IMPORTED_EVENT } from '../lib/workspaceTransferEvents';
 import { assignSeedanceFrames, getSeedanceFrameError } from '../lib/video/seedanceFrames';
 import { getYouTubeDraftKey, prepareYouTubeBrainstormDraft, type YouTubeBrainstormPreparation } from '../lib/youtube/youtubeBrainstorm';
+import { useLocale } from '../i18n/LocaleProvider';
 
 interface ControlsProps {
   config: GenerationConfig;
@@ -354,6 +355,7 @@ export const Controls: React.FC<ControlsProps> = ({
   onDeleteTemplate,
   onSelectTemplate,
 }) => {
+  const { t } = useLocale();
   const refInputRef = useRef<HTMLInputElement>(null);
   const videoInputRef = useRef<HTMLInputElement>(null);
   const audioInputRef = useRef<HTMLInputElement>(null);
@@ -2532,7 +2534,7 @@ export const Controls: React.FC<ControlsProps> = ({
                 </button>
                 <textarea
                     ref={textareaRef}
-                    aria-label="Generation prompt"
+                    aria-label={t('Generation prompt')}
                     disabled={!h3PromptSupported}
                     title={promptDisabledMessage}
                     value={displayPrompt(config.prompt)}
@@ -2552,7 +2554,7 @@ export const Controls: React.FC<ControlsProps> = ({
                           : isKeyframeMode
                             ? "Describe the video... Start/end frames active; mention them naturally"
                             : "Describe the video you want to generate... Use @ to reference an image"
-                      : "Describe the image you want to generate... Use @ to reference an image"}
+                      : t('Describe the image you want to generate... Use @ to reference an image')}
                     className={`${PROMPT_TEXTAREA_CLASS} disabled:cursor-not-allowed disabled:text-gray-500 disabled:opacity-60`}
                     style={{ height: `${promptHeight}px`, minHeight: `${MIN_PROMPT_HEIGHT}px`, maxHeight: 'min(600px, calc(100dvh - 17.5rem))', outline: 'none', boxShadow: 'none' }}
                     spellCheck={false}
@@ -3060,10 +3062,10 @@ export const Controls: React.FC<ControlsProps> = ({
                   </>
                 ) : (
                   <>
-                    <Dropdown label="Model" value={config.imageModel} options={imageModelOptions} onSelect={(val) => updateConfig('imageModel', val)} icon={ImageIcon} compact />
+                    <Dropdown label={t('Model')} value={config.imageModel} options={imageModelOptions} onSelect={(val) => updateConfig('imageModel', val)} icon={ImageIcon} compact />
                     {isSunburst ? <OpenAIImageSettings config={config} onChange={onChange} onSizeAdjustment={setSizeAdjustment} /> : <>
-                      <Dropdown label="Aspect Ratio" value={config.aspectRatio} options={aspectRatioOptions} onSelect={(val) => updateConfig('aspectRatio', val)} icon={Ratio} compact />
-                      <Dropdown label="Resolution" value={config.resolution} options={resolutionOptions} onSelect={(val) => updateConfig('resolution', val)} icon={Scan} compact />
+                      <Dropdown label={t('Aspect Ratio')} value={config.aspectRatio} options={aspectRatioOptions} onSelect={(val) => updateConfig('aspectRatio', val)} icon={Ratio} compact />
+                      <Dropdown label={t('Resolution')} value={config.resolution} options={resolutionOptions} onSelect={(val) => updateConfig('resolution', val)} icon={Scan} compact />
                     </>}
                     <ImageCountControl count={config.count} onChange={value => updateConfig('count', value)} />
                   </>
@@ -3087,7 +3089,7 @@ export const Controls: React.FC<ControlsProps> = ({
                 <button
                     onClick={handleEnhance}
                     disabled={isDraftLoading || isEnhancing || !hasEnhanceInput || hasStaleEnhancedPrompt}
-                    aria-label="Enhance prompt"
+                    aria-label={t('Enhance prompt')}
                     className={promptEnhanceClass(isEnhancing, hasStaleEnhancedPrompt)}
                     title={isEnhancing
                       ? 'Enhancing...'
@@ -3150,7 +3152,7 @@ export const Controls: React.FC<ControlsProps> = ({
                       ) : (
                           <>
                               <span className="flex items-center gap-1.5 whitespace-nowrap text-xs">
-                                {hasStaleEnhancedPrompt ? 'Re-enhance required' : isVideoMode ? videoActionLabel : 'Generate image'}
+                                {hasStaleEnhancedPrompt ? t('Re-enhance required') : isVideoMode ? videoActionLabel : t('Generate image')}
                                 {hasStaleEnhancedPrompt
                                   ? <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
                                   : <Sparkles className="h-3.5 w-3.5 shrink-0 fill-black" />}

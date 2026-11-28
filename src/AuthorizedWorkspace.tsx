@@ -1914,6 +1914,7 @@ export const AuthorizedWorkspace: React.FC<{
           validateImageGenerationReferences(editConfig);
           return await handleGenerate(editConfig, true) as string[];
         }}
+        onUsePrompt={prompt => setConfig(current => ({ ...current, prompt }))}
         onCancelBrainstorm={handleCancelBrainstorm}
         onDelete={handleDelete}
         onDeleteMultiple={handleDeleteMultiple}
