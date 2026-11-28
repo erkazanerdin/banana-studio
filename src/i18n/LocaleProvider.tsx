@@ -77,6 +77,7 @@ const tr: Record<string, string> = {
   'Suggested for you': 'Senin için önerilenler', 'Preview updates as you edit. Instagram may render the published post differently.': 'Düzenledikçe önizleme güncellenir. Instagram yayımlanan içeriği farklı gösterebilir.',
   'Scroll inside the phone to see the full caption. Preview updates as you edit; Instagram may render the published post differently.': 'Açıklamanın tamamını görmek için telefon önizlemesini kaydırın. Düzenledikçe önizleme güncellenir; Instagram yayımlanan içeriği farklı gösterebilir.',
   'Saved campaigns': 'Kayıtlı kampanyalar', 'Loading saved campaigns…': 'Kayıtlı kampanyalar yükleniyor…', 'Open a saved campaign…': 'Kayıtlı kampanya aç…', 'Draft': 'Taslak',
+  'Search saved campaigns': 'Kayıtlı kampanyalarda ara', 'saved campaigns count': 'kampanya kayıtlı', 'No matching campaigns': 'Aramayla eşleşen kampanya bulunamadı', 'Updated': 'Güncelleme:',
   'No saved campaigns yet': 'Henüz kayıtlı kampanya yok', 'Save as draft': 'Taslak olarak kaydet', 'Approve as ready': 'Paylaşıma hazır olarak onayla',
   'Ready to publish': 'Paylaşıma hazır', 'Regenerate': 'Yenile', 'Regenerate with AI': 'Yapay zekâ ile yeniden oluştur', 'Regenerate this day': 'Bu günü baştan oluştur',
   'AI could not rewrite this field.': 'Yapay zekâ bu alanı yenileyemedi.', 'AI could not rewrite this day.': 'Yapay zekâ bu günü yenileyemedi.',

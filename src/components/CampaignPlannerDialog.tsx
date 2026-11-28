@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { BadgeCheck, Bookmark, CalendarDays, Check, Clipboard, Heart, Image as ImageIcon, Instagram, Loader2, MessageCircle, RefreshCw, Save, Send, Sparkles, X } from 'lucide-react';
+import { BadgeCheck, Bookmark, CalendarDays, Check, Clipboard, Heart, Image as ImageIcon, Instagram, Loader2, MessageCircle, RefreshCw, Save, Search, Send, Sparkles, X } from 'lucide-react';
 import { useLocale } from '../i18n/LocaleProvider';
 import { createCampaignPlan, regenerateCampaignDay, regenerateCampaignField, type CampaignDay, type CampaignDraftStatus, type CampaignFormat, type CampaignPlan, type CampaignPreviewMedia, type CampaignRewriteField } from '../services/campaignPlanner';
 import { listCampaignDrafts, saveCampaignDraft, type CampaignDraft } from '../services/campaignDrafts';
@@ -11,7 +11,7 @@ const FORMATS: CampaignFormat[] = ['text', 'image', 'carousel', 'story', 'reel']
 export function CampaignPlannerDialog({ open, onClose, onUseVisualPrompt, storageKey, images }: {
   open: boolean; onClose: () => void; onUseVisualPrompt: (prompt: string) => void; storageKey: string; images: CampaignPreviewMedia[];
 }) {
-  const { t } = useLocale();
+  const { t, language } = useLocale();
   const [brief, setBrief] = useState('Çölyak ve glutensiz yaşam konusu ile ilgili hesabımda her gün paylaşım yapabileceğim içerikler üret.');
   const [platform, setPlatform] = useState('Instagram');
   const [audience, setAudience] = useState('');
@@ -26,6 +26,7 @@ export function CampaignPlannerDialog({ open, onClose, onUseVisualPrompt, storag
   const [loadedMediaRatio, setLoadedMediaRatio] = useState<string | undefined>();
   const [savedDrafts, setSavedDrafts] = useState<CampaignDraft[]>([]);
   const [savedDraftId, setSavedDraftId] = useState('');
+  const [savedDraftSearch, setSavedDraftSearch] = useState('');
   const [draftStatus, setDraftStatus] = useState<CampaignDraftStatus>('draft');
   const [isLoadingDrafts, setIsLoadingDrafts] = useState(false);
   const [isSavingDraft, setIsSavingDraft] = useState(false);
@@ -85,6 +86,7 @@ export function CampaignPlannerDialog({ open, onClose, onUseVisualPrompt, storag
 
   const selected = plan?.days[selectedDay];
   const previewMedia = selected?.previewMediaId ? images.find(image => image.id === selected.previewMediaId) : undefined;
+  const filteredDrafts = savedDrafts.filter(draft => `${draft.title} ${draft.brief} ${draft.status}`.toLocaleLowerCase(language === 'tr' ? 'tr-TR' : 'en-US').includes(savedDraftSearch.trim().toLocaleLowerCase(language === 'tr' ? 'tr-TR' : 'en-US')));
   useEffect(() => { setLoadedMediaRatio(undefined); }, [previewMedia?.id]);
 
   if (!open) return null;
@@ -162,14 +164,10 @@ export function CampaignPlannerDialog({ open, onClose, onUseVisualPrompt, storag
           <p className="text-[11px] leading-relaxed text-gray-500">{t('The plan is a draft. Nothing is published or scheduled automatically.')}</p>
         </aside>
         <main className="min-h-[360px] p-4 lg:overflow-y-auto lg:p-6">
-          <div className="mb-4 flex justify-end">
-            <label className="w-full max-w-sm text-[11px] text-gray-400">{t('Saved campaigns')}
-              <select value={savedDraftId} onChange={event => openSavedDraft(event.target.value)} disabled={isLoadingDrafts || isSavingDraft} className={`${fieldClass} mt-1.5 !py-2`}>
-                <option value="">{isLoadingDrafts ? t('Loading saved campaigns…') : savedDrafts.length ? t('Open a saved campaign…') : t('No saved campaigns yet')}</option>
-                {savedDrafts.map(draft => <option key={draft.id} value={draft.id}>{draft.title} · {t(draft.status === 'ready' ? 'Ready to publish' : 'Draft')}</option>)}
-              </select>
-            </label>
-          </div>
+          <section aria-label={t('Saved campaigns')} className="mb-5 rounded-2xl border border-white/[0.08] bg-[#0b1018] p-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="text-sm font-semibold text-white">{t('Saved campaigns')}</h3><p className="mt-0.5 text-[10px] text-gray-500">{isLoadingDrafts ? t('Loading saved campaigns…') : `${savedDrafts.length} ${t('saved campaigns count')}`}</p></div><label className="relative w-full sm:w-64"><span className="sr-only">{t('Search saved campaigns')}</span><Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-gray-500" /><input value={savedDraftSearch} onChange={event => setSavedDraftSearch(event.target.value)} disabled={isLoadingDrafts || savedDrafts.length === 0} placeholder={t('Search saved campaigns')} className={`${fieldClass} !py-2 !pl-9 text-xs`} /></label></div>
+            {isLoadingDrafts ? <div role="status" className="mt-3 rounded-xl border border-dashed border-white/10 px-3 py-4 text-center text-xs text-gray-500">{t('Loading saved campaigns…')}</div> : !savedDrafts.length ? <div className="mt-3 rounded-xl border border-dashed border-white/10 px-3 py-4 text-center text-xs text-gray-500">{t('No saved campaigns yet')}</div> : !filteredDrafts.length ? <div className="mt-3 rounded-xl border border-dashed border-white/10 px-3 py-4 text-center text-xs text-gray-500">{t('No matching campaigns')}</div> : <div className="mt-3 grid max-h-52 gap-2 overflow-y-auto pr-1 sm:grid-cols-2">{filteredDrafts.map(draft => <button key={draft.id} type="button" onClick={() => openSavedDraft(draft.id)} disabled={isSavingDraft || !!rewriting} aria-current={savedDraftId === draft.id ? 'true' : undefined} className={`rounded-xl border px-3 py-2.5 text-left transition disabled:opacity-50 ${savedDraftId === draft.id ? 'border-violet-400/40 bg-violet-500/10' : 'border-white/[0.08] bg-white/[0.02] hover:border-white/20 hover:bg-white/[0.05]'}`}><span className="flex items-start justify-between gap-2"><span className="line-clamp-2 text-xs font-semibold leading-relaxed text-gray-100">{draft.title}</span><span className={`shrink-0 rounded-full px-2 py-0.5 text-[9px] ${draft.status === 'ready' ? 'bg-emerald-400/10 text-emerald-200' : 'bg-white/[0.07] text-gray-400'}`}>{t(draft.status === 'ready' ? 'Ready to publish' : 'Draft')}</span></span><span className="mt-1.5 block text-[10px] text-gray-500">{draft.dayCount} {t('days')} · {t('Updated')} {new Date(draft.updatedAt).toLocaleDateString(language === 'tr' ? 'tr-TR' : 'en-US')}</span></button>)}</div>}
+          </section>
           {!plan && <div className="grid h-full min-h-[330px] place-items-center rounded-2xl border border-dashed border-white/10 bg-white/[0.015] p-8 text-center"><div className="max-w-md"><CalendarDays className="mx-auto h-10 w-10 text-violet-300/70" /><h3 className="mt-4 text-lg font-semibold text-white">{t('A week of content, from one brief')}</h3><p className="mt-2 text-sm leading-relaxed text-gray-400">{t('The planner proposes varied daily formats, post goals, editable captions, hashtags and visual prompts. Review every day before using it.')}</p></div></div>}
           {plan && selected && <>
             <div className="mb-5 flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs font-medium uppercase tracking-wider text-violet-300">{t('Draft campaign')}</p><h3 className="mt-1 text-xl font-semibold text-white">{plan.title}</h3><p className="mt-1 text-xs text-gray-400">{t('Audience')}: {plan.audience}</p><span className={`mt-2 inline-flex items-center gap-1 rounded-full border px-2 py-1 text-[10px] ${draftStatus === 'ready' ? 'border-emerald-400/20 bg-emerald-400/5 text-emerald-200' : 'border-white/10 text-gray-400'}`}>{draftStatus === 'ready' ? <BadgeCheck className="h-3 w-3" /> : <Save className="h-3 w-3" />}{t(draftStatus === 'ready' ? 'Ready to publish' : 'Draft')}</span></div><div className="flex flex-wrap items-center gap-2"><span className="rounded-full border border-white/10 px-3 py-1 text-xs text-gray-300">{plan.days.length} {t('days')} · {platform}</span><button type="button" onClick={() => void persistDraft('draft')} disabled={isSavingDraft || !!rewriting} className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 px-3 py-2 text-xs font-medium text-gray-200 hover:bg-white/5 disabled:opacity-50">{isSavingDraft && draftStatus === 'draft' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}{t('Save as draft')}</button><button type="button" onClick={() => void persistDraft('ready')} disabled={isSavingDraft || !!rewriting} className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600/90 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50">{isSavingDraft && draftStatus !== 'ready' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <BadgeCheck className="h-3.5 w-3.5" />}{t('Approve as ready')}</button></div></div>
