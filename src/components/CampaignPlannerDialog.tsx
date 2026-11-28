@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { CalendarDays, Check, Clipboard, Image as ImageIcon, Loader2, Sparkles, X } from 'lucide-react';
 import { useLocale } from '../i18n/LocaleProvider';
 import { createCampaignPlan, type CampaignDay, type CampaignFormat, type CampaignPlan } from '../services/campaignPlanner';
@@ -70,7 +71,7 @@ export function CampaignPlannerDialog({ open, onClose, onUseVisualPrompt, storag
     catch { setError(t('Clipboard access is unavailable.')); }
   };
 
-  return <div role="presentation" onMouseDown={event => { if (event.target === event.currentTarget && !isGenerating) onClose(); }} className="fixed inset-0 z-[12000] flex items-center justify-center bg-black/75 p-3 backdrop-blur-sm sm:p-6">
+  return createPortal(<div role="presentation" onMouseDown={event => { if (event.target === event.currentTarget && !isGenerating) onClose(); }} className="fixed inset-0 z-[12000] flex items-center justify-center bg-black/75 p-3 backdrop-blur-sm sm:p-6">
     <section role="dialog" aria-modal="true" aria-labelledby="campaign-title" className="flex max-h-[94dvh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#101720] shadow-2xl">
       <header className="flex items-center justify-between border-b border-white/[0.08] px-5 py-4">
         <div className="flex items-center gap-3"><span className="grid h-10 w-10 place-items-center rounded-xl bg-violet-500/15 text-violet-300"><CalendarDays className="h-5 w-5" /></span><div><h2 id="campaign-title" className="font-semibold text-white">{t('Content campaign')}</h2><p className="mt-0.5 text-xs text-gray-400">{t('Turn one brief into a ready-to-edit publishing plan.')}</p></div></div>
@@ -109,5 +110,5 @@ export function CampaignPlannerDialog({ open, onClose, onUseVisualPrompt, storag
         </main>
       </div>
     </section>
-  </div>;
+  </div>, document.body);
 }
