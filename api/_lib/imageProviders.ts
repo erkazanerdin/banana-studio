@@ -3,6 +3,7 @@ import { OPENROUTER_MODELS, type AIProvider } from '../../src/lib/providers.js';
 import { providerImageData } from './providerMedia.js';
 import { requestCodexImage } from './codexImage.js';
 import { readHermesProviderSettings } from './hermesSettings.js';
+import { hermesTransferPath, issueHermesImageTransfer } from './hermesImageTransfer.js';
 
 export const imageProviderModel = (provider: AIProvider, model: string, references: boolean, hermesModel?: string): string => provider === 'codex' ? 'codex/image_gen' : provider === 'hermes' ? hermesModel || 'gpt-5.6-luna' : provider === 'openrouter'
   ? OPENROUTER_MODELS[model] : provider === 'fal'
@@ -18,8 +19,9 @@ const readHermesResponse = async (response: Response) => {
   const decoder = new TextDecoder();
   let buffer = '';
   let result: any = null;
-  const diagnostics = new Set<string>();
   const callNames = new Map<string, string>();
+  const diagnostics = new Set<string>();
+  const toolOutputs: string[] = [];
   let streamError: { type: string; code: string } | null = null;
   const safeCodes = new Set(['AbortError', 'TimeoutError', 'TypeError', 'StreamReadError', 'gateway_auth_failed', 'rate_limit_exceeded', 'insufficient_quota']);
   const safeStreamError = (value: any) => {
@@ -62,6 +64,10 @@ const readHermesResponse = async (response: Response) => {
         return outputValue === undefined ? '' : `output=${typeof outputValue}`;
       })();
       const outputCall = itemType === 'function_call_output' && typeof item?.call_id === 'string' ? callNames.get(item.call_id) : '';
+    if (itemType === 'function_call_output' && outputCall === 'terminal') {
+      if (typeof item.output === 'string') toolOutputs.push(item.output.slice(0, 1000));
+      else if (Array.isArray(item.output)) for (const part of item.output) if (typeof part?.text === 'string') toolOutputs.push(part.text.slice(0, 1000));
+    }
       diagnostics.add(`${eventType}${itemType ? ` item=${String(itemType).slice(0, 60)}` : ''}${itemName ? ` name=${itemName}` : ''}${outputCall ? ` for=${outputCall}` : ''}${itemFields ? ` itemFields=${itemFields}` : ''}${outputShape ? ` ${outputShape}` : ''}${outputTypes.length ? ` responseOutput=${outputTypes.join(';')}` : ''} fields=${Object.keys(event).slice(0, 12).join(',')}`);
     }
     if (event?.type === 'error' || event?.type === 'response.failed') streamError = safeStreamError(event?.error || event?.response?.error || event);
@@ -107,7 +113,31 @@ const readHermesResponse = async (response: Response) => {
     return { error: { type: 'gateway_stream_error', code: ['AbortError', 'TimeoutError', 'TypeError'].includes(name) ? name : 'StreamReadError' } };
   } finally { try { reader.releaseLock(); } catch { /* already released */ } }
   if (streamError) return { error: streamError };
-  return { output: result ? [result] : [], usage: undefined, diagnostics: [...diagnostics] };
+  return { output: result ? [result] : [], usage: undefined, diagnostics: [...diagnostics], toolOutputs };
+};
+
+const shellQuote = (value: string) => `'${value.replace(/'/g, `'"'"'`)}'`;
+
+const transferHermesImage = async (settings: { baseUrl: string; apiKey: string; model: string }, path: string, extension: 'png'|'jpg'|'webp', input: Record<string, any>, auditId: string) => {
+  const host = process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL;
+  if (!host) throw new Error('The image transfer endpoint is unavailable.');
+  const token = issueHermesImageTransfer({ userId: input.user, generationId: input.id, extension, expiresAt: Date.now() + 3 * 60_000 });
+  const url = `https://${host.replace(/^https?:\/\//, '').replace(/\/$/, '')}/api/hermes-image-upload`;
+  const mediaType = extension === 'jpg' ? 'image/jpeg' : `image/${extension}`;
+  const script = `import sys,urllib.request; p,t,u,m=sys.argv[1:]; d=open(p,"rb").read(); r=urllib.request.Request(u,data=d,headers={"Authorization":"Bearer "+t,"Content-Type":m},method="POST"); print(urllib.request.urlopen(r,timeout=90).read().decode())`;
+  const command = `python3 -c ${shellQuote(script)} -- ${shellQuote(path)} ${shellQuote(token)} ${shellQuote(url)} ${shellQuote(mediaType)}`;
+  const response = await fetch(`${settings.baseUrl.replace(/\/+$/, '')}/responses`, { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(150_000),
+    headers: { Authorization: `Bearer ${settings.apiKey}`, 'Content-Type': 'application/json', 'X-Client-Request-Id': auditId },
+    body: JSON.stringify({ model: settings.model, stream: true,
+      instructions: 'Use the terminal tool to execute exactly the single command in the user message. Do not run any other command, read any other file, or change anything. Return the command result verbatim.',
+      input: `Use the terminal tool to execute exactly this command once:\n${command}` }) });
+  if (!response.ok) throw new Error(`Hermes transfer request failed (${response.status}).`);
+  const data: any = await readHermesResponse(response);
+  const acknowledged = (data?.toolOutputs || []).some((output: string) => {
+    try { return JSON.parse(output.trim()).ok === true; } catch { return false; }
+  });
+  if (!acknowledged) throw new Error('Hermes did not confirm the image transfer.');
+  return { path: hermesTransferPath({ userId: input.user, generationId: input.id, extension, expiresAt: 0 }), mediaType };
 };
 
 /** All destinations and fields are server-owned. One paid request, no provider retry. */
@@ -156,15 +186,21 @@ export async function requestImage(provider: AIProvider, model: string, input: R
     }
     let imageResult = image.result;
     if (imageResult.startsWith('/') || imageResult.startsWith('~/') || /^[a-zA-Z]:\\\\/.test(imageResult)) {
-      const mediaUrl = new URL('/api/media', settings.baseUrl);
-      mediaUrl.searchParams.set('path', imageResult);
-      const mediaResponse = await fetch(mediaUrl, { redirect: 'error', signal, headers: { Authorization: `Bearer ${key}` } });
-      if (!mediaResponse.ok) return Response.json({ error: { message: 'Hermes could not provide the generated image file.', type: 'gateway_error', code: 'hermes_unsupported_image_format' } }, { status: 502 });
-      const media = await mediaResponse.json().catch(() => null);
-      if (typeof media?.data_url !== 'string' || media.data_url.length > 70 * 1024 * 1024) {
-        return Response.json({ error: { message: 'Hermes returned invalid image file data.', type: 'gateway_error', code: 'hermes_unsupported_image_format' } }, { status: 502 });
+      const extension = imageResult.toLowerCase().match(/\.(png|jpe?g|webp)$/)?.[1];
+      if (!extension) return Response.json({ error: { message: 'Hermes returned an unsupported image file.', type: 'gateway_error', code: 'hermes_unsupported_image_format' } }, { status: 502 });
+      const normalizedExtension = extension === 'jpeg' ? 'jpg' : extension as 'png'|'jpg'|'webp';
+      let transfer;
+      try { transfer = await transferHermesImage({ ...settings, apiKey: key }, imageResult, normalizedExtension, input, auditId); }
+      catch (error) {
+        console.warn('Hermes image transfer failed', { auditId, reason: error instanceof Error ? error.message.slice(0, 100) : 'unknown' });
+        return Response.json({ error: { message: 'Hermes could not transfer its generated image to Banana Studio.', type: 'gateway_error', code: 'hermes_unsupported_image_format' } }, { status: 502 });
       }
-      imageResult = media.data_url;
+      const { data: file, error } = await db.storage.from('media').download(transfer.path);
+      if (error || !file) return Response.json({ error: { message: 'Banana Studio could not read the transferred image.', type: 'gateway_error', code: 'hermes_unsupported_image_format' } }, { status: 502 });
+      const bytes = Buffer.from(await file.arrayBuffer());
+      await db.storage.from('media').remove([transfer.path]).catch(() => {});
+      if (!bytes.length || bytes.length > 25 * 1024 * 1024) return Response.json({ error: { message: 'Hermes image exceeds the output limit.', type: 'gateway_error', code: 'hermes_unsupported_image_format' } }, { status: 502 });
+      imageResult = `data:${transfer.mediaType};base64,${bytes.toString('base64')}`;
     }
     if (/^https:\/\//i.test(imageResult)) {
       const imageUrl = new URL(imageResult);

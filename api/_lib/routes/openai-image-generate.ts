@@ -138,7 +138,7 @@ export async function executeOpenAIImage(req:VercelRequest,res:VercelResponse,co
       });
     }
 
-    const input: Record<string, unknown> = { resolution: body.resolution, aspect_ratio: body.aspectRatio,
+    const input: Record<string, unknown> = { id: body.id, resolution: body.resolution, aspect_ratio: body.aspectRatio,
       model: body.model, prompt: generationPrompt, n: 1, size, quality: options.quality,
       background: options.background, output_format: options.outputFormat, moderation: options.moderation,
       user: user.id,
