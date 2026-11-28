@@ -27,4 +27,6 @@ export const verifyHermesImageTransfer = (token: string): HermesImageTransfer | 
   } catch { return null; }
 };
 
-export const hermesTransferPath = (value: HermesImageTransfer) => `hermes-transfer/${value.userId}/${value.generationId}.${value.extension}`;
+// Keep temporary files beneath the owning user's storage prefix so RLS permits
+// a narrowly scoped signed upload URL, without granting access to other users.
+export const hermesTransferPath = (value: HermesImageTransfer) => `${value.userId}/hermes-transfer/${value.generationId}.${value.extension}`;

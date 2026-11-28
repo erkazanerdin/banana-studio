@@ -3,7 +3,7 @@ import { OPENROUTER_MODELS, type AIProvider } from '../../src/lib/providers.js';
 import { providerImageData } from './providerMedia.js';
 import { requestCodexImage } from './codexImage.js';
 import { readHermesProviderSettings } from './hermesSettings.js';
-import { hermesTransferPath, issueHermesImageTransfer, type HermesImageExtension } from './hermesImageTransfer.js';
+import { hermesTransferPath, type HermesImageExtension } from './hermesImageTransfer.js';
 import { findHermesImageCandidate, normalizeHermesRaster, parseHermesImageData, type HermesImageCandidate } from './hermesImage.js';
 
 const MAX_HERMES_TOOL_OUTPUT_CHARS = 16 * 1024;
@@ -134,21 +134,20 @@ const readBoundedResponse = async (response: Response, limit: number) => {
   return Buffer.concat(chunks, size);
 };
 
-const transferHermesImage = async (settings: { baseUrl: string; apiKey: string; model: string }, path: string, extension: HermesImageExtension, input: Record<string, any>, auditId: string) => {
-  // Use this exact deployment's hostname. A queued image worker can run on a
-  // deployment URL while the stable production alias already points elsewhere;
-  // crossing deployments can make their signed transfer tokens unverifiable.
-  const host = process.env.VERCEL_URL || process.env.VERCEL_PROJECT_PRODUCTION_URL;
-  if (!host) throw new Error('The image transfer endpoint is unavailable.');
-  const token = issueHermesImageTransfer({ userId: input.user, generationId: input.id, extension, expiresAt: Date.now() + 3 * 60_000 });
-  const url = `https://${host.replace(/^https?:\/\//, '').replace(/\/$/, '')}/api/hermes-image-upload`;
+const transferHermesImage = async (settings: { baseUrl: string; apiKey: string; model: string }, path: string, extension: HermesImageExtension, input: Record<string, any>, auditId: string, db: any) => {
+  const transferPath = hermesTransferPath({ userId: input.user, generationId: input.id, extension, expiresAt: 0 });
+  // A one-object signed URL avoids Vercel deployment aliases/protection and
+  // grants the Hermes terminal permission to upload only this user's image.
+  const { data: signedUpload, error: signedUploadError } = await db.storage.from('media').createSignedUploadUrl(transferPath, { upsert: false });
+  if (signedUploadError || !signedUpload?.signedUrl) throw new Error('The temporary image upload could not be prepared.');
+  const url = signedUpload.signedUrl;
   const mediaType = ({ jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', avif: 'image/avif', gif: 'image/gif', tif: 'image/tiff', bmp: 'image/bmp' } as const)[extension];
   const windowsPath = /^[a-zA-Z]:\\/.test(path);
   const command = windowsPath
-    ? `powershell.exe -NoProfile -NonInteractive -Command "$ErrorActionPreference='Stop'; $ProgressPreference='SilentlyContinue'; Invoke-WebRequest -Uri ${powershellQuote(url)} -Method Post -Headers @{ Authorization = ${powershellQuote(`Bearer ${token}`)} } -ContentType ${powershellQuote(mediaType)} -InFile ${powershellQuote(path)} | Select-Object -ExpandProperty Content"`
+    ? `powershell.exe -NoProfile -NonInteractive -Command "$ErrorActionPreference='Stop'; $ProgressPreference='SilentlyContinue'; $result=Invoke-WebRequest -Uri ${powershellQuote(url)} -Method Put -Headers @{ 'x-upsert' = 'false' } -ContentType ${powershellQuote(mediaType)} -InFile ${powershellQuote(path)}; [Console]::Out.WriteLine(('{' + '"ok":true,"size":' + (Get-Item -LiteralPath ${powershellQuote(path)}).Length + ',"status":' + [int]$result.StatusCode + '}'))"`
     : (() => {
-      const script = `import sys,urllib.request; p,t,u,m=sys.argv[1:]; d=open(p,"rb").read(); r=urllib.request.Request(u,data=d,headers={"Authorization":"Bearer "+t,"Content-Type":m},method="POST"); print(urllib.request.urlopen(r,timeout=90).read().decode())`;
-      return `python3 -c ${shellQuote(script)} ${shellQuote(path)} ${shellQuote(token)} ${shellQuote(url)} ${shellQuote(mediaType)}`;
+      const script = `import json,sys,urllib.request; p,u,m=sys.argv[1:]; d=open(p,"rb").read(); r=urllib.request.Request(u,data=d,headers={"Content-Type":m,"x-upsert":"false"},method="PUT"); response=urllib.request.urlopen(r,timeout=90); response.read(); print(json.dumps({"ok":True,"size":len(d),"status":response.status}))`;
+      return `python3 -c ${shellQuote(script)} ${shellQuote(path)} ${shellQuote(url)} ${shellQuote(mediaType)}`;
     })();
   const response = await fetch(`${settings.baseUrl.replace(/\/+$/, '')}/responses`, { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(150_000),
     headers: { Authorization: `Bearer ${settings.apiKey}`, 'Content-Type': 'application/json', 'X-Client-Request-Id': auditId },
@@ -213,7 +212,7 @@ const transferHermesImage = async (settings: { baseUrl: string; apiKey: string; 
   // The durable storage object is authoritative. Hermes terminal adapters can
   // wrap or omit stdout even when the upload endpoint returned HTTP 200.
   // requestImage verifies the exact object exists before accepting the image.
-  return { path: hermesTransferPath({ userId: input.user, generationId: input.id, extension, expiresAt: 0 }), mediaType };
+  return { path: transferPath, mediaType };
 };
 
 /** All destinations and fields are server-owned. One paid request, no provider retry. */
@@ -280,7 +279,7 @@ export async function requestImage(provider: AIProvider, model: string, input: R
       if (!extension) return Response.json({ error: { message: 'Hermes returned an unsupported image file.', type: 'gateway_error', code: 'hermes_unsupported_image_format' } }, { status: 502 });
       const normalizedExtension = (extension === 'jpeg' || extension === 'jpg' ? 'jpg' : extension === 'tiff' || extension === 'tif' ? 'tif' : extension) as HermesImageExtension;
       let transfer;
-      try { transfer = await transferHermesImage({ ...settings, apiKey: key }, candidate.value, normalizedExtension, input, auditId); }
+      try { transfer = await transferHermesImage({ ...settings, apiKey: key }, candidate.value, normalizedExtension, input, auditId, db); }
       catch (error) {
         return Response.json({ error: { message: 'Hermes could not confirm the image transfer to Banana Studio.', type: 'gateway_error', code: 'hermes_transfer_failed' } }, { status: 502 });
       }

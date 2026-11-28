@@ -41,10 +41,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       // before the worker copies it into the normal gallery namespace. A
       // worker may fail after that upload (for example when stdout is wrapped
       // by a gateway), so recover the already-paid image without regenerating.
-      const transferPath = `hermes-transfer/${user.id}/${body.id}.${extension}`;
+      let transferPath = `${user.id}/hermes-transfer/${body.id}.${extension}`;
       let transferred;
       try { transferred = await readStoredImage(storage, transferPath, undefined, true); }
       catch { return res.status(503).json({ error: 'Storage could not be checked. Try recovery again shortly.' }); }
+      if (!transferred) {
+        transferPath = `hermes-transfer/${user.id}/${body.id}.${extension}`;
+        try { transferred = await readStoredImage(storage, transferPath, undefined, true); }
+        catch { return res.status(503).json({ error: 'Storage could not be checked. Try recovery again shortly.' }); }
+      }
       if (transferred) {
         let blob;
         try { blob = await storage.download(transferPath); }
