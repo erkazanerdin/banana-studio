@@ -66,7 +66,6 @@ export async function executeOpenAIImage(req:VercelRequest,res:VercelResponse,co
   if (optionError) return res.status(400).json({ error: optionError });
   const refs = body.referenceImages ?? [];
   if (!Array.isArray(refs) || refs.length > (body.model === SUNBURST_MODEL ? 16 : 14) || refs.some((r: any) => !r || !isImageUrl(r.data))) return res.status(400).json({ error: 'Provide up to 16 HTTPS reference images.' });
-  if (provider === 'hermes' && refs.length) return res.status(400).json({ error: 'Hermes currently supports text-to-image generation only. Remove reference images to continue.' });
   if (refs.some((r: any) => r.isEditSource != null && typeof r.isEditSource !== 'boolean')) return res.status(400).json({ error: 'Invalid edit source role.' });
   if (refs.some((r: any) => r.isThumbnailStyle != null && typeof r.isThumbnailStyle !== 'boolean')) return res.status(400).json({ error: 'Invalid thumbnail style role.' });
   if (refs.some((r: any) => r.editRegion != null && !isValidEditRegion(r.editRegion))) return res.status(400).json({ error: 'Invalid edit area.' });

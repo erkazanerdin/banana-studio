@@ -148,18 +148,29 @@ export async function requestImage(provider: AIProvider, model: string, input: R
   const signal = AbortSignal.timeout(250_000);
   const { resolution, aspect_ratio, ...openaiInput } = input;
   if (provider === 'hermes') {
-    if (input.images?.length) return Response.json({ error: 'Hermes currently supports text-to-image generation only. Remove reference images to continue.' }, { status: 400 });
     const settings = await readHermesProviderSettings();
     if (!key || !settings.apiKey) return Response.json({ error: 'Hermes gateway API key is not configured.' }, { status: 503 });
     // Hermes exposes GPT-5.6 Luna through the Responses API image_generation
     // tool. Its gateway does not implement the standalone /images/generations
     // endpoint, even though the model supports image generation in Responses.
     const format = ['png', 'jpeg', 'webp'].includes(String(input.output_format)) ? input.output_format : 'png';
+    const referenceImages: Array<{ image_url: string }> = Array.isArray(input.images) ? input.images : [];
+    const referenceNote = referenceImages.length
+      ? `\n\nReference handling: use the first attached image as the image_url argument to image_generate${referenceImages.length > 1 ? ' and all remaining attached images as reference_image_urls' : ''}. Preserve the referenced product package, logo, label, colors and proportions. Do not invent health or medical claims.`
+        + referenceImages.map((image, index) => `\nReference ${index + 1} URL: ${image.image_url}`).join('')
+      : '';
+    const requestInput = referenceImages.length
+      ? [{ role: 'user', content: [
+        { type: 'input_text', text: `${input.prompt}${referenceNote}` },
+        ...referenceImages.map(image => ({ type: 'input_image', image_url: image.image_url })),
+      ] }]
+      : input.prompt;
     const response = await fetch(`${settings.baseUrl.replace(/\/+$/, '')}/responses`, {
       method: 'POST', redirect: 'error', signal,
       headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', 'X-Client-Request-Id': auditId },
-      body: JSON.stringify({ model: settings.model, input: input.prompt, stream: true,
-        tools: [{ type: 'image_generation', action: 'generate', format,
+      body: JSON.stringify({ model: settings.model, input: requestInput, stream: true,
+        ...(referenceImages.length ? { instructions: 'Generate one image with the image_generate tool. The user message contains attached product reference image(s) and their source URL(s). Pass the first source URL as image_url and the rest as reference_image_urls. Preserve the exact identity and packaging of the product. Use only factual claims supplied by the user; do not add health or medical claims.' } : {}),
+        tools: [{ type: 'image_generation', action: referenceImages.length ? 'edit' : 'generate', format,
           ...(typeof input.size === 'string' && input.size !== 'auto' ? { size: input.size } : {}),
           ...(input.quality ? { quality: input.quality } : {}),
           ...(input.background ? { background: input.background } : {}) }],
