@@ -13,7 +13,8 @@ export default async function handler(req:VercelRequest,res:VercelResponse){
   if(process.env.VERCEL_ENV&&process.env.VERCEL_ENV!=='production') return res.status(503).json({error:'Production queue only'});
   const db=createServiceRoleClient(); if(!db) return res.status(503).json({error:'Queue storage unavailable'});
   const {data,error}=await db.rpc('image_job_outbox',{p_limit:40});
-  if(error||!Array.isArray(data)) return res.status(503).json({error:'Queue outbox unavailable'});
+  if(error){console.error('Image job outbox RPC failed:',error.code||'unknown',error.message.slice(0,240));return res.status(503).json({error:'Queue outbox unavailable'});}
+  if(!Array.isArray(data)) return res.status(503).json({error:'Queue outbox unavailable'});
   const jobs=data as ImageJobMessage[];
   const outcomes=await Promise.allSettled(jobs.map(job=>publishImageJob(db,job)));
   return res.status(outcomes.some(result=>result.status==='rejected')?503:200).json({checked:jobs.length,published:outcomes.filter(result=>result.status==='fulfilled').length});

@@ -18,7 +18,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (process.env.VERCEL_ENV && process.env.VERCEL_ENV !== 'production') return res.status(503).json({ error: 'Production scheduler only' });
   const db = createServiceRoleClient(); if (!db) return res.status(503).json({ error: 'Publishing storage unavailable' });
   const { data: refreshAccounts, error: refreshClaimError } = await db.rpc('claim_meta_instagram_token_refreshes', { p_limit: 20 });
-  if (refreshClaimError || !Array.isArray(refreshAccounts)) return res.status(503).json({ error: 'Instagram token refresh queue unavailable' });
+  if (refreshClaimError) { console.error('Instagram token refresh RPC failed:', refreshClaimError.code || 'unknown', refreshClaimError.message.slice(0, 240)); return res.status(503).json({ error: 'Instagram token refresh queue unavailable' }); }
+  if (!Array.isArray(refreshAccounts)) return res.status(503).json({ error: 'Instagram token refresh queue unavailable' });
   const refreshOutcomes = await Promise.allSettled(refreshAccounts.map(async (account: any) => {
     const leaseToken = randomUUID();
     const { data: locked, error: lockError } = await db.rpc('acquire_meta_publish_account_lease', {
@@ -37,7 +38,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
   }));
   const { data: jobs, error } = await db.rpc('claim_meta_publish_jobs', { p_limit: 12 });
-  if (error || !Array.isArray(jobs)) return res.status(503).json({ error: 'Publishing queue unavailable' });
+  if (error) { console.error('Meta publishing RPC failed:', error.code || 'unknown', error.message.slice(0, 240)); return res.status(503).json({ error: 'Publishing queue unavailable' }); }
+  if (!Array.isArray(jobs)) return res.status(503).json({ error: 'Publishing queue unavailable' });
   const outcomes = await Promise.allSettled(jobs.map(async (job: any) => {
     try {
       const leaseToken = randomUUID();
