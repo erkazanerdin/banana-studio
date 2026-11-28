@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowLeftRight, Ratio, Scan, Sparkles } from 'lucide-react';
-import type { AspectRatio, GenerationConfig, OpenAIImageOptions, Resolution } from '../types';
+import { IMAGE_ASPECT_RATIO_OPTIONS, type AspectRatio, type GenerationConfig, type OpenAIImageOptions, type Resolution } from '../types';
 import { correctOpenAIImageDimensions, getImageOutputRatio, getOpenAIImageOptions, getOpenAIImageSize, SUNBURST_QUALITY_OPTIONS, validateOpenAIImageSize } from '../lib/images/openaiImage';
 import { Dropdown } from './ControlDropdown';
+import { useLocale } from '../i18n/LocaleProvider';
 
 /** Sunburst controls live alongside the model picker, using the same toolbar UI. */
 export const OpenAIImageSettings: React.FC<{
@@ -10,6 +11,7 @@ export const OpenAIImageSettings: React.FC<{
   onChange: (config: GenerationConfig) => void;
   onSizeAdjustment?: (notice: { size: string; text: string } | null) => void;
 }> = ({ config, onChange, onSizeAdjustment }) => {
+  const { t } = useLocale();
   const options = getOpenAIImageOptions(config.openaiImageOptions);
   const sizeLocked = config.referenceImages.some(ref => ref.isEditSource && ref.editRegion);
   const [draft, setDraft] = useState({ width: String(options.width), height: String(options.height) });
@@ -67,8 +69,8 @@ export const OpenAIImageSettings: React.FC<{
   return <>
     {sizeLocked && <span className="whitespace-nowrap rounded-xl border border-lime-400/20 px-3 py-2 text-xs text-lime-300" title="Protected edits preserve the source canvas">{options.width} × {options.height} source</span>}
     {!sizeLocked && <>
-    <Dropdown label="Aspect Ratio" value={options.size === 'preset' ? config.aspectRatio : options.size}
-      options={[...(['1:1', '4:3', '3:4', '16:9', '9:16'] as AspectRatio[]).map(value => ({ label: value, value })), { label: 'Custom size', value: 'custom' }, { label: 'Auto size', value: 'auto' }]}
+    <Dropdown label={t('Aspect Ratio')} value={options.size === 'preset' ? config.aspectRatio : options.size}
+      options={[...IMAGE_ASPECT_RATIO_OPTIONS.map(option => ({ ...option, label: t(option.label) })), { label: t('Custom size'), value: 'custom' }, { label: t('Auto size'), value: 'auto' }]}
       onSelect={(value: string) => value === 'custom' || value === 'auto' ? selectSize(value) : update({ size: 'preset' }, { aspectRatio: value as AspectRatio })} icon={Ratio} compact />
     {options.size === 'preset' && <Dropdown label="Size" value={config.resolution}
       options={[{ label: 'Auto size', value: 'auto' }, ...(['1K', '2K', '4K'] as Resolution[]).map(value => ({ label: value, value })), { label: 'Custom size', value: 'custom' }]}

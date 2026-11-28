@@ -29,7 +29,7 @@ export const prepareImageJobPayload = async (body: any, callerDb: any, userId: s
   if (!body || typeof body !== 'object' || Array.isArray(body)) invalid('Invalid image job.');
   if (!['gpt-image-2.5-sunburst','gemini-3-pro-image-preview','gemini-nano-banana-2.1'].includes(body.model) || typeof body.id !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(body.id)) invalid('Invalid image job ID or model.');
   if (typeof body.prompt !== 'string' || !body.prompt.trim() || body.prompt.length > 32000) invalid('Prompt must contain 1–32,000 characters.');
-  if (!['1:1','4:3','3:4','16:9','9:16'].includes(body.aspectRatio) || !['1K','2K','4K'].includes(body.resolution)) invalid('Invalid ratio or resolution.');
+  if (!['1:1','4:5','4:3','3:4','16:9','9:16'].includes(body.aspectRatio) || !['1K','2K','4K'].includes(body.resolution)) invalid('Invalid ratio or resolution.');
   if (body.options != null && (typeof body.options !== 'object' || Array.isArray(body.options))) invalid('Invalid image options.');
   let provider;
   try { provider = await chooseProviderForUser(userId, body.model, body.provider); } catch (error) { return invalid((error as Error).message); }

@@ -24,6 +24,7 @@ type FalImageSize = string | { width: number; height: number };
 const GPT_IMAGE_TARGET_DIMS: Record<Exclude<Resolution, '1K'>, Record<AspectRatio, { width: number; height: number }>> = {
   '2K': {
     '1:1': { width: 2048, height: 2048 },
+    '4:5': { width: 1536, height: 1920 },
     '4:3': { width: 2048, height: 1536 },
     '3:4': { width: 1536, height: 2048 },
     '16:9': { width: 2560, height: 1440 },
@@ -31,6 +32,7 @@ const GPT_IMAGE_TARGET_DIMS: Record<Exclude<Resolution, '1K'>, Record<AspectRati
   },
   '4K': {
     '1:1': { width: 2880, height: 2880 },
+    '4:5': { width: 2304, height: 2880 },
     '4:3': { width: 3312, height: 2480 },
     '3:4': { width: 2480, height: 3312 },
     '16:9': { width: 3840, height: 2160 },
@@ -52,6 +54,7 @@ export const mapAspectRatioToFalSize = (
   aspectRatio: AspectRatio,
   resolution: Resolution = '1K',
 ): FalImageSize => {
+  if (aspectRatio === '4:5' && resolution === '1K') return { width: 1024, height: 1280 };
   if (resolution === '1K') return namedPresetFor(aspectRatio);
   return GPT_IMAGE_TARGET_DIMS[resolution][aspectRatio];
 };

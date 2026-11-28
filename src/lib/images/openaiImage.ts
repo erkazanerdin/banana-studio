@@ -44,9 +44,9 @@ export const SUNBURST_QUALITY_OPTIONS = SUNBURST_QUALITIES.map(value => ({ value
 // https://developers.openai.com/api/docs/guides/image-generation
 // Each edge <=3840, multiples of 16, 655360..8294400 pixels, ratio <=3:1.
 const SIZES: Record<Resolution, Record<AspectRatio, string>> = {
-  '1K': { '1:1': '1024x1024', '4:3': '1024x768', '3:4': '768x1024', '16:9': '1536x864', '9:16': '864x1536' },
-  '2K': { '1:1': '2048x2048', '4:3': '2048x1536', '3:4': '1536x2048', '16:9': '2560x1440', '9:16': '1440x2560' },
-  '4K': { '1:1': '2880x2880', '4:3': '3312x2480', '3:4': '2480x3312', '16:9': '3840x2160', '9:16': '2160x3840' },
+  '1K': { '1:1': '1024x1024', '4:5': '1024x1280', '4:3': '1024x768', '3:4': '768x1024', '16:9': '1536x864', '9:16': '864x1536' },
+  '2K': { '1:1': '2048x2048', '4:5': '1536x1920', '4:3': '2048x1536', '3:4': '1536x2048', '16:9': '2560x1440', '9:16': '1440x2560' },
+  '4K': { '1:1': '2880x2880', '4:5': '2304x2880', '4:3': '3312x2480', '3:4': '2480x3312', '16:9': '3840x2160', '9:16': '2160x3840' },
 };
 
 export const getOpenAIImageOptions = (options?: Partial<OpenAIImageOptions>): OpenAIImageOptions => ({

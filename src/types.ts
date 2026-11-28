@@ -1,8 +1,16 @@
 import { getImagePromptContextKey, isImagePromptContextCurrent, SUNBURST_MODEL } from './lib/images/openaiImage.ts';
 import { resolveH3MaxMode, type H3MaxMode, type H3MaxOptions, type H3MaxSelection } from './lib/video/h3Max.ts';
 export type { H3MaxMode, H3MaxOptions, H3MaxSelection } from './lib/video/h3Max.js';
-export type AspectRatio = '1:1' | '3:4' | '4:3' | '9:16' | '16:9';
+export type AspectRatio = '1:1' | '4:5' | '3:4' | '4:3' | '9:16' | '16:9';
 export type Resolution = '1K' | '2K' | '4K';
+export const IMAGE_ASPECT_RATIO_OPTIONS: { label: string; value: AspectRatio }[] = [
+  { label: 'Instagram Feed · Square (1:1)', value: '1:1' },
+  { label: 'Instagram Feed · Portrait (4:5)', value: '4:5' },
+  { label: 'Instagram Reels / Stories · Full screen (9:16)', value: '9:16' },
+  { label: 'Portrait (3:4)', value: '3:4' },
+  { label: 'Landscape (4:3)', value: '4:3' },
+  { label: 'YouTube / Landscape (16:9)', value: '16:9' },
+];
 /** Retired model IDs remain readable in historical gallery rows. */
 export type ImageModelId = 'gemini-3-pro-image-preview' | 'gemini-nano-banana-2.1' | 'gemini-3.1-flash-image-preview' | 'gpt-image-2-beta' | 'gpt-image-2.5-sunburst';
 export interface OpenAIImageOptions {
@@ -395,6 +403,7 @@ export const GPT_IMAGE_2_HIGH_QUALITY_TEXT_COST: Record<AspectRatio, Record<Reso
   '1:1':  { '1K': 0.211, '2K': 0.44, '4K': 0.82 },
   '4:3':  { '1K': 0.145, '2K': 0.29, '4K': 0.401 },
   '3:4':  { '1K': 0.165, '2K': 0.31, '4K': 0.401 },
+  '4:5':  { '1K': 0.165, '2K': 0.31, '4K': 0.401 },
   '16:9': { '1K': 0.145, '2K': 0.222, '4K': 0.401 },
   '9:16': { '1K': 0.145, '2K': 0.222, '4K': 0.401 },
 };
@@ -403,6 +412,7 @@ export const GPT_IMAGE_2_HIGH_QUALITY_EDIT_COST: Record<AspectRatio, Record<Reso
   '1:1':  { '1K': 0.219, '2K': 0.45, '4K': 0.84 },
   '4:3':  { '1K': 0.151, '2K': 0.30, '4K': 0.413 },
   '3:4':  { '1K': 0.178, '2K': 0.32, '4K': 0.413 },
+  '4:5':  { '1K': 0.178, '2K': 0.32, '4K': 0.413 },
   '16:9': { '1K': 0.151, '2K': 0.234, '4K': 0.413 },
   '9:16': { '1K': 0.151, '2K': 0.234, '4K': 0.413 },
 };

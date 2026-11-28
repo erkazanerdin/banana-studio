@@ -2,7 +2,7 @@ import { getOpenAIImageOptions, SUNBURST_MODEL } from '../lib/images/openaiImage
 import type { AspectRatio, GeneratedMedia, GenerationConfig, ImageModelId, ReferenceImage } from '../types';
 import type { ImageEditRegion } from '../lib/images/imageEditRegion';
 
-const RATIOS: AspectRatio[] = ['1:1', '3:4', '4:3', '9:16', '16:9'];
+const RATIOS: AspectRatio[] = ['1:1', '4:5', '3:4', '4:3', '9:16', '16:9'];
 
 /** The approved source occupies one provider input slot. */
 export const getGalleryEditReferenceLimit = (model: ImageModelId): number => model === SUNBURST_MODEL ? 15 : 13;

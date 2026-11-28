@@ -4,7 +4,7 @@ import { regionFromLayers, type ImageEditLayer, type ImageEditRegion } from './i
 /** Where the original image sits along the axis that grows. */
 export type OutpaintAnchor = 'start' | 'center' | 'end';
 
-export const OUTPAINT_RATIOS: AspectRatio[] = ['16:9', '4:3', '1:1', '3:4', '9:16'];
+export const OUTPAINT_RATIOS: AspectRatio[] = ['16:9', '4:3', '1:1', '4:5', '3:4', '9:16'];
 
 // Every edit model accepts these canvases: multiples of 16, at most 3840 px per
 // edge and 655,360–8,294,400 pixels (GPT Image), in a ratio Nano Banana supports.

@@ -10,6 +10,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { applyCors, createUserScopedClient, requireUser, type AuthenticatedUser } from '../auth.js';
 import { calculateOpenAIImageCost, getOpenAIImageOptions, getOpenAIImageSize, SUNBURST_MODEL, validateOpenAIImageOptions, validateOpenAIImageSize } from '../../../src/lib/images/openaiImage.js';
 import { prepareSunburstGeneration, getSunburstEditIntent } from '../../../src/lib/images/imagePrompting.js';
+import { getImageFormatGuidance } from '../../../src/lib/images/imageFormat.js';
 import { EDIT_REGION_REQUIRED, isValidEditRegion, copyEditRegion, describeEditRegion } from '../../../src/lib/images/imageEditRegion.js';
 import { readEditSource, compositeProtectedEdit } from '../protectedImageEdit.js';
 import { readImageDimensions } from '../imageDimensions.js';
@@ -67,7 +68,7 @@ export async function executeOpenAIImage(req:VercelRequest,res:VercelResponse,co
   if (!['gpt-image-2.5-sunburst','gemini-3-pro-image-preview','gemini-nano-banana-2.1'].includes(body.model)) return res.status(400).json({ error: 'Unsupported OpenAI image model' });
   if (typeof body.id !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(body.id)) return res.status(400).json({ error: 'Invalid generation ID' });
   if (typeof body.prompt !== 'string' || !body.prompt.trim() || body.prompt.length > 32000) return res.status(400).json({ error: 'Prompt must contain 1–32,000 characters.' });
-  if (!['1:1', '4:3', '3:4', '16:9', '9:16'].includes(body.aspectRatio) || !['1K', '2K', '4K'].includes(body.resolution)) return res.status(400).json({ error: 'Invalid ratio or resolution.' });
+  if (!['1:1', '4:5', '4:3', '3:4', '16:9', '9:16'].includes(body.aspectRatio) || !['1K', '2K', '4K'].includes(body.resolution)) return res.status(400).json({ error: 'Invalid ratio or resolution.' });
   if (body.options != null && (typeof body.options !== 'object' || Array.isArray(body.options))) return res.status(400).json({ error: 'Invalid image options.' });
   let provider: AIProvider;
   try { provider = await chooseProviderForUser(user.id, body.model, body.provider ?? (context.guard && body.model === SUNBURST_MODEL ? 'openai' : 'auto')); } catch (error) { return res.status(503).json({ error: (error as Error).message }); }
@@ -119,6 +120,8 @@ export async function executeOpenAIImage(req:VercelRequest,res:VercelResponse,co
   } catch (error) {
     return res.status(400).json({ error: error instanceof Error ? error.message : 'Invalid prompt references.' });
   }
+  const formatGuidance = getImageFormatGuidance(size);
+  if (formatGuidance) generationPrompt += `\n\nINTERNAL PLATFORM COMPOSITION GUIDANCE (do not render as visible text): ${formatGuidance}`;
   if (generationPrompt.length > 32000) return res.status(400).json({ error: 'Shorten the prompt to leave room for reference and canvas instructions (32,000 characters total).' });
   const guard = context.guard || await startOpenAIRequest(req, res, user, 'image', body.id, PROVIDER_LABELS[provider]);
   if (!guard) return;
