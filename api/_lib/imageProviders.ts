@@ -30,6 +30,11 @@ const readHermesResponse = async (response: Response) => {
     let event: any;
     try { event = JSON.parse(payload); } catch { return; }
     if (event?.type === 'error' || event?.type === 'response.failed') streamError = safeStreamError(event?.error || event?.response?.error || event);
+    // Hermes follows the Responses API streaming contract: the completed image
+    // result can arrive on its own terminal event instead of inside `item`.
+    if (event?.type === 'response.image_generation_call.completed' && typeof event.result === 'string') {
+      result = { type: 'image_generation_call', result: event.result };
+    }
     const item = event?.item || event?.output_item || event?.response?.output?.find((value: any) => value?.type === 'image_generation_call');
     if (item?.type === 'image_generation_call' && typeof item.result === 'string') result = item;
     if (event?.type === 'response.completed' && event.response) {
