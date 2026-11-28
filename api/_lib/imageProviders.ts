@@ -170,7 +170,16 @@ export async function requestImage(provider: AIProvider, model: string, input: R
       imageResult = `data:${mediaType};base64,${bytes.toString('base64')}`;
     }
     const match = imageResult.match(/^(?:data:(image\/(?:png|jpeg|webp));base64,)?([a-zA-Z0-9+/=]+)$/);
-    if (!match) return Response.json({ error: { message: 'Hermes returned an unsupported image format.', type: 'gateway_error', code: 'hermes_unsupported_image_format' } }, { status: 502 });
+    if (!match) {
+      let returnedHost = '';
+      try { returnedHost = new URL(imageResult).hostname; } catch { /* not a URL */ }
+      const kind = /^data:/i.test(imageResult) ? `data_uri:${imageResult.slice(5, 30).split(/[;,]/)[0]}`
+        : returnedHost ? 'https_url'
+          : /^[a-zA-Z0-9+/=]+$/.test(imageResult) ? 'base64'
+            : /!\[[^\]]*\]\(https:\/\//i.test(imageResult) ? 'markdown_url' : 'other_text';
+      console.warn('Hermes returned an unsupported image encoding', { auditId, kind, returnedHost, length: imageResult.length });
+      return Response.json({ error: { message: 'Hermes returned an unsupported image format.', type: 'gateway_error', code: 'hermes_unsupported_image_format' } }, { status: 502 });
+    }
     const mediaType = match[1] || `image/${format}`;
     return Response.json({ data: [{ b64_json: match[2], media_type: mediaType }], usage: data?.usage ?? null,
       output_format: mediaType.split('/')[1] }, { headers: { 'x-request-id': response.headers.get('x-request-id') || '' } });
