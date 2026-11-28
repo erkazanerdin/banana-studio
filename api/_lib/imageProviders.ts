@@ -18,6 +18,7 @@ const readHermesResponse = async (response: Response) => {
   const decoder = new TextDecoder();
   let buffer = '';
   let result: any = null;
+  const diagnostics = new Set<string>();
   let streamError: { type: string; code: string } | null = null;
   const safeCodes = new Set(['AbortError', 'TimeoutError', 'TypeError', 'StreamReadError', 'gateway_auth_failed', 'rate_limit_exceeded', 'insufficient_quota']);
   const safeStreamError = (value: any) => {
@@ -29,6 +30,12 @@ const readHermesResponse = async (response: Response) => {
     if (!payload || payload === '[DONE]') return;
     let event: any;
     try { event = JSON.parse(payload); } catch { return; }
+    if (diagnostics.size < 16) {
+      const eventType = typeof event?.type === 'string' ? event.type.slice(0, 80) : 'untyped';
+      const itemType = event?.item?.type || event?.output_item?.type;
+      const outputTypes = Array.isArray(event?.response?.output) ? event.response.output.map((value: any) => value?.type).filter((value: any) => typeof value === 'string').slice(0, 8) : [];
+      diagnostics.add(`${eventType}${itemType ? ` item=${String(itemType).slice(0, 60)}` : ''}${outputTypes.length ? ` output=${outputTypes.join(',')}` : ''} fields=${Object.keys(event).slice(0, 12).join(',')}`);
+    }
     if (event?.type === 'error' || event?.type === 'response.failed') streamError = safeStreamError(event?.error || event?.response?.error || event);
     // Hermes follows the Responses API streaming contract: the completed image
     // result can arrive on its own terminal event instead of inside `item`.
@@ -57,7 +64,7 @@ const readHermesResponse = async (response: Response) => {
     return { error: { type: 'gateway_stream_error', code: ['AbortError', 'TimeoutError', 'TypeError'].includes(name) ? name : 'StreamReadError' } };
   } finally { try { reader.releaseLock(); } catch { /* already released */ } }
   if (streamError) return { error: streamError };
-  return { output: result ? [result] : [], usage: undefined };
+  return { output: result ? [result] : [], usage: undefined, diagnostics: [...diagnostics] };
 };
 
 /** All destinations and fields are server-owned. One paid request, no provider retry. */
@@ -100,7 +107,10 @@ export async function requestImage(provider: AIProvider, model: string, input: R
       ...(typeof data.error.code === 'string' && ['AbortError', 'TimeoutError', 'TypeError', 'StreamReadError', 'UpstreamError', 'gateway_auth_failed', 'rate_limit_exceeded', 'insufficient_quota', 'hermes_no_image_result', 'hermes_unsupported_image_format', 'gateway_http_400', 'gateway_http_401', 'gateway_http_403', 'gateway_http_404', 'gateway_http_408', 'gateway_http_413', 'gateway_http_422', 'gateway_http_429', 'gateway_http_500', 'gateway_http_502', 'gateway_http_503', 'gateway_http_504'].includes(data.error.code) ? { code: data.error.code } : {}),
     } }, { status: 502 });
     const image = Array.isArray(data?.output) ? data.output.find((item: any) => item?.type === 'image_generation_call') : null;
-    if (typeof image?.result !== 'string' || !image.result) return Response.json({ error: { message: 'Hermes completed without returning an image.', type: 'gateway_error', code: 'hermes_no_image_result' } }, { status: 502 });
+    if (typeof image?.result !== 'string' || !image.result) {
+      console.warn('Hermes image stream contained no recognized image result', { auditId, events: data?.diagnostics || [] });
+      return Response.json({ error: { message: 'Hermes completed without returning an image.', type: 'gateway_error', code: 'hermes_no_image_result' } }, { status: 502 });
+    }
     const match = image.result.match(/^(?:data:(image\/(?:png|jpeg|webp));base64,)?([a-zA-Z0-9+/=]+)$/);
     if (!match) return Response.json({ error: { message: 'Hermes returned an unsupported image format.', type: 'gateway_error', code: 'hermes_unsupported_image_format' } }, { status: 502 });
     const mediaType = match[1] || `image/${format}`;
