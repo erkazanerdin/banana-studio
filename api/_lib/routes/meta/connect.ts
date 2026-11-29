@@ -40,7 +40,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     url.searchParams.set('client_id', appId);
     url.searchParams.set('redirect_uri', redirectUri);
     url.searchParams.set('response_type', 'code');
-    url.searchParams.set('scope', 'instagram_business_basic,instagram_business_content_publish');
+    // Instagram Login uses the current `...content_publishing` permission.
+    // The older `...content_publish` value belongs to legacy/Facebook Login
+    // integrations and can make Instagram reject the authorization URL.
+    url.searchParams.set('scope', 'instagram_business_basic,instagram_business_content_publishing');
     url.searchParams.set('state', createMetaState(user.id));
     return res.status(200).json({ url: url.toString() });
   } catch (error) { return res.status(503).json({ error: (error as Error).message }); }

@@ -56,11 +56,21 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (!accountType) throw new Error('Instagram returned an unsupported professional account type.');
     if (short.user_id && String(short.user_id) !== String(profile.user_id)) throw new Error('Instagram account identity did not match the authorization response.');
     const encrypted = encryptServerSecret(`meta-instagram:${userId}:${profile.user_id}:v1`, long.access_token);
+    const returnedPermissions = Array.isArray(short.permissions)
+      ? short.permissions
+      : typeof short.permissions === 'string'
+        ? short.permissions.split(',').map(value => value.trim()).filter(Boolean)
+        : [];
+    // Existing publishing RPCs and rows use the legacy spelling. Preserve that
+    // compatibility alias while storing the permission Meta now grants.
+    const permissions = returnedPermissions.includes('instagram_business_content_publishing')
+      ? [...new Set([...returnedPermissions, 'instagram_business_content_publish'])]
+      : returnedPermissions;
     const { error } = await db.rpc('save_meta_instagram_account', {
       p_user_id: userId, p_instagram_user_id: String(profile.user_id), p_username: profile.username,
       p_account_type: accountType, p_ciphertext: encrypted.ciphertext, p_nonce: encrypted.nonce,
       p_auth_tag: encrypted.auth_tag, p_token_expires_at: new Date(Date.now() + long.expires_in * 1000).toISOString(),
-      p_permissions: (Array.isArray(short.permissions) ? short.permissions : typeof short.permissions === 'string' ? short.permissions.split(',').map(value => value.trim()).filter(Boolean) : []),
+      p_permissions: permissions,
     });
     if (error) throw new Error('Instagram account could not be saved.');
     return redirectWith(res, 'connected');
