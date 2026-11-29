@@ -19,6 +19,7 @@ import { ImageEditDetails, PromptPreparationDetails } from './GenerationDetails'
 import { getRecordedEditSourceReference, getRecordedGenerationTime } from './recordedGenerationDetails';
 import { useGalleryMediaDetails } from './useGalleryMediaDetails';
 import { DetailImage } from './GalleryDetailImage';
+import { useGalleryImageSource } from './useGalleryImageSource';
 import { buildGalleryFolderStats } from './galleryFolderStats';
 import type { GallerySearchEntry } from './gallerySearch';
 import { getComparisonSelection, isComparableImage } from './imageComparison';
@@ -124,6 +125,7 @@ interface LazyImageProps {
 
 const LazyImage: React.FC<LazyImageProps> = ({ src, thumbSrc, allowOriginalFallback = false, alt, className, onError, onLoadedDimensions, onOriginalLoaded }) => {
   const { t: __bsT } = useLocale();
+  const folderImageSource = useGalleryImageSource(src, thumbSrc, allowOriginalFallback);
   const [isLoaded, setIsLoaded] = useState(false);
   const [hasError, setHasError] = useState(false);
   // Never start a remote original in the gallery grid while a legacy WebP
@@ -168,6 +170,10 @@ const LazyImage: React.FC<LazyImageProps> = ({ src, thumbSrc, allowOriginalFallb
   }, []);
 
   const handleError = () => {
+    if (allowOriginalFallback) {
+      folderImageSource.onError();
+      if (folderImageSource.url === thumbSrc) return;
+    }
     if (currentSrc !== src && thumbSrc && allowOriginalFallback) {
       // Inside an explicitly opened folder, preserve a usable image even when
       // an older item's thumbnail is missing or unavailable.
@@ -193,15 +199,24 @@ const LazyImage: React.FC<LazyImageProps> = ({ src, thumbSrc, allowOriginalFallb
       {!isLoaded && isVisible && (
         <div className="absolute inset-0 bg-gray-800 animate-pulse" />
       )}
-      {isVisible && currentSrc && (
+      {isVisible && (allowOriginalFallback ? folderImageSource.url : currentSrc) && (
         <img
-          src={currentSrc}
+          src={allowOriginalFallback ? folderImageSource.url : currentSrc}
           crossOrigin="anonymous"
           alt={alt}
           draggable={false}
           className={`w-full h-full object-contain transition-opacity duration-300 ${isLoaded ? 'opacity-100' : 'opacity-0'
             }`}
           onLoad={(event) => {
+            if (allowOriginalFallback) {
+              folderImageSource.onLoad();
+              setIsLoaded(true);
+              if (!folderImageSource.preview) {
+                onLoadedDimensions?.(event.currentTarget.naturalWidth, event.currentTarget.naturalHeight);
+                void onOriginalLoaded?.(event.currentTarget);
+              }
+              return;
+            }
             setIsLoaded(true);
             if (currentSrc === src && onOriginalLoaded) {
               onLoadedDimensions?.(event.currentTarget.naturalWidth, event.currentTarget.naturalHeight);

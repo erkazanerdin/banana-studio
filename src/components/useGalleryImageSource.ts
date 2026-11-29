@@ -14,10 +14,16 @@ const LOAD_TIMEOUT_MS = 20_000;
 
 /** Only reads saved files. Fetching the selected original avoids leaving it in
  * Chrome's delayable <img> queue behind the gallery's thumbnail requests. */
-export function useGalleryImageSource(src: string, fallbackSrc?: string) {
+export function useGalleryImageSource(src: string, fallbackSrc?: string, enabled = true) {
   const [attempt, setAttempt] = useState(0);
-  const key = JSON.stringify([src, fallbackSrc, attempt]);
-  const initial = (): ImageSource => ({ key, url: isStoredImage(src) ? fallbackSrc || '' : src || fallbackSrc || '', loading: Boolean(src), preview: !src && Boolean(fallbackSrc), failed: !src });
+  const key = JSON.stringify([src, fallbackSrc, attempt, enabled]);
+  const initial = (): ImageSource => ({
+    key,
+    url: isStoredImage(src) ? fallbackSrc || '' : src || fallbackSrc || '',
+    loading: Boolean(src),
+    preview: isStoredImage(src) ? Boolean(fallbackSrc) : !src && Boolean(fallbackSrc),
+    failed: !src,
+  });
   const [source, setSource] = useState<ImageSource>(initial);
   const activeKey = useRef(key);
   const stopTimer = useRef<() => void>(() => {});
@@ -33,6 +39,7 @@ export function useGalleryImageSource(src: string, fallbackSrc?: string) {
       setSource({ key, url: fallbackSrc || '', loading: false, preview: Boolean(fallbackSrc), failed: true });
     };
     setSource(initial());
+    if (!enabled) return () => { active = false; controller.abort(); };
     const timer = src ? setTimeout(() => { controller.abort(); fail(); }, LOAD_TIMEOUT_MS) : undefined;
     stopTimer.current = () => clearTimeout(timer);
 
@@ -66,7 +73,7 @@ export function useGalleryImageSource(src: string, fallbackSrc?: string) {
       controller.abort();
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [src, fallbackSrc, key]);
+  }, [src, fallbackSrc, key, enabled]);
 
   const current = source.key === key ? source : initial();
   return {
