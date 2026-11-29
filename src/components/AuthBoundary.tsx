@@ -1,3 +1,4 @@
+import { useLocale } from '../i18n/LocaleProvider';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import type { UserProfile } from '../types';
@@ -12,6 +13,7 @@ type Access = { userId: string; profile: UserProfile | null };
 export function AuthBoundary({ children }: {
   children: (access: Access, onSignOut: () => Promise<void>) => React.ReactNode;
 }) {
+  const { t: __bsT } = useLocale();
   const [access, setAccess] = useState<Access | null>(null);
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState<LoginNotice | null>(null);

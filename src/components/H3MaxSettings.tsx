@@ -1,3 +1,4 @@
+import { useLocale } from '../i18n/LocaleProvider';
 import React, { useEffect, useState } from 'react';
 import { Clock, Film, Wand2, Volume2, Scan } from 'lucide-react';
 import type { GenerationConfig } from '../types';
@@ -34,16 +35,17 @@ export const getH3MaxImageLabel = (config: GenerationConfig, imageId: string): s
 };
 
 export const H3MaxDuration: React.FC<{ config: GenerationConfig; onChange: React.Dispatch<React.SetStateAction<GenerationConfig>> }> = ({ config, onChange }) => {
+  const { t: __bsT } = useLocale();
   const { mode, capabilities, available } = getH3MaxUIState(config);
   if (!available) return null;
   if (!capabilities.duration) {
     const source = mode === 'lip_sync' ? config.referenceAudios?.[0] : config.referenceVideos?.[0];
     const seconds = source?.duration;
-    return <span role="status" aria-label="Output duration" className="flex h-[42px] shrink-0 items-center gap-2 rounded-xl border border-white/[0.07] bg-[#171e28] px-2.5 text-xs text-gray-400" title={mode === 'lip_sync' ? 'Output duration follows the target audio.' : 'Output duration follows the source video.'}><Clock className="h-3.5 w-3.5 text-gray-500" />{typeof seconds === 'number' && Number.isFinite(seconds) && seconds > 0 ? `${Number(seconds.toFixed(2))}s · ` : ''}{mode === 'lip_sync' ? 'From audio' : 'From source'}</span>;
+    return <span role="status" aria-label={__bsT("Output duration")} className="flex h-[42px] shrink-0 items-center gap-2 rounded-xl border border-white/[0.07] bg-[#171e28] px-2.5 text-xs text-gray-400" title={mode === 'lip_sync' ? __bsT("Output duration follows the target audio.") : __bsT("Output duration follows the source video.")}><Clock className="h-3.5 w-3.5 text-gray-500" />{typeof seconds === 'number' && Number.isFinite(seconds) && seconds > 0 ? `${Number(seconds.toFixed(2))}s · ` : __bsT("")}{mode === 'lip_sync' ? __bsT("From audio") : __bsT("From source")}</span>;
   }
   const min = Math.ceil(capabilities.duration.min), max = Math.floor(capabilities.duration.max);
   const options = Array.from({ length: max - min + 1 }, (_, index) => ({ label: `${min + index}s`, value: String(min + index) }));
-  return <Dropdown label={mode === 'extend_video' ? 'Added duration' : 'Duration'} value={String(getH3MaxDurationSeconds(config))} options={options} onSelect={value => {
+  return <Dropdown label={mode === 'extend_video' ? __bsT("Added duration") : __bsT("Duration")} value={String(getH3MaxDurationSeconds(config))} options={options} onSelect={value => {
     if (!options.some(option => option.value === value)) return;
     onChange(previous => ({ ...previous, videoDuration: Number(value) }));
   }} icon={Clock} compact />;
@@ -51,6 +53,7 @@ export const H3MaxDuration: React.FC<{ config: GenerationConfig; onChange: React
 
 /** Edit fractional times locally so an intermediate decimal never resets the input. */
 export const H3MaxTimeControl: React.FC<{ label: string; name: string; value: number; min: number; max: number; onCommit: (value: number) => void }> = ({ label, name, value, min, max, onCommit }) => {
+  const { t: __bsT } = useLocale();
   const [draft, setDraft] = useState(String(value));
   useEffect(() => setDraft(String(value)), [value]);
   const commit = () => {
@@ -63,15 +66,16 @@ export const H3MaxTimeControl: React.FC<{ label: string; name: string; value: nu
 
 /** Model options use the same inline controls as the rest of the generation bar. */
 export const H3MaxSettings: React.FC<{ config: GenerationConfig; onChange: React.Dispatch<React.SetStateAction<GenerationConfig>> }> = ({ config, onChange }) => {
+  const { t: __bsT } = useLocale();
   const { mode, options, available } = getH3MaxUIState(config);
   if (!available) return null;
   const update = (patch: Partial<H3MaxOptions>) => onChange(current => ({ ...current, h3MaxOptions: { ...current.h3MaxOptions, ...patch }, ...(patch.promptExpansionMode ? { videoPromptExpansionMode: patch.promptExpansionMode } : {}) }));
   return <>
-    {['text_to_video', 'image_to_video', 'reference_to_video'].includes(mode) && <Dropdown label="H3 Max prompt expansion" value={options.promptExpansionMode} options={[{ label: 'Balanced prompt', value: 'balanced' }, { label: 'Prompt as written', value: 'disabled' }, { label: 'Quality prompt', value: 'quality' }]} onSelect={value => update({ promptExpansionMode: value })} icon={Wand2} compact />}
-    {mode === 'extend_video' && <Dropdown label="Expand prompt using source video" value={options.enablePromptExpansion ? 'on' : 'off'} options={[{ label: 'Expand prompt', value: 'on' }, { label: 'Prompt as written', value: 'off' }]} onSelect={value => update({ enablePromptExpansion: value === 'on' })} icon={Wand2} compact />}
-    {mode === 'reference_to_video' && options.middleImageId && <H3MaxTimeControl label="Middle" name="H3 Max middle frame time" value={options.middleFrameTime ?? config.videoDuration / 2} min={1 / 24} max={config.videoDuration - 1 / 24} onCommit={middleFrameTime => update({ middleFrameTime })} />}
-    {mode === 'extend_video' && <Dropdown label="H3 Max extend output" value={options.output} options={[{ label: 'Source + continuation', value: 'extended' }, { label: 'Continuation only', value: 'continuation' }]} onSelect={output => update({ output })} icon={Film} compact />}
-    {mode === 'lip_sync' && <Dropdown label="Transcribe target audio" value={options.enableTranscription ? 'on' : 'off'} options={[{ label: 'Transcription off', value: 'off' }, { label: 'Transcription on', value: 'on' }]} onSelect={value => update({ enableTranscription: value === 'on' })} icon={Volume2} compact />}
-    {mode === 'recast' && <Dropdown label="Enhance skin texture and blending" value={options.enhanceRealism ? 'on' : 'off'} options={[{ label: 'Realism off', value: 'off' }, { label: 'Realism on', value: 'on' }]} onSelect={value => update({ enhanceRealism: value === 'on' })} icon={Scan} compact />}
+    {['text_to_video', 'image_to_video', 'reference_to_video'].includes(mode) && <Dropdown label={__bsT("H3 Max prompt expansion")} value={options.promptExpansionMode} options={[{ label: 'Balanced prompt', value: 'balanced' }, { label: 'Prompt as written', value: 'disabled' }, { label: 'Quality prompt', value: 'quality' }]} onSelect={value => update({ promptExpansionMode: value })} icon={Wand2} compact />}
+    {mode === 'extend_video' && <Dropdown label={__bsT("Expand prompt using source video")} value={options.enablePromptExpansion ? 'on' : 'off'} options={[{ label: 'Expand prompt', value: 'on' }, { label: 'Prompt as written', value: 'off' }]} onSelect={value => update({ enablePromptExpansion: value === 'on' })} icon={Wand2} compact />}
+    {mode === 'reference_to_video' && options.middleImageId && <H3MaxTimeControl label={__bsT("Middle")} name="H3 Max middle frame time" value={options.middleFrameTime ?? config.videoDuration / 2} min={1 / 24} max={config.videoDuration - 1 / 24} onCommit={middleFrameTime => update({ middleFrameTime })} />}
+    {mode === 'extend_video' && <Dropdown label={__bsT("H3 Max extend output")} value={options.output} options={[{ label: 'Source + continuation', value: 'extended' }, { label: 'Continuation only', value: 'continuation' }]} onSelect={output => update({ output })} icon={Film} compact />}
+    {mode === 'lip_sync' && <Dropdown label={__bsT("Transcribe target audio")} value={options.enableTranscription ? 'on' : 'off'} options={[{ label: 'Transcription off', value: 'off' }, { label: 'Transcription on', value: 'on' }]} onSelect={value => update({ enableTranscription: value === 'on' })} icon={Volume2} compact />}
+    {mode === 'recast' && <Dropdown label={__bsT("Enhance skin texture and blending")} value={options.enhanceRealism ? 'on' : 'off'} options={[{ label: 'Realism off', value: 'off' }, { label: 'Realism on', value: 'on' }]} onSelect={value => update({ enhanceRealism: value === 'on' })} icon={Scan} compact />}
   </>;
 };

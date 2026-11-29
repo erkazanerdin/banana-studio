@@ -1,3 +1,4 @@
+import { useLocale } from '../i18n/LocaleProvider';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Loader2, Minus, Plus } from 'lucide-react';
 import { useGalleryImageSource } from './useGalleryImageSource';
@@ -10,6 +11,7 @@ export const DetailImage: React.FC<{
   className?: string;
   onClick?: React.MouseEventHandler<HTMLImageElement>;
 }> = ({ src, fallbackSrc, alt, className, onClick }) => {
+  const { t: __bsT } = useLocale();
   const imageSource = useGalleryImageSource(src, fallbackSrc);
   const stageRef = useRef<HTMLDivElement>(null);
   const imageRef = useRef<HTMLImageElement>(null);
@@ -120,7 +122,7 @@ export const DetailImage: React.FC<{
       alt={alt}
       className={className}
       style={{ transform: `translate(${viewport.x}px, ${viewport.y}px) scale(${viewport.zoom})`, userSelect: 'none' }}
-      title="Scroll or +/− to zoom · Drag to pan · 0 or double-click to fit"
+      title={__bsT("Scroll or +/− to zoom · Drag to pan · 0 or double-click to fit")}
       onClick={onClick}
       onLoad={() => { imageSource.onLoad(); updateViewport(viewportRef.current); }}
       onError={imageSource.onError}
@@ -130,21 +132,20 @@ export const DetailImage: React.FC<{
       draggable={false}
     />}
     {imageSource.loading && <div role="status" className="absolute inset-0 flex items-center justify-center gap-2 bg-black/30 text-sm text-white">
-      <Loader2 className="h-5 w-5 animate-spin" /> Loading image…
-    </div>}
+      <Loader2 className="h-5 w-5 animate-spin" /> {__bsT("Loading image…")}</div>}
     {imageSource.failed && <div className="absolute inset-x-3 bottom-3 flex flex-wrap items-center justify-center gap-3 rounded-lg bg-gray-900/95 p-3 text-sm text-gray-300">
-      <span role="alert">{imageSource.preview ? 'Showing preview. Full image could not be loaded.' : 'Image could not be loaded.'}</span>
-      <button type="button" className="rounded-lg bg-violet-600 px-3 py-2 text-white hover:bg-violet-500" onClick={event => { event.stopPropagation(); imageSource.retry(); }}>Retry loading image</button>
+      <span role="alert">{imageSource.preview ? __bsT("Showing preview. Full image could not be loaded.") : __bsT("Image could not be loaded.")}</span>
+      <button type="button" className="rounded-lg bg-violet-600 px-3 py-2 text-white hover:bg-violet-500" onClick={event => { event.stopPropagation(); imageSource.retry(); }}>{__bsT("Retry loading image")}</button>
     </div>}
-    {imageSource.url && <div role="group" aria-label="Image zoom" className="absolute bottom-3 left-3 flex items-center gap-0.5 rounded-full border border-white/15 bg-black/80 p-1 text-white shadow-lg"
+    {imageSource.url && <div role="group" aria-label={__bsT("Image zoom")} className="absolute bottom-3 left-3 flex items-center gap-0.5 rounded-full border border-white/15 bg-black/80 p-1 text-white shadow-lg"
       onClick={event => event.stopPropagation()} onDoubleClick={event => event.stopPropagation()}>
-      <button type="button" aria-label="Zoom image out" title="Zoom out (−)" aria-keyshortcuts="-" disabled={viewport.zoom <= 1 || imageSource.loading}
+      <button type="button" aria-label={__bsT("Zoom image out")} title={__bsT("Zoom out (−)")} aria-keyshortcuts="-" disabled={viewport.zoom <= 1 || imageSource.loading}
         className="grid h-9 w-9 place-items-center rounded-full hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 disabled:opacity-35"
         onClick={() => zoomAt(1 / 1.25)}><Minus className="h-4 w-4" /></button>
-      <button type="button" aria-label="Reset image zoom" aria-description={`${Math.round(viewport.zoom * 100)}% of fitted size`} title="Fit image (0)" aria-keyshortcuts="0"
+      <button type="button" aria-label={__bsT("Reset image zoom")} aria-description={`${Math.round(viewport.zoom * 100)}% of fitted size`} title={__bsT("Fit image (0)")} aria-keyshortcuts="0"
         className="h-9 min-w-14 rounded-full px-2 text-xs font-medium tabular-nums hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400"
-        onClick={fitImage}>{viewport.zoom === 1 ? 'Fit' : `${Math.round(viewport.zoom * 100)}%`}</button>
-      <button type="button" aria-label="Zoom image in" title="Zoom in (+)" disabled={viewport.zoom >= 8 || imageSource.loading}
+        onClick={fitImage}>{viewport.zoom === 1 ? __bsT("Fit") : `${Math.round(viewport.zoom * 100)}%`}</button>
+      <button type="button" aria-label={__bsT("Zoom image in")} title={__bsT("Zoom in (+)")} disabled={viewport.zoom >= 8 || imageSource.loading}
         className="grid h-9 w-9 place-items-center rounded-full hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 disabled:opacity-35"
         onClick={() => zoomAt(1.25)}><Plus className="h-4 w-4" /></button>
     </div>}

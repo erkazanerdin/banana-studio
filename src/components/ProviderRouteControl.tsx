@@ -1,3 +1,4 @@
+import { useLocale } from '../i18n/LocaleProvider';
 import React, { useEffect, useState } from 'react';
 import { MODEL_ROUTES, PROVIDER_LABELS, resolveProvider, type AIProvider, type ProviderAvailability, type ProviderChoice } from '../lib/providers';
 import { getProviderAvailability, getProviderPreferences, saveProviderPreference } from '../services/providerRouting';
@@ -32,6 +33,7 @@ export function useProviderRoute(model: string) {
 }
 
 export function ProviderRouteControl({ model, compact = false, showError = true }: { model:string; compact?:boolean; showError?:boolean }) {
+  const { t: __bsT } = useLocale();
   const route = useProviderRoute(model);
   const [saving,setSaving] = useState(false), [error,setError] = useState('');
   const save = async (value: ProviderChoice) => {
@@ -43,8 +45,7 @@ export function ProviderRouteControl({ model, compact = false, showError = true 
   const options = [{value:'auto',label:`Auto${route.provider && route.choice === 'auto' ? ` · ${PROVIDER_LABELS[route.provider]}` : ''}`},
     ...(MODEL_ROUTES[model] || []).filter(provider => provider !== 'codex' && provider !== 'hermes' || provider === 'codex' && isLocalWorkspace() || provider === 'hermes' && !isLocalWorkspace()).map(provider => ({value:provider,label:`${PROVIDER_LABELS[provider]}${route.available[provider] ? '' : provider === 'codex' ? ' · sign-in needed' : provider === 'hermes' ? ' · admin setup needed' : ' · key needed'}`}))];
   return <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-    {compact ? <><span className="text-gray-500">Provider</span><Dropdown label="Provider" value={route.choice} options={options} onSelect={value => void save(value)} disabled={saving} compact /></> : <label className="flex items-center gap-2 text-gray-400">Provider
-      <select aria-label={`${MODELS[model] || model} provider`} value={route.choice} disabled={saving}
+    {compact ? <><span className="text-gray-500">{__bsT("Provider")}</span><Dropdown label={__bsT("Provider")} value={route.choice} options={options} onSelect={value => void save(value)} disabled={saving} compact /></> : <label className="flex items-center gap-2 text-gray-400">{__bsT("Provider")}<select aria-label={`${MODELS[model] || model} provider`} value={route.choice} disabled={saving}
         className="max-w-full rounded-lg border border-gray-700 bg-gray-900 px-2 py-1.5 text-gray-200 focus:border-violet-400"
         onChange={event => void save(event.target.value as ProviderChoice)}>
         {options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}

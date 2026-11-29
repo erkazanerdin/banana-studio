@@ -1,8 +1,10 @@
+import { useLocale } from '../i18n/LocaleProvider';
 import React, { useEffect, useRef, useState } from 'react';
 import type { GeneratedMedia } from '../types';
 import { folderPreviewSourceKey, selectFolderPreviewTiles, type FolderPreviewSource } from './folderPreviews';
 
 export const FolderPreview: React.FC<{ media: GeneratedMedia[] }> = ({ media }) => {
+  const { t: __bsT } = useLocale();
   const [failedSources, setFailedSources] = useState<Set<string>>(() => new Set());
   const tiles = selectFolderPreviewTiles(media, failedSources);
   if (!tiles.length) return null;
@@ -24,6 +26,7 @@ export const FolderPreview: React.FC<{ media: GeneratedMedia[] }> = ({ media }) 
 const PreviewTile: React.FC<{
   source: FolderPreviewSource; className: string; onError: () => void;
 }> = ({ source, className, onError }) => {
+  const { t: __bsT } = useLocale();
   const container = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
   const [loaded, setLoaded] = useState(false);
@@ -46,7 +49,7 @@ const PreviewTile: React.FC<{
   return <div ref={container} className={`relative min-h-0 min-w-0 overflow-hidden bg-white/[0.04] ${className}`}>
     {!loaded && <div aria-hidden="true" className="absolute inset-0 animate-pulse bg-gray-800/70" />}
     {visible && (source.kind === 'image'
-      ? <img src={source.src} alt="" draggable={false} decoding="async" className={assetClass} onLoad={() => setLoaded(true)} onError={onError} />
+      ? <img src={source.src} alt={__bsT("")} draggable={false} decoding="async" className={assetClass} onLoad={() => setLoaded(true)} onError={onError} />
       : <video src={`${source.src.split('#')[0]}#t=0.1`} muted playsInline preload="auto" draggable={false} className={assetClass}
         onLoadedMetadata={event => {
           const video = event.currentTarget;

@@ -1,3 +1,4 @@
+import { useLocale } from '../i18n/LocaleProvider';
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { Check, Pencil, Plus, RotateCcw, Scan, Trash2, X } from 'lucide-react';
 import type { ReferenceImage } from '../types';
@@ -25,6 +26,7 @@ const actionClass = 'grid h-9 w-9 place-items-center rounded-lg text-gray-500 tr
 
 /** The same selection surface is used in the gallery and the reference editor. */
 export const ImageEditCanvas: React.FC<ImageEditCanvasProps> = ({ source, region, onChange, onCanvasLoad, maxHeight = 'min(58vh, 640px)', imageClassName = '' }) => {
+  const { t: __bsT } = useLocale();
   const imageSrc = /^(?:data:|blob:|https?:\/\/|\/)/i.test(source.data) ? source.data : `data:${source.mimeType || 'image/png'};base64,${source.data}`;
   const [tool, setTool] = useState<'mask' | 'rectangle'>('mask');
   const [draft, setDraft] = useState<ImageEditPoint[] | undefined>();
@@ -140,20 +142,20 @@ export const ImageEditCanvas: React.FC<ImageEditCanvasProps> = ({ source, region
 
   return <div className="min-w-0 space-y-2">
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <div role="group" aria-label="Selection tools" className="flex items-center rounded-xl border border-white/[0.07] bg-[#171e28] p-1">
-        <button type="button" aria-pressed={tool === 'mask'} className={toolClass(tool === 'mask')} onClick={() => { cancelGesture(); setTool('mask'); }} title="Draw a filled mask"><Pencil className="h-3.5 w-3.5" /><span>Mask</span></button>
-        <button type="button" aria-pressed={tool === 'rectangle'} className={toolClass(tool === 'rectangle')} onClick={() => { cancelGesture(); setTool('rectangle'); }} title="Select a rectangle"><Scan className="h-3.5 w-3.5" /><span>Rectangle</span></button>
+      <div role="group" aria-label={__bsT("Selection tools")} className="flex items-center rounded-xl border border-white/[0.07] bg-[#171e28] p-1">
+        <button type="button" aria-pressed={tool === 'mask'} className={toolClass(tool === 'mask')} onClick={() => { cancelGesture(); setTool('mask'); }} title={__bsT("Draw a filled mask")}><Pencil className="h-3.5 w-3.5" /><span>{__bsT("Mask")}</span></button>
+        <button type="button" aria-pressed={tool === 'rectangle'} className={toolClass(tool === 'rectangle')} onClick={() => { cancelGesture(); setTool('rectangle'); }} title={__bsT("Select a rectangle")}><Scan className="h-3.5 w-3.5" /><span>{__bsT("Rectangle")}</span></button>
         <span className="mx-1 h-4 w-px bg-white/[0.08]" />
-        <button type="button" aria-label="Undo selection" title="Undo selection (⌘/Ctrl Z)" disabled={!canUndo} onClick={undo} className={actionClass}><RotateCcw className="h-3.5 w-3.5" /></button>
-        <button type="button" aria-label="Clear selection" title="Clear all layers" disabled={!region && !draft} onClick={() => { cancelGesture(); if (region) saveLayers([]); }} className={actionClass}><Trash2 className="h-3.5 w-3.5" /></button>
+        <button type="button" aria-label={__bsT("Undo selection")} title={__bsT("Undo selection (⌘/Ctrl Z)")} disabled={!canUndo} onClick={undo} className={actionClass}><RotateCcw className="h-3.5 w-3.5" /></button>
+        <button type="button" aria-label={__bsT("Clear selection")} title={__bsT("Clear all layers")} disabled={!region && !draft} onClick={() => { cancelGesture(); if (region) saveLayers([]); }} className={actionClass}><Trash2 className="h-3.5 w-3.5" /></button>
       </div>
       <span className={`flex items-center gap-1.5 text-[11px] ${selected ? 'text-lime-300/80' : 'text-gray-500'}`} aria-live="polite">
-        {selected ? <><Check className="h-3 w-3" /> {layers.length === 1 ? 'Area selected' : `${layers.length} areas selected`}</> : tool === 'mask' ? 'Draw around the area to edit' : 'Drag to select an area'}
+        {selected ? <><Check className="h-3 w-3" /> {layers.length === 1 ? __bsT("Area selected") : `${layers.length} areas selected`}</> : tool === 'mask' ? __bsT("Draw around the area to edit") : __bsT("Drag to select an area")}
       </span>
     </div>
-    <p id={instructionsId} className="sr-only">Draw around the object and release to fill the mask. Hold Shift while drawing to add another layer. Add layer also keeps previous selections. A normal drawing replaces the selected layer. Everything outside all layers stays unchanged. Keyboard: Enter creates a central rectangle in a new layer; arrow keys move the selected rectangle, Shift and arrow keys resize it. Control or Command Z undoes; Delete removes the selected layer; Escape cancels a stroke.</p>
+    <p id={instructionsId} className="sr-only">{__bsT("Draw around the object and release to fill the mask. Hold Shift while drawing to add another layer. Add layer also keeps previous selections. A normal drawing replaces the selected layer. Everything outside all layers stays unchanged. Keyboard: Enter creates a central rectangle in a new layer; arrow keys move the selected rectangle, Shift and arrow keys resize it. Control or Command Z undoes; Delete removes the selected layer; Escape cancels a stroke.")}</p>
     <div className="flex justify-center" data-edit-image-center>
-      <div role="group" aria-label="Edit mask canvas" aria-describedby={instructionsId} tabIndex={0}
+      <div role="group" aria-label={__bsT("Edit mask canvas")} aria-describedby={instructionsId} tabIndex={0}
         data-edit-image-frame
         className="relative w-fit max-w-full touch-none select-none overflow-hidden rounded-2xl bg-black/30 outline-none ring-1 ring-inset ring-white/[0.06] focus-visible:ring-2 focus-visible:ring-lime-400/50"
         style={{ cursor: canvas && !loadError ? 'crosshair' : 'default' }}
@@ -203,7 +205,7 @@ export const ImageEditCanvas: React.FC<ImageEditCanvasProps> = ({ source, region
           }
           saveLayers(layers.map(layer => layer.id === next.id ? next : layer), next.id);
         }}>
-        <img key={imageSrc} ref={image} src={imageSrc} alt="Image to edit" draggable={false}
+        <img key={imageSrc} ref={image} src={imageSrc} alt={__bsT("Image to edit")} draggable={false}
           className={`block h-auto max-w-full object-contain ${imageClassName}`} style={{ maxHeight: maxHeight ?? undefined }}
           onLoad={event => {
             const next = { width: event.currentTarget.naturalWidth, height: event.currentTarget.naturalHeight };
@@ -224,13 +226,13 @@ export const ImageEditCanvas: React.FC<ImageEditCanvasProps> = ({ source, region
         </svg>}
       </div>
     </div>
-    {loadError ? <p role="alert" className="text-xs text-red-300">This image could not be loaded. Reopen it to try again.</p>
-      : <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[10px] text-gray-500"><span>Only the selected areas change.</span>{canvas && <span>{canvas.width} × {canvas.height}</span>}</div>}
+    {loadError ? <p role="alert" className="text-xs text-red-300">{__bsT("This image could not be loaded. Reopen it to try again.")}</p>
+      : <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[10px] text-gray-500"><span>{__bsT("Only the selected areas change.")}</span>{canvas && <span>{canvas.width} × {canvas.height}</span>}</div>}
     <p className={`px-1 text-[10px] ${layerLimitReached ? 'text-amber-300' : 'text-gray-500'}`} role={layerLimitReached ? 'status' : undefined}>
-      {layerLimitReached ? `Up to ${MAX_EDIT_LAYERS} layers. Remove one to add another.` : appendArmed ? 'Draw to add a new layer.' : 'Shift + draw adds a layer. Select a layer to redraw it.'}
+      {layerLimitReached ? `Up to ${MAX_EDIT_LAYERS} layers. Remove one to add another.` : appendArmed ? __bsT("Draw to add a new layer.") : __bsT("Shift + draw adds a layer. Select a layer to redraw it.")}
     </p>
     <div className="flex min-w-0 items-center gap-2 rounded-xl border border-white/[0.06] bg-black/15 p-1.5" data-edit-layer-strip>
-      <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto" role="list" aria-label="Edit layers">
+      <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto" role="list" aria-label={__bsT("Edit layers")}>
         {layers.map((layer, index) => {
           const active = layer.id === activeLayer?.id;
           const label = `${layer.tool === 'mask' ? 'Mask' : 'Rectangle'} ${index + 1}`;
@@ -240,9 +242,9 @@ export const ImageEditCanvas: React.FC<ImageEditCanvasProps> = ({ source, region
             <button type="button" aria-label={`Remove ${label} layer`} className="grid h-7 w-6 place-items-center rounded-r-lg text-gray-500 hover:text-red-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-400/50" onClick={() => removeLayer(layer.id)}><X className="h-3 w-3" /></button>
           </div>;
         })}
-        {!layers.length && <span className="whitespace-nowrap px-2 text-[11px] text-gray-500">No layers yet</span>}
+        {!layers.length && <span className="whitespace-nowrap px-2 text-[11px] text-gray-500">{__bsT("No layers yet")}</span>}
       </div>
-      <button type="button" aria-label="Add edit layer" aria-pressed={appendArmed} disabled={layers.length >= MAX_EDIT_LAYERS} onClick={() => { cancelGesture(); setActiveId(undefined); setAppendArmed(true); setLayerLimitReached(false); }} className={`flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-[11px] font-medium transition-colors disabled:opacity-35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-400/50 ${appendArmed ? 'bg-lime-400/10 text-lime-300' : 'text-gray-400 hover:bg-white/5 hover:text-white'}`}><Plus className="h-3.5 w-3.5" />Add layer</button>
+      <button type="button" aria-label={__bsT("Add edit layer")} aria-pressed={appendArmed} disabled={layers.length >= MAX_EDIT_LAYERS} onClick={() => { cancelGesture(); setActiveId(undefined); setAppendArmed(true); setLayerLimitReached(false); }} className={`flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-[11px] font-medium transition-colors disabled:opacity-35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-400/50 ${appendArmed ? 'bg-lime-400/10 text-lime-300' : 'text-gray-400 hover:bg-white/5 hover:text-white'}`}><Plus className="h-3.5 w-3.5" />{__bsT("Add layer")}</button>
     </div>
   </div>;
 };

@@ -1,3 +1,4 @@
+import { useLocale } from '../i18n/LocaleProvider';
 import React, { useEffect, useState } from 'react';
 import { X, CheckCircle, AlertCircle, AlertTriangle, Info, Loader2 } from 'lucide-react';
 
@@ -18,6 +19,7 @@ interface ToastItemProps {
 }
 
 const ToastItem: React.FC<ToastItemProps> = ({ toast, onDismiss }) => {
+  const { t: __bsT } = useLocale();
   const [isExiting, setIsExiting] = useState(false);
 
   useEffect(() => {
@@ -74,7 +76,7 @@ const ToastItem: React.FC<ToastItemProps> = ({ toast, onDismiss }) => {
         {toast.type === 'loading' && typeof toast.progress === 'number' && (
           <div className="mt-3">
             <div className="flex justify-between text-[10px] text-gray-500 mb-1">
-              <span>Progress</span>
+              <span>{__bsT("Progress")}</span>
               <span>{Math.round(toast.progress)}%</span>
             </div>
             <div className="h-1.5 bg-gray-800 rounded-full overflow-hidden">
@@ -109,6 +111,7 @@ interface ToastContainerProps {
 }
 
 export const ToastContainer: React.FC<ToastContainerProps> = ({ toasts, onDismiss, onDismissAll }) => {
+  const { t: __bsT } = useLocale();
   const [isMinimized, setIsMinimized] = useState(false);
   
   if (toasts.length === 0) return null;
@@ -125,11 +128,11 @@ export const ToastContainer: React.FC<ToastContainerProps> = ({ toasts, onDismis
           <div className="flex items-center gap-2">
             <span className="text-xs font-medium text-gray-400">
               {loadingCount > 0 && (
-                <span className="text-violet-400">{loadingCount} generating</span>
+                <span className="text-violet-400">{loadingCount} {__bsT("generating")}</span>
               )}
               {loadingCount > 0 && otherCount > 0 && <span className="mx-1">•</span>}
               {otherCount > 0 && (
-                <span>{otherCount} notification{otherCount > 1 ? 's' : ''}</span>
+                <span>{otherCount} {__bsT("notification")}{otherCount > 1 ? __bsT("s") : __bsT("")}</span>
               )}
             </span>
           </div>
@@ -138,15 +141,14 @@ export const ToastContainer: React.FC<ToastContainerProps> = ({ toasts, onDismis
               onClick={() => setIsMinimized(!isMinimized)}
               className="px-2 py-1 text-[10px] font-medium text-gray-400 hover:text-white hover:bg-gray-800 rounded-lg transition-colors"
             >
-              {isMinimized ? 'Expand' : 'Minimize'}
+              {isMinimized ? __bsT("Expand") : __bsT("Minimize")}
             </button>
             {onDismissAll && (
               <button
                 onClick={onDismissAll}
                 className="px-2 py-1 text-[10px] font-medium text-gray-400 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors"
               >
-                Dismiss All
-              </button>
+                {__bsT("Dismiss All")}</button>
             )}
           </div>
         </div>
@@ -167,8 +169,7 @@ export const ToastContainer: React.FC<ToastContainerProps> = ({ toasts, onDismis
           <div className="flex items-center gap-3">
             <Loader2 className="w-4 h-4 text-violet-400 animate-spin" />
             <span className="text-sm text-gray-300">
-              Generating {loadingCount * 2} images...
-            </span>
+              {__bsT("Generating") + " "}{loadingCount * 2} {__bsT("images...")}</span>
           </div>
         </div>
       )}

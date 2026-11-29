@@ -1,3 +1,4 @@
+import { useLocale } from '../i18n/LocaleProvider';
 import React, { useEffect, useRef, useState } from 'react';
 import { Columns2 } from 'lucide-react';
 import type { GeneratedMedia } from '../types';
@@ -14,6 +15,7 @@ export interface OriginalImageProps {
   clipPath?: string; statusIndex?: number;
 }
 export const OriginalImage: React.FC<OriginalImageProps> = ({ media, active, viewport, onDimensions, refreshSource, clipPath, statusIndex = 0 }) => {
+  const { t: __bsT } = useLocale();
   const [source, setSource] = useState(media.url);
   const [attempt, setAttempt] = useState(0);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -37,7 +39,7 @@ export const OriginalImage: React.FC<OriginalImageProps> = ({ media, active, vie
   return <>
     <div className="cmp-layer" data-compare-image={media.id} data-zoom={viewport.zoom} data-pan-x={viewport.x} data-pan-y={viewport.y} style={{ clipPath }}>
     <div className="cmp-transform" style={{ transform: `translate(${viewport.x * 100}%, ${viewport.y * 100}%) scale(${viewport.zoom})` }}>
-      {preview && status !== 'ready' && <img src={media.thumbnailUrl} alt="" draggable={false} loading="lazy" onError={() => setPreviewFailed(true)} />}
+      {preview && status !== 'ready' && <img src={media.thumbnailUrl} alt={__bsT("")} draggable={false} loading="lazy" onError={() => setPreviewFailed(true)} />}
       {active && <img key={`${source}:${attempt}`} src={source} alt={media.prompt || 'Generated image'} draggable={false}
         style={{ opacity: status === 'ready' ? 1 : 0 }}
         onLoad={event => { setStatus('ready'); onDimensions(media.id, { width: event.currentTarget.naturalWidth, height: event.currentTarget.naturalHeight, source: event.currentTarget.currentSrc }); }}
@@ -45,8 +47,8 @@ export const OriginalImage: React.FC<OriginalImageProps> = ({ media, active, vie
     </div>
     </div>
     {active && status !== 'ready' && <div className="cmp-stage-status" style={{ bottom: 8 + statusIndex * 36 }}><span className="cmp-status" data-error={status === 'error'} role="status">
-      {status === 'loading' ? 'Loading original…' : preview ? 'Low-resolution preview · original unavailable' : 'Image unavailable'}
-      {status === 'error' && <button type="button" disabled={retrying} onPointerDown={event => event.stopPropagation()} onClick={() => void retry()}>{retrying ? 'Retrying…' : 'Retry'}</button>}
+      {status === 'loading' ? __bsT("Loading original…") : preview ? __bsT("Low-resolution preview · original unavailable") : __bsT("Image unavailable")}
+      {status === 'error' && <button type="button" disabled={retrying} onPointerDown={event => event.stopPropagation()} onClick={() => void retry()}>{retrying ? __bsT("Retrying…") : __bsT("Retry")}</button>}
     </span></div>}
   </>;
 };
@@ -61,6 +63,7 @@ export interface CompareStageProps {
 }
 
 export function CompareStage({ media, ratio, viewport, setViewport, viewports, onActivate, canvasLabel, scrollAxis = 'y', view = 'gallery', split = 50, setSplit, onDimensions, refreshSource, revealLabel = 'Reveal image B', revealValueText }: CompareStageProps) {
+  const { t: __bsT } = useLocale();
   const container = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });

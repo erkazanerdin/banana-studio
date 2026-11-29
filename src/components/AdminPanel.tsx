@@ -1,3 +1,4 @@
+import { useLocale } from '../i18n/LocaleProvider';
 import { submitOnEnter } from './submitOnEnter';
 import { H3_MAX_MODE_OPTIONS } from '../lib/video/h3Max';
 import { H3_MAX_OUTPUT_RATES } from '../lib/video/h3MaxPricing';
@@ -31,6 +32,7 @@ interface AdminPanelProps {
 }
 
 export const AdminPanel: React.FC<AdminPanelProps> = ({ isOpen, onClose, onViewUserGallery, onBillingReconciled }) => {
+  const { t: __bsT } = useLocale();
   const billingReconciledRef = useRef(onBillingReconciled);
   billingReconciledRef.current = onBillingReconciled;
   const [activeTab, setActiveTab] = useState<AdminTab>('usage');
@@ -196,8 +198,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ isOpen, onClose, onViewU
               <BarChart3 className="w-5 h-5 text-violet-400" />
             </div>
             <div className="min-w-0">
-              <h2 id="admin-dashboard-title" className="text-base sm:text-lg font-bold text-white">Admin Dashboard</h2>
-              <p className="text-[11px] sm:text-xs text-gray-500">Usage reports and access control</p>
+              <h2 id="admin-dashboard-title" className="text-base sm:text-lg font-bold text-white">{__bsT("Admin Dashboard")}</h2>
+              <p className="text-[11px] sm:text-xs text-gray-500">{__bsT("Usage reports and access control")}</p>
             </div>
           </div>
           <div className="flex shrink-0 items-center sm:gap-2">
@@ -205,15 +207,15 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ isOpen, onClose, onViewU
               onClick={loadData}
               disabled={isLoading}
               className="flex h-11 w-11 items-center justify-center text-gray-400 hover:text-white hover:bg-gray-800 rounded-lg transition-colors"
-              aria-label="Refresh admin data"
-              title="Refresh"
+              aria-label={__bsT("Refresh admin data")}
+              title={__bsT("Refresh")}
             >
               <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />
             </button>
             <button
               onClick={onClose}
               className="flex h-11 w-11 items-center justify-center text-gray-400 hover:text-white hover:bg-gray-800 rounded-lg transition-colors"
-              aria-label="Close admin dashboard"
+              aria-label={__bsT("Close admin dashboard")}
             >
               <X className="w-5 h-5" />
             </button>
@@ -221,7 +223,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ isOpen, onClose, onViewU
         </div>
 
         {/* Tabs */}
-        <div className="grid grid-cols-3 sm:flex shrink-0 border-b border-gray-800 px-2 sm:px-6" aria-label="Admin sections">
+        <div className="grid grid-cols-3 sm:flex shrink-0 border-b border-gray-800 px-2 sm:px-6" aria-label={__bsT("Admin sections")}>
           <button
             onClick={() => setActiveTab('usage')}
             aria-pressed={activeTab === 'usage'}
@@ -233,7 +235,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ isOpen, onClose, onViewU
           >
             <span className="flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap">
               <BarChart3 className="w-4 h-4 shrink-0" />
-              <span className="sm:hidden">Usage</span><span className="hidden sm:inline">Usage & Costs</span>
+              <span className="sm:hidden">{__bsT("Usage")}</span><span className="hidden sm:inline">{__bsT("Usage & Costs")}</span>
             </span>
           </button>
           <button
@@ -247,7 +249,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ isOpen, onClose, onViewU
           >
             <span className="flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap">
               <ShieldCheck className="w-4 h-4 shrink-0" />
-              <span className="sm:hidden">Access</span><span className="hidden sm:inline">Authorized Users</span>
+              <span className="sm:hidden">{__bsT("Access")}</span><span className="hidden sm:inline">{__bsT("Authorized Users")}</span>
               <span className="hidden sm:inline text-[10px] bg-gray-800 text-gray-400 px-1.5 py-0.5 rounded-full font-bold">
                 {authorizedEmails.length || '—'}
               </span>
@@ -264,8 +266,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ isOpen, onClose, onViewU
           >
             <span className="flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap">
               <Settings className="w-4 h-4 shrink-0" />
-              Settings
-            </span>
+              {__bsT("Settings")}</span>
           </button>
         </div>
 
@@ -273,12 +274,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ isOpen, onClose, onViewU
         {activeTab === 'usage' && <AdminUsageFilter period={usagePeriod} range={usageRange} onChange={setUsagePeriod} />}
         {isLoading ? (
           <div role="status" className="flex-1 flex items-center justify-center gap-3 p-12 text-sm text-gray-400">
-            <Loader2 className="w-8 h-8 text-violet-400 animate-spin" /> Loading {activeTab === 'usage' ? 'usage' : 'users'}…
+            <Loader2 className="w-8 h-8 text-violet-400 animate-spin" /> {__bsT("Loading") + " "}{activeTab === 'usage' ? __bsT("usage") : __bsT("users")}…
           </div>
         ) : activeTab === 'usage' && usageError ? (
           <div className="p-4 sm:p-6">
             <p role="alert" className="text-sm text-amber-300">{usageError}</p>
-            <button onClick={loadData} className="mt-3 min-h-11 rounded-lg bg-gray-800 px-4 text-sm text-white hover:bg-gray-700">Retry usage</button>
+            <button onClick={loadData} className="mt-3 min-h-11 rounded-lg bg-gray-800 px-4 text-sm text-white hover:bg-gray-700">{__bsT("Retry usage")}</button>
           </div>
         ) : activeTab === 'usage' ? (
           <>
@@ -286,35 +287,35 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ isOpen, onClose, onViewU
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3 p-4 sm:p-6 border-b border-gray-800">
               <SummaryCard
                 icon={ImageIcon}
-                label="Images"
+                label={__bsT("Images")}
                 value={`${totalImages.toLocaleString()} · $${totalImageCost.toFixed(2)}`}
                 subtitle="App logged · all image models"
                 color="green"
               />
               <SummaryCard
                 icon={Video}
-                label="Videos"
+                label={__bsT("Videos")}
                 value={`${totalVideos.toLocaleString()} · $${totalVideoCost.toFixed(2)}`}
                 subtitle="App logged · all video models"
                 color="amber"
               />
-              <SummaryCard icon={Wand2} label="Text tasks" value={`${totalEnhances.toLocaleString()} · $${totalEnhanceCost.toFixed(2)}`} subtitle="Enhance · brainstorm · variation" color="violet" />
+              <SummaryCard icon={Wand2} label={__bsT("Text tasks")} value={`${totalEnhances.toLocaleString()} · $${totalEnhanceCost.toFixed(2)}`} subtitle="Enhance · brainstorm · variation" color="violet" />
               <SummaryCard
                 icon={DollarSign}
-                label="App logged cost"
+                label={__bsT("App logged cost")}
                 value={`$${totalCost.toFixed(2)}`}
                 subtitle={unknownCostRequests > 0 ? `${unknownCostRequests.toLocaleString()} requests have unknown cost` : 'Recorded charges and estimates'}
                 color="green"
               />
             </div>
 
-            {isProviderLoading ? <p role="status" className="px-4 pt-4 text-xs text-gray-400 sm:px-6">Loading provider account reports…</p>
+            {isProviderLoading ? <p role="status" className="px-4 pt-4 text-xs text-gray-400 sm:px-6">{__bsT("Loading provider account reports…")}</p>
               : <AdminProviderUsage usage={providerUsage} />}
 
             {/* Reset Bar */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-4 sm:px-6 py-3 border-b border-gray-800 bg-gray-900/30">
               <div className="min-w-0">
-                <p className="text-[11px] leading-relaxed text-gray-500">User totals come from app logs. Provider spend without a saved user/task link cannot be attributed retroactively. Resetting app logs does not reset provider billing.</p>
+                <p className="text-[11px] leading-relaxed text-gray-500">{__bsT("User totals come from app logs. Provider spend without a saved user/task link cannot be attributed retroactively. Resetting app logs does not reset provider billing.")}</p>
               </div>
               <button
                 onClick={async () => {
@@ -334,17 +335,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ isOpen, onClose, onViewU
                 className="flex shrink-0 self-start sm:self-auto min-h-11 items-center gap-1.5 px-3 py-2 text-xs font-medium text-red-400 hover:text-red-300 hover:bg-red-500/10 rounded-lg transition-colors"
               >
                 {isResetting ? <Loader2 className="w-3 h-3 animate-spin" /> : <Trash2 className="w-3 h-3" />}
-                Reset All Usage
-              </button>
+                {__bsT("Reset All Usage")}</button>
             </div>
 
             {/* Users Table */}
             <div className="p-4 sm:p-6">
-              <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-gray-400">Users · {totalUsers}</h3>
-              <p className="mb-4 text-[11px] leading-relaxed text-gray-500">App logs for currently authorized users in the selected period. Logged USD includes recorded provider charges and estimates; missing costs are unknown. Counts reflect logged requests, not verified successful outputs.</p>
-              {totalUsers > 0 && userSummaries.every(user => !user.model_usage?.length) && <p role="status" className="mb-4 rounded-lg border border-gray-800 p-3 text-sm text-gray-400">No usage logged in this time range. Authorized users are shown below with zero usage.</p>}
+              <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-gray-400">{__bsT("Users ·") + " "}{totalUsers}</h3>
+              <p className="mb-4 text-[11px] leading-relaxed text-gray-500">{__bsT("App logs for currently authorized users in the selected period. Logged USD includes recorded provider charges and estimates; missing costs are unknown. Counts reflect logged requests, not verified successful outputs.")}</p>
+              {totalUsers > 0 && userSummaries.every(user => !user.model_usage?.length) && <p role="status" className="mb-4 rounded-lg border border-gray-800 p-3 text-sm text-gray-400">{__bsT("No usage logged in this time range. Authorized users are shown below with zero usage.")}</p>}
               <div className="space-y-3 md:hidden">
-                {userSummaries.length === 0 ? <p className="py-8 text-center text-sm text-gray-500">No users yet</p> : userSummaries.map(user => (
+                {userSummaries.length === 0 ? <p className="py-8 text-center text-sm text-gray-500">{__bsT("No users yet")}</p> : userSummaries.map(user => (
                   <div key={user.user_id} className="w-full min-w-0 rounded-xl border border-gray-800 bg-gray-900/40 p-4">
                     <button onClick={() => onViewUserGallery(user)} aria-label={`Open ${user.display_name || user.email}'s gallery`} className="flex w-full items-start gap-3 rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400">
                       <UserAvatar user={user} />
@@ -355,15 +355,15 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ isOpen, onClose, onViewU
                       <ExternalLink className="mt-1 h-4 w-4 shrink-0 text-violet-400" />
                     </button>
                     <div className="mt-4 grid grid-cols-3 gap-2">
-                      <UserMetric label="Images" count={user.total_images} cost={user.image_cost} />
-                      <UserMetric label="Videos" count={user.total_videos} cost={user.video_cost} />
-                      <UserMetric label="Text tasks" count={user.total_enhances} cost={user.enhance_cost} />
+                      <UserMetric label={__bsT("Images")} count={user.total_images} cost={user.image_cost} />
+                      <UserMetric label={__bsT("Videos")} count={user.total_videos} cost={user.video_cost} />
+                      <UserMetric label={__bsT("Text tasks")} count={user.total_enhances} cost={user.enhance_cost} />
                     </div>
                     <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-gray-800 pt-3">
                       <button onClick={() => toggleUserModels(user.user_id)} aria-expanded={expandedUsers.has(user.user_id)} aria-controls={`user-models-mobile-${user.user_id}`} className="flex min-h-11 items-center gap-1 text-xs font-medium text-violet-400">
-                        Models ({user.model_usage?.length || 0})<ChevronDown className={`h-3.5 w-3.5 transition-transform ${expandedUsers.has(user.user_id) ? 'rotate-180' : ''}`} />
+                        {__bsT("Models (")}{user.model_usage?.length || 0})<ChevronDown className={`h-3.5 w-3.5 transition-transform ${expandedUsers.has(user.user_id) ? 'rotate-180' : ''}`} />
                       </button>
-                      <div className="text-right"><span className="text-sm font-mono text-green-400">${user.total_cost.toFixed(2)}</span>{(user.unknown_cost_requests || 0) > 0 && <span className="block text-[10px] text-amber-300">+ {user.unknown_cost_requests} unknown cost</span>}</div>
+                      <div className="text-right"><span className="text-sm font-mono text-green-400">${user.total_cost.toFixed(2)}</span>{(user.unknown_cost_requests || 0) > 0 && <span className="block text-[10px] text-amber-300">+ {user.unknown_cost_requests} {__bsT("unknown cost")}</span>}</div>
                     </div>
                     {expandedUsers.has(user.user_id) && <div id={`user-models-mobile-${user.user_id}`} className="mt-3 border-t border-gray-800 pt-3"><AdminModelUsage rows={user.model_usage || []} label={`${user.display_name || user.email} model usage`} /></div>}
                   </div>
@@ -372,19 +372,18 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ isOpen, onClose, onViewU
               <table className="hidden md:table w-full table-fixed">
                 <thead>
                   <tr className="text-left text-xs text-gray-500 uppercase tracking-wider border-b border-gray-800">
-                    <th className="w-[42%] pb-3 pl-2">User</th>
-                    <th className="pb-3 text-right">Images</th>
-                    <th className="pb-3 text-right">Videos</th>
-                    <th className="pb-3 text-right">Text tasks</th>
-                    <th className="pb-3 text-right pr-2">Logged Cost</th>
+                    <th className="w-[42%] pb-3 pl-2">{__bsT("User")}</th>
+                    <th className="pb-3 text-right">{__bsT("Images")}</th>
+                    <th className="pb-3 text-right">{__bsT("Videos")}</th>
+                    <th className="pb-3 text-right">{__bsT("Text tasks")}</th>
+                    <th className="pb-3 text-right pr-2">{__bsT("Logged Cost")}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {userSummaries.length === 0 ? (
                     <tr>
                       <td colSpan={5} className="text-center py-12 text-gray-500">
-                        No users yet
-                      </td>
+                        {__bsT("No users yet")}</td>
                     </tr>
                   ) : (
                     userSummaries.map(user => (
@@ -399,7 +398,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ isOpen, onClose, onViewU
                               <p className="break-words text-sm font-medium text-white">{user.display_name || 'Unknown'}</p>
                               <p className="break-all text-xs text-gray-500">{user.email}</p>
                               <span className="mt-0.5 inline-flex items-center gap-1 text-[10px] font-medium text-violet-400">
-                                Open gallery <ExternalLink className="w-2.5 h-2.5" />
+                                {__bsT("Open gallery") + " "}<ExternalLink className="w-2.5 h-2.5" />
                               </span>
                             </div>
                           </button>
@@ -418,9 +417,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ isOpen, onClose, onViewU
                         </td>
                         <td className="py-3 text-right pr-2">
                           <span className="text-sm font-mono text-green-400">${user.total_cost.toFixed(2)}</span>
-                          {(user.unknown_cost_requests || 0) > 0 && <span className="mt-0.5 block text-[10px] text-amber-300">+ {user.unknown_cost_requests} unknown cost</span>}
+                          {(user.unknown_cost_requests || 0) > 0 && <span className="mt-0.5 block text-[10px] text-amber-300">+ {user.unknown_cost_requests} {__bsT("unknown cost")}</span>}
                           <button onClick={() => toggleUserModels(user.user_id)} aria-expanded={expandedUsers.has(user.user_id)} aria-controls={`user-models-desktop-${user.user_id}`} className="ml-auto mt-1 flex min-h-8 items-center gap-1 text-[10px] font-medium text-violet-400">
-                            Models ({user.model_usage?.length || 0})<ChevronDown className={`h-3 w-3 transition-transform ${expandedUsers.has(user.user_id) ? 'rotate-180' : ''}`} />
+                            {__bsT("Models (")}{user.model_usage?.length || 0})<ChevronDown className={`h-3 w-3 transition-transform ${expandedUsers.has(user.user_id) ? 'rotate-180' : ''}`} />
                           </button>
                         </td>
                       </tr>
@@ -437,8 +436,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ isOpen, onClose, onViewU
           <div className="p-4 sm:p-6">
             <div className="mb-6">
               <p className="text-sm text-gray-400 mb-4">
-                Only users whose email appears below can sign in. Add emails to grant access.
-              </p>
+                {__bsT("Only users whose email appears below can sign in. Add emails to grant access.")}</p>
 
               {/* Add email input */}
               <div className="flex gap-2">
@@ -446,13 +444,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ isOpen, onClose, onViewU
                   <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
                   <input
                     type="email"
-                    aria-label="Email to authorize"
+                    aria-label={__bsT("Email to authorize")}
                     autoCapitalize="none"
                     autoCorrect="off"
                     value={newEmail}
                     onChange={e => { setNewEmail(e.target.value); setAccessError(null); }}
                     onKeyDown={submitOnEnter(handleAddEmail)}
-                    placeholder="user@example.com"
+                    placeholder={__bsT("user@example.com")}
                     className="w-full bg-gray-900/50 border border-gray-700 rounded-lg pl-10 pr-3 py-2.5 text-base sm:text-sm text-white placeholder-gray-600 focus:outline-none focus:border-violet-500 focus:ring-1 focus:ring-violet-500/30 transition-colors"
                   />
                 </div>
@@ -466,8 +464,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ isOpen, onClose, onViewU
                   ) : (
                     <Plus className="w-4 h-4" />
                   )}
-                  Add
-                </button>
+                  {__bsT("Add")}</button>
               </div>
 
               {accessError && (
@@ -479,8 +476,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ isOpen, onClose, onViewU
             <div className="space-y-1">
               {authorizedEmails.length === 0 ? (
                 <div className="text-center py-12 text-gray-500 text-sm">
-                  No authorized emails yet. Add one above to get started.
-                </div>
+                  {__bsT("No authorized emails yet. Add one above to get started.")}</div>
               ) : (
                 authorizedEmails.map(entry => (
                   <div
@@ -494,21 +490,21 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ isOpen, onClose, onViewU
                       <div className="min-w-0">
                         <p className="break-all text-sm text-white">{entry.email}</p>
                         <p className="text-[10px] text-gray-600">
-                          Added {new Date(entry.created_at).toLocaleDateString()}
+                          {__bsT("Added") + " "}{new Date(entry.created_at).toLocaleDateString()}
                         </p>
-                        <span className={`mt-1 inline-flex items-center gap-1 text-[10px] ${entry.hermes_enabled ? 'text-emerald-300' : 'text-gray-500'}`}><Server className="h-3 w-3" />Hermes {entry.hermes_enabled ? 'enabled' : 'not allowed'}</span>
+                        <span className={`mt-1 inline-flex items-center gap-1 text-[10px] ${entry.hermes_enabled ? 'text-emerald-300' : 'text-gray-500'}`}><Server className="h-3 w-3" />{__bsT("Hermes") + " "}{entry.hermes_enabled ? __bsT("enabled") : __bsT("not allowed")}</span>
                       </div>
                     </div>
-                    <button type="button" onClick={() => void handleHermesAccess(entry)} disabled={hermesUpdatingId !== null} aria-pressed={entry.hermes_enabled} className={`mr-1 flex min-h-10 shrink-0 items-center gap-2 rounded-lg border px-3 text-xs font-medium transition-colors disabled:opacity-50 ${entry.hermes_enabled ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-200' : 'border-white/10 text-gray-400 hover:bg-white/5'}`} title={entry.hermes_enabled ? 'Disable Hermes for this user' : 'Allow Hermes for this user'}>
+                    <button type="button" onClick={() => void handleHermesAccess(entry)} disabled={hermesUpdatingId !== null} aria-pressed={entry.hermes_enabled} className={`mr-1 flex min-h-10 shrink-0 items-center gap-2 rounded-lg border px-3 text-xs font-medium transition-colors disabled:opacity-50 ${entry.hermes_enabled ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-200' : 'border-white/10 text-gray-400 hover:bg-white/5'}`} title={entry.hermes_enabled ? __bsT("Disable Hermes for this user") : __bsT("Allow Hermes for this user")}>
                       {hermesUpdatingId === entry.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Server className="h-3.5 w-3.5" />}
-                      <span>{entry.hermes_enabled ? 'Hermes on' : 'Allow Hermes'}</span>
+                      <span>{entry.hermes_enabled ? __bsT("Hermes on") : __bsT("Allow Hermes")}</span>
                     </button>
                     <button
                       onClick={() => handleRemoveEmail(entry)}
                       disabled={removingId === entry.id}
                       className="flex h-11 w-11 shrink-0 items-center justify-center text-gray-400 hover:text-red-400 hover:bg-red-500/10 focus-visible:text-red-400 rounded-lg transition-colors"
                       aria-label={`Remove access for ${entry.email}`}
-                      title="Remove access"
+                      title={__bsT("Remove access")}
                     >
                       {removingId === entry.id ? (
                         <Loader2 className="w-4 h-4 animate-spin" />
@@ -530,43 +526,39 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ isOpen, onClose, onViewU
               <div className="mb-6">
                 <div className="flex items-center gap-2 mb-1">
                   <Video className="w-4 h-4 text-amber-400" />
-                  <h3 className="text-sm font-semibold text-white">Seedance 2.5 Relaxed Pricing</h3>
+                  <h3 className="text-sm font-semibold text-white">{__bsT("Seedance 2.5 Relaxed Pricing")}</h3>
                 </div>
                 <p className="text-xs text-gray-500 mb-4">
-                  Includes EvoLink’s 10% relaxed-channel surcharge for content_filter:false. Provider safety and input-review policies still apply; real-person editing is not guaranteed. Accepted tasks replace estimates with provider-reserved credits.
-                </p>
+                  {__bsT("Includes EvoLink’s 10% relaxed-channel surcharge for content_filter:false. Provider safety and input-review policies still apply; real-person editing is not guaranteed. Accepted tasks replace estimates with provider-reserved credits.")}</p>
 
                 <div className="overflow-hidden rounded-xl border border-gray-800 bg-gray-900/40">
                   <div className="grid grid-cols-[0.65fr_1fr_1fr] sm:grid-cols-3 gap-2 border-b border-gray-800 px-3 sm:px-4 py-2 text-[10px] font-bold uppercase text-gray-500">
-                    <span>Quality</span>
-                    <span>Generate</span>
-                    <span>Video input</span>
+                    <span>{__bsT("Quality")}</span>
+                    <span>{__bsT("Generate")}</span>
+                    <span>{__bsT("Video input")}</span>
                   </div>
                   {seedance25Rates.map(({ quality, rate }) => (
                     <div key={quality} className="grid grid-cols-[0.65fr_1fr_1fr] sm:grid-cols-3 gap-2 border-b border-gray-800/60 px-3 sm:px-4 py-3 text-xs last:border-b-0">
                       <span className="font-semibold text-white">{quality}</span>
-                      <span className="text-gray-300">${rate.noVideoInput.toFixed(3)}/s · {rate.credits.noVideoInput.toFixed(2)} cr</span>
-                      <span className="text-gray-300">${rate.withVideoInput.toFixed(3)}/s · {rate.credits.withVideoInput.toFixed(2)} cr</span>
+                      <span className="text-gray-300">${rate.noVideoInput.toFixed(3)}/s · {rate.credits.noVideoInput.toFixed(2)} {__bsT("cr")}</span>
+                      <span className="text-gray-300">${rate.withVideoInput.toFixed(3)}/s · {rate.credits.withVideoInput.toFixed(2)} {__bsT("cr")}</span>
                     </div>
                   ))}
                 </div>
                 <p className="mt-3 text-[10px] leading-relaxed text-gray-500">
-                  Video-reference, Edit, and Extend billing: (max total input seconds, output seconds) + output seconds.
-                  {isSeedance25PromoActive() ? ' The displayed 1080p rate includes EvoLink’s promotion through September 17, 2026 (UTC+8).' : ' The displayed 1080p rate uses EvoLink’s post-promotion 2.5× 720p multiplier.'}
+                  {__bsT("Video-reference, Edit, and Extend billing: (max total input seconds, output seconds) + output seconds.")}{isSeedance25PromoActive() ? __bsT(" The displayed 1080p rate includes EvoLink’s promotion through September 17, 2026 (UTC+8).") : __bsT(" The displayed 1080p rate uses EvoLink’s post-promotion 2.5× 720p multiplier.")}
                 </p>
               </div>
 
               <div className="mb-6">
                 <div className="flex items-center gap-2 mb-1">
                   <Video className="w-4 h-4 text-cyan-400" />
-                  <h3 className="text-sm font-semibold text-white">MiniMax H3 fal.ai Pricing</h3>
+                  <h3 className="text-sm font-semibold text-white">{__bsT("MiniMax H3 fal.ai Pricing")}</h3>
                 </div>
                 <p className="text-xs text-gray-500 mb-4">
-                  Published regular output rates by action; promotions may reduce actual charges. Reference processing may add cost. Lip Sync over 15s has a 1.2× output multiplier. Actual provider billing takes precedence.
-                </p>
+                  {__bsT("Published regular output rates by action; promotions may reduce actual charges. Reference processing may add cost. Lip Sync over 15s has a 1.2× output multiplier. Actual provider billing takes precedence.")}</p>
                 <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-cyan-300">
-                  H3 Max regular output rates
-                </p>
+                  {__bsT("H3 Max regular output rates")}</p>
                 <div className="overflow-hidden rounded-xl border border-gray-800 bg-gray-900/40">
                   {H3_MAX_MODE_OPTIONS.map(({value, label}) => (
                     <div key={value} className="border-b border-gray-800/60 px-4 py-3 text-xs last:border-b-0">
@@ -595,6 +587,7 @@ const SummaryCard: React.FC<{
   subtitle?: string;
   color: 'blue' | 'green' | 'amber' | 'violet';
 }> = ({ icon: Icon, label, value, subtitle, color }) => {
+  const { t: __bsT } = useLocale();
   const colors = {
     blue: 'bg-blue-500/10 text-blue-400',
     green: 'bg-green-500/10 text-green-400',
@@ -616,14 +609,14 @@ const SummaryCard: React.FC<{
   );
 };
 
-const UserAvatar = ({ user }: { user: AdminUserSummary }) => user.avatar_url
-  ? <img src={user.avatar_url} alt="" className="w-8 h-8 shrink-0 rounded-full object-cover" />
-  : <span className="w-8 h-8 shrink-0 rounded-full bg-gray-700 flex items-center justify-center text-xs font-bold text-gray-400">{(user.display_name || user.email || '?')[0].toUpperCase()}</span>;
+const UserAvatar = ({ user }: { user: AdminUserSummary }) => { const { t: __bsT } = useLocale(); return user.avatar_url
+  ? <img src={user.avatar_url} alt={__bsT("")} className="w-8 h-8 shrink-0 rounded-full object-cover" />
+  : <span className="w-8 h-8 shrink-0 rounded-full bg-gray-700 flex items-center justify-center text-xs font-bold text-gray-400">{(user.display_name || user.email || '?')[0].toUpperCase()}</span>; };
 
-const UserMetric = ({ label, count, cost }: { label: string; count: number; cost: number }) => (
+const UserMetric = ({ label, count, cost }: { label: string; count: number; cost: number }) => { const { t: __bsT } = useLocale(); return (
   <div className="min-w-0">
     <p className="text-[10px] text-gray-500">{label}</p>
     <p className="break-words text-sm tabular-nums text-gray-200">{(count || 0).toLocaleString()}</p>
     <p className="break-words text-[10px] tabular-nums text-gray-500">${(cost || 0).toFixed(2)}</p>
   </div>
-);
+); };

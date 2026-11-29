@@ -1,3 +1,4 @@
+import { useLocale } from '../i18n/LocaleProvider';
 import { submitOnEnter } from './submitOnEnter';
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
@@ -60,6 +61,7 @@ export const YouTubeChannelRef: React.FC<YouTubeChannelRefProps> = ({
   draftKey,
   remainingSlots,
 }) => {
+  const { t: __bsT } = useLocale();
   const [isOpen, setIsOpen] = useState(false);
   const [inputUrl, setInputUrl] = useState('');
   const [channel, setChannel] = useState<YouTubeChannel | null>(null);
@@ -457,10 +459,10 @@ export const YouTubeChannelRef: React.FC<YouTubeChannelRefProps> = ({
             ? 'border-red-500 bg-red-500/20 text-red-400'
             : 'border-dashed border-gray-700 bg-gray-800/30 hover:bg-gray-800 hover:border-gray-500 text-gray-400 hover:text-white'
         }`}
-        title="YouTube Channel or Video"
+        title={__bsT("YouTube Channel or Video")}
       >
         <Youtube className="w-4 h-4" />
-        <span className="text-[8px] font-bold uppercase">YT</span>
+        <span className="text-[8px] font-bold uppercase">{__bsT("YT")}</span>
       </button>
 
       {isOpen &&
@@ -468,7 +470,7 @@ export const YouTubeChannelRef: React.FC<YouTubeChannelRefProps> = ({
           <div
             ref={dropdownRef}
             role="dialog"
-            aria-label={mode === 'video' ? 'YouTube video brief' : 'YouTube reference'}
+            aria-label={mode === 'video' ? __bsT("YouTube video brief") : __bsT("YouTube reference")}
             className="fixed bg-[#0d1117] border border-gray-700 rounded-2xl shadow-2xl z-[200] overflow-x-hidden overflow-y-auto overscroll-contain custom-scrollbar animate-in fade-in slide-in-from-bottom-2 duration-200"
             style={{
               left: `${dropdownPos.left}px`,
@@ -483,12 +485,12 @@ export const YouTubeChannelRef: React.FC<YouTubeChannelRefProps> = ({
               <div className="flex items-center gap-2">
                 <Youtube className="w-4 h-4 text-red-400" />
                 <span className="text-sm font-semibold text-white">
-                  {mode === 'video' ? 'Video → Brainstorm' : 'YouTube Ref'}
+                  {mode === 'video' ? __bsT("Video → Brainstorm") : __bsT("YouTube Ref")}
                 </span>
               </div>
               <button
                 onClick={close}
-                aria-label="Close YouTube reference"
+                aria-label={__bsT("Close YouTube reference")}
                 className="p-1 text-gray-500 hover:text-white rounded transition-colors"
               >
                 <X className="w-4 h-4" />
@@ -498,10 +500,9 @@ export const YouTubeChannelRef: React.FC<YouTubeChannelRefProps> = ({
             {!configured ? (
               <div className="p-6 text-center">
                 <AlertCircle className="w-8 h-8 text-gray-600 mx-auto mb-2" />
-                <p className="text-sm text-gray-400">YouTube API key not configured</p>
+                <p className="text-sm text-gray-400">{__bsT("YouTube API key not configured")}</p>
                 <p className="text-xs text-gray-600 mt-1">
-                  Set <code className="text-violet-400">YOUTUBE_API_KEY</code> in your server environment
-                </p>
+                  {__bsT("Set") + " "}<code className="text-violet-400">{__bsT("YOUTUBE_API_KEY")}</code> {__bsT("in your server environment")}</p>
               </div>
             ) : (
               <>
@@ -514,12 +515,12 @@ export const YouTubeChannelRef: React.FC<YouTubeChannelRefProps> = ({
                         value={inputUrl}
                         onChange={(e) => { reset(); setInputUrl(e.target.value); }}
                         onKeyDown={submitOnEnter(handleLookup)}
-                        placeholder="@handle, channel URL, or video URL"
+                        placeholder={__bsT("@handle, channel URL, or video URL")}
                         className="min-w-0 flex-1 bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white placeholder-gray-600 focus:outline-none focus:border-red-500/50 focus:ring-1 focus:ring-red-500/30"
                       />
                       <button
                         onClick={handleLookup}
-                        aria-label="Look up YouTube link"
+                        aria-label={__bsT("Look up YouTube link")}
                         disabled={isLoading || !inputUrl.trim()}
                         className="px-3 py-2 bg-red-600 hover:bg-red-500 disabled:bg-gray-800 disabled:text-gray-600 rounded-lg text-white text-sm font-medium transition-colors flex items-center gap-1.5"
                       >
@@ -531,8 +532,7 @@ export const YouTubeChannelRef: React.FC<YouTubeChannelRefProps> = ({
                       </button>
                     </div>
                     <p className="text-[10px] text-gray-600 mt-1.5 px-1">
-                      Add your people from Saved References, then paste a <strong className="text-gray-500">video</strong> to prepare thumbnail ideas. No brief needed. Channel links still let you browse covers.
-                    </p>
+                      {__bsT("Add your people from Saved References, then paste a") + " "}<strong className="text-gray-500">{__bsT("video")}</strong> {__bsT("to prepare thumbnail ideas. No brief needed. Channel links still let you browse covers.")}</p>
                     {error && <p className="text-xs text-red-400 mt-2">{error}</p>}
                   </div>
                 )}
@@ -544,7 +544,7 @@ export const YouTubeChannelRef: React.FC<YouTubeChannelRefProps> = ({
                     <div className="p-3 border-b border-gray-800">
                       <div className="flex gap-3">
                         <div className="relative w-[120px] h-[68px] rounded-lg overflow-hidden bg-gray-800 shrink-0">
-                          <img src={videoInfo.thumbnailUrl} className="w-full h-full object-cover" alt="" />
+                          <img src={videoInfo.thumbnailUrl} className="w-full h-full object-cover" alt={__bsT("")} />
                           <div className="absolute bottom-0.5 right-0.5 bg-black/80 text-white text-[9px] font-mono px-1 py-0.5 rounded">
                             {formatDuration(videoInfo.durationSeconds)}
                           </div>
@@ -566,13 +566,12 @@ export const YouTubeChannelRef: React.FC<YouTubeChannelRefProps> = ({
                         onClick={reset}
                         className="text-[10px] text-gray-600 hover:text-white mt-2 underline"
                       >
-                        Use a different URL
-                      </button>
+                        {__bsT("Use a different URL")}</button>
                     </div>
 
                     <div className="p-3 space-y-3">
                       <div>
-                        <p className="text-[10px] font-semibold uppercase tracking-wide text-gray-500">People in each thumbnail</p>
+                        <p className="text-[10px] font-semibold uppercase tracking-wide text-gray-500">{__bsT("People in each thumbnail")}</p>
                         {people.length ? <div className="mt-2 flex flex-wrap gap-1.5">
                           {people.map(group => <button key={group.id} type="button"
                             aria-label={`Include ${group.label}`} aria-pressed={selectedPersonIds.includes(group.id)}
@@ -586,51 +585,49 @@ export const YouTubeChannelRef: React.FC<YouTubeChannelRefProps> = ({
                             {selectedPersonIds.includes(group.id) && <Check className="h-3 w-3 shrink-0" />}
                             <span className="truncate">{group.label}</span><span className="text-[10px] opacity-60">{getCountLabel(group.images.length, 'photo', 'photos')}</span>
                           </button>)}
-                        </div> : <p className="mt-1 text-xs leading-relaxed text-gray-400">Add saved people or assign reference photos for consistent faces. You can also prepare ideas without selected people.</p>}
+                        </div> : <p className="mt-1 text-xs leading-relaxed text-gray-400">{__bsT("Add saved people or assign reference photos for consistent faces. You can also prepare ideas without selected people.")}</p>}
                       </div>
                       {preparedVideo ? <div className="space-y-3">
                         <div role="alert" className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs leading-relaxed text-amber-200">
                           {preparedVideo.analysis.warning}
                         </div>
-                        <label className="block text-[10px] font-semibold uppercase tracking-wide text-gray-500" htmlFor="youtube-video-brief">Video brief</label>
-                        <textarea id="youtube-video-brief" aria-label="Video brief" rows={6}
+                        <label className="block text-[10px] font-semibold uppercase tracking-wide text-gray-500" htmlFor="youtube-video-brief">{__bsT("Video brief")}</label>
+                        <textarea id="youtube-video-brief" aria-label={__bsT("Video brief")} rows={6}
                           value={preparedVideo.analysis.brief}
                           onChange={event => setPreparedVideo({ ...preparedVideo, analysis: { ...preparedVideo.analysis, brief: event.target.value } })}
                           className="w-full resize-y rounded-lg border border-gray-700 bg-gray-900 p-3 text-xs leading-relaxed text-gray-200 focus:border-violet-500 focus:outline-none" />
-                        <label className="block text-[10px] font-semibold uppercase tracking-wide text-gray-500" htmlFor="youtube-thumbnail-promise">Primary thumbnail promise</label>
-                        <textarea id="youtube-thumbnail-promise" aria-label="Primary thumbnail promise" rows={3}
+                        <label className="block text-[10px] font-semibold uppercase tracking-wide text-gray-500" htmlFor="youtube-thumbnail-promise">{__bsT("Primary thumbnail promise")}</label>
+                        <textarea id="youtube-thumbnail-promise" aria-label={__bsT("Primary thumbnail promise")} rows={3}
                           value={preparedVideo.analysis.premise || ''}
                           onChange={event => setPreparedVideo({ ...preparedVideo, analysis: { ...preparedVideo.analysis, premise: event.target.value } })}
                           className="w-full resize-y rounded-lg border border-gray-700 bg-gray-900 p-3 text-xs leading-relaxed text-gray-200 focus:border-violet-500 focus:outline-none" />
-                        <p className="text-[10px] leading-relaxed text-gray-500">Only this promise goes into the creative brief. Keep the necessary verified prices, ratings and units here.</p>
+                        <p className="text-[10px] leading-relaxed text-gray-500">{__bsT("Only this promise goes into the creative brief. Keep the necessary verified prices, ratings and units here.")}</p>
                         <button onClick={() => { try { applyPreparedVideo(preparedVideo); } catch (err) { setError(err instanceof Error ? err.message : 'Could not use this brief.'); } }}
                           disabled={!preparedVideo.analysis.brief.trim() || !preparedVideo.analysis.premise?.trim()}
                           className="w-full rounded-lg bg-amber-400 px-3 py-2.5 text-sm font-semibold text-black disabled:opacity-40">
-                          Use analyzed brief
-                        </button>
-                        <button onClick={() => handlePrepareBrainstorm()} className="text-xs text-gray-400 hover:text-white">Try video analysis again</button>
+                          {__bsT("Use analyzed brief")}</button>
+                        <button onClick={() => handlePrepareBrainstorm()} className="text-xs text-gray-400 hover:text-white">{__bsT("Try video analysis again")}</button>
                       </div> : <button onClick={() => handlePrepareBrainstorm()}
                         disabled={isGeneratingBrief}
                         className="flex w-full items-center justify-center gap-2 rounded-xl bg-lime-400 px-3 py-3 text-sm font-bold text-black transition-colors hover:bg-lime-300 disabled:bg-gray-800 disabled:text-gray-500">
                         {isGeneratingBrief ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
-                        {isGeneratingBrief ? BRIEF_STAGE_LABELS[briefStage] : 'Analyze full video'}
+                        {isGeneratingBrief ? BRIEF_STAGE_LABELS[briefStage] : __bsT("Analyze full video")}
                       </button>}
                       {isGeneratingBrief && <div className="space-y-2">
                         <div className="flex items-center justify-between gap-3 text-xs text-gray-400">
                           <span role="status">{BRIEF_STAGE_LABELS[briefStage]}</span>
-                          <span role="timer" aria-label="Elapsed preparation time" className="shrink-0 font-mono tabular-nums">{Math.floor(briefElapsed / 60)}:{String(briefElapsed % 60).padStart(2, '0')}</span>
+                          <span role="timer" aria-label={__bsT("Elapsed preparation time")} className="shrink-0 font-mono tabular-nums">{Math.floor(briefElapsed / 60)}:{String(briefElapsed % 60).padStart(2, '0')}</span>
                         </div>
                         <button onClick={cancelPreparation} className="min-h-10 w-full rounded-lg border border-gray-700 px-3 py-2 text-xs font-medium text-gray-300 hover:bg-gray-800 hover:text-white">
-                          Cancel preparation
-                        </button>
+                          {__bsT("Cancel preparation")}</button>
                       </div>}
                       {error && <p role="alert" className="text-xs text-red-400">{error}</p>}
                       <p className="text-[10px] leading-relaxed text-gray-500">
                         {isGeneratingBrief
                           ? briefElapsed >= 30
-                            ? 'Full-video analysis can take a few minutes. Cancel stops waiting and keeps your video and people selected.'
-                            : 'Preparing a brief from the full video and its original cover. Your current prompt stays unchanged until it is ready.'
-                          : 'Brainstorm receives the title, primary promise and selected people. The original cover is used for analysis only. Older series covers can be added separately as optional style references. Video analysis is billed separately.'}
+                            ? __bsT("Full-video analysis can take a few minutes. Cancel stops waiting and keeps your video and people selected.")
+                            : __bsT("Preparing a brief from the full video and its original cover. Your current prompt stays unchanged until it is ready.")
+                          : __bsT("Brainstorm receives the title, primary promise and selected people. The original cover is used for analysis only. Older series covers can be added separately as optional style references. Video analysis is billed separately.")}
                       </p>
                     </div>
                   </div>
@@ -642,7 +639,7 @@ export const YouTubeChannelRef: React.FC<YouTubeChannelRefProps> = ({
                 {channel && mode !== 'video' && (
                   <div className="p-3 border-b border-gray-800">
                     <div className="flex items-center gap-3">
-                      <img src={channel.thumbnailUrl} className="w-8 h-8 rounded-full bg-gray-800" alt="" />
+                      <img src={channel.thumbnailUrl} className="w-8 h-8 rounded-full bg-gray-800" alt={__bsT("")} />
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-medium text-white truncate">{channel.title}</p>
                       </div>
@@ -650,8 +647,7 @@ export const YouTubeChannelRef: React.FC<YouTubeChannelRefProps> = ({
                         onClick={reset}
                         className="text-xs text-gray-500 hover:text-white px-2 py-1 hover:bg-gray-800 rounded transition-colors"
                       >
-                        Change
-                      </button>
+                        {__bsT("Change")}</button>
                     </div>
                   </div>
                 )}
@@ -667,8 +663,8 @@ export const YouTubeChannelRef: React.FC<YouTubeChannelRefProps> = ({
                         <TrendingUp className="w-5 h-5 text-red-400" />
                       </div>
                       <div className="text-left">
-                        <p className="text-sm font-medium text-white group-hover:text-red-300">Top Performing</p>
-                        <p className="text-[10px] text-gray-500">Auto-grab top 10 most-viewed from last year (long-form)</p>
+                        <p className="text-sm font-medium text-white group-hover:text-red-300">{__bsT("Top Performing")}</p>
+                        <p className="text-[10px] text-gray-500">{__bsT("Auto-grab top 10 most-viewed from last year (long-form)")}</p>
                       </div>
                     </button>
 
@@ -680,8 +676,8 @@ export const YouTubeChannelRef: React.FC<YouTubeChannelRefProps> = ({
                         <Clock className="w-5 h-5 text-violet-400" />
                       </div>
                       <div className="text-left">
-                        <p className="text-sm font-medium text-white group-hover:text-violet-300">Browse &amp; Pick</p>
-                        <p className="text-[10px] text-gray-500">Choose videos manually (latest first, up to {maxSelectable})</p>
+                        <p className="text-sm font-medium text-white group-hover:text-violet-300">{__bsT("Browse & Pick")}</p>
+                        <p className="text-[10px] text-gray-500">{__bsT("Choose videos manually (latest first, up to") + " "}{maxSelectable})</p>
                       </div>
                     </button>
                   </div>
@@ -692,9 +688,9 @@ export const YouTubeChannelRef: React.FC<YouTubeChannelRefProps> = ({
                   <div className="p-8 text-center">
                     <Loader2 className="w-8 h-8 text-red-400 animate-spin mx-auto mb-3" />
                     <p className="text-sm text-gray-400">
-                      {mode === 'top' ? 'Finding top performing videos...' : 'Loading videos...'}
+                      {mode === 'top' ? __bsT("Finding top performing videos...") : __bsT("Loading videos...")}
                     </p>
-                    <p className="text-xs text-gray-600 mt-1">This may take a few seconds</p>
+                    <p className="text-xs text-gray-600 mt-1">{__bsT("This may take a few seconds")}</p>
                   </div>
                 )}
 
@@ -709,11 +705,10 @@ export const YouTubeChannelRef: React.FC<YouTubeChannelRefProps> = ({
                   <>
                     <div className="px-3 pt-2 pb-1 flex items-center justify-between">
                       <span className="text-[10px] font-bold text-gray-500 uppercase tracking-wider">
-                        {mode === 'top' ? 'Top Performing' : 'Latest Videos'} ({filteredVideos.length})
+                        {mode === 'top' ? __bsT("Top Performing") : __bsT("Latest Videos")} ({filteredVideos.length})
                       </span>
                       <span className="text-[10px] text-gray-600">
-                        {selectedIds.size}/{maxSelectable} selected
-                      </span>
+                        {selectedIds.size}/{maxSelectable} {__bsT("selected")}</span>
                     </div>
 
                     {/* Search bar for Browse mode */}
@@ -723,7 +718,7 @@ export const YouTubeChannelRef: React.FC<YouTubeChannelRefProps> = ({
                           type="text"
                           value={browseSearch}
                           onChange={(e) => setBrowseSearch(e.target.value)}
-                          placeholder="Search by title..."
+                          placeholder={__bsT("Search by title...")}
                           className="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-1.5 text-xs text-white placeholder-gray-600 focus:outline-none focus:border-red-500/50 focus:ring-1 focus:ring-red-500/30"
                         />
                       </div>
@@ -753,7 +748,7 @@ export const YouTubeChannelRef: React.FC<YouTubeChannelRefProps> = ({
                                 }`}
                               >
                                 <div className="relative w-[100px] h-[56px] rounded-md overflow-hidden bg-gray-800 shrink-0">
-                                  <img src={video.thumbnailUrl} className="w-full h-full object-cover" alt="" loading="lazy" />
+                                  <img src={video.thumbnailUrl} className="w-full h-full object-cover" alt={__bsT("")} loading="lazy" />
                                   <div className="absolute bottom-0.5 right-0.5 bg-black/80 text-white text-[9px] font-mono px-1 py-0.5 rounded">
                                     {formatDuration(video.durationSeconds)}
                                   </div>
@@ -788,7 +783,7 @@ export const YouTubeChannelRef: React.FC<YouTubeChannelRefProps> = ({
                           <div className="h-1.5 bg-gray-800 rounded-full overflow-hidden">
                             <div className="h-full bg-red-500 transition-all duration-300 rounded-full" style={{ width: `${downloadProgress}%` }} />
                           </div>
-                          <p className="text-xs text-gray-400 text-center">Downloading thumbnails... {downloadProgress}%</p>
+                          <p className="text-xs text-gray-400 text-center">{__bsT("Downloading thumbnails...") + " "}{downloadProgress}%</p>
                         </div>
                       ) : (
                         <button
@@ -801,8 +796,7 @@ export const YouTubeChannelRef: React.FC<YouTubeChannelRefProps> = ({
                           }`}
                         >
                           <Download className="w-4 h-4" />
-                          Add {selectedIds.size} Thumbnail{selectedIds.size !== 1 ? 's' : ''} as References
-                        </button>
+                          {__bsT("Add") + " "}{selectedIds.size} {__bsT("Thumbnail")}{selectedIds.size !== 1 ? __bsT("s") : __bsT("")} {__bsT("as References")}</button>
                       )}
                     </div>
                   </>
@@ -818,8 +812,7 @@ export const YouTubeChannelRef: React.FC<YouTubeChannelRefProps> = ({
                       onClick={() => { setMode('input'); setError(null); }}
                       className="text-xs text-gray-500 hover:text-white mt-2 underline"
                     >
-                      Go back
-                    </button>
+                      {__bsT("Go back")}</button>
                   </div>
                 )}
               </>

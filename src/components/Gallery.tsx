@@ -121,6 +121,7 @@ interface LazyImageProps {
 }
 
 const LazyImage: React.FC<LazyImageProps> = ({ src, thumbSrc, alt, className, onError, onLoadedDimensions }) => {
+  const { t: __bsT } = useLocale();
   const [isLoaded, setIsLoaded] = useState(false);
   const [hasError, setHasError] = useState(false);
   const [currentSrc, setCurrentSrc] = useState(thumbSrc || src);
@@ -205,6 +206,7 @@ const LazyVideoPreview: React.FC<{
   onLoadedMetadata?: (video: HTMLVideoElement) => void;
   onError?: () => void;
 }> = ({ src, poster, onLoadedMetadata, onError }) => {
+  const { t: __bsT } = useLocale();
   const containerRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const [shouldLoad, setShouldLoad] = useState(false);
@@ -302,7 +304,7 @@ const LazyVideoPreview: React.FC<{
           {poster && posterState !== 'failed' && (
             <img
               src={poster}
-              alt=""
+              alt={__bsT("")}
               draggable={false}
               className={`absolute inset-0 h-full w-full object-contain transition-opacity duration-200 ${
                 posterState === 'ready' && !videoFrameReady ? 'opacity-100' : 'opacity-0'
@@ -320,7 +322,7 @@ const LazyVideoPreview: React.FC<{
       ) : poster && posterState !== 'failed' ? (
         <img
           src={poster}
-          alt=""
+          alt={__bsT("")}
           draggable={false}
           className="h-full w-full object-contain"
           loading="lazy"
@@ -339,6 +341,7 @@ const CustomVideoPlayer: React.FC<{
   src: string;
   onError?: () => void;
 }> = ({ src, onError }) => {
+  const { t: __bsT } = useLocale();
   const stageRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -639,7 +642,7 @@ const CustomVideoPlayer: React.FC<{
               type="button"
               onClick={toggleMute}
               className="grid h-11 w-11 place-items-center rounded-full border border-white/15 bg-black/60 text-white shadow-lg backdrop-blur-md active:scale-95"
-              aria-label={isMuted ? 'Unmute video' : 'Mute video'}
+              aria-label={isMuted ? __bsT("Unmute video") : __bsT("Mute video")}
             >
               {isMuted ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
             </button>
@@ -647,7 +650,7 @@ const CustomVideoPlayer: React.FC<{
               type="button"
               onClick={() => void openNativeFullscreen()}
               className="grid h-11 w-11 place-items-center rounded-full border border-white/15 bg-black/60 text-white shadow-lg backdrop-blur-md active:scale-95"
-              aria-label="Open native fullscreen player"
+              aria-label={__bsT("Open native fullscreen player")}
             >
               <Maximize2 className="h-5 w-5" />
             </button>
@@ -658,7 +661,7 @@ const CustomVideoPlayer: React.FC<{
               type="button"
               onClick={() => seekBy(-10)}
               className="relative grid h-12 w-12 place-items-center rounded-full border border-white/15 bg-black/55 text-white shadow-lg backdrop-blur-md active:scale-95"
-              aria-label="Go back 10 seconds"
+              aria-label={__bsT("Go back 10 seconds")}
             >
               <Rewind className="h-5 w-5" />
             </button>
@@ -666,7 +669,7 @@ const CustomVideoPlayer: React.FC<{
               type="button"
               onClick={() => void togglePlayback()}
               className="grid h-16 w-16 place-items-center rounded-full border border-white/25 bg-black/65 text-white shadow-2xl backdrop-blur-md active:scale-95"
-              aria-label={isPlaying ? 'Pause video' : 'Play video'}
+              aria-label={isPlaying ? __bsT("Pause video") : __bsT("Play video")}
             >
               {isPlaying ? <Pause className="h-7 w-7 fill-current" /> : <Play className="ml-1 h-7 w-7 fill-current" />}
             </button>
@@ -674,7 +677,7 @@ const CustomVideoPlayer: React.FC<{
               type="button"
               onClick={() => seekBy(10)}
               className="relative grid h-12 w-12 place-items-center rounded-full border border-white/15 bg-black/55 text-white shadow-lg backdrop-blur-md active:scale-95"
-              aria-label="Go forward 10 seconds"
+              aria-label={__bsT("Go forward 10 seconds")}
             >
               <FastForward className="h-5 w-5" />
             </button>
@@ -689,7 +692,7 @@ const CustomVideoPlayer: React.FC<{
               value={Math.min(currentTime, duration || 0)}
               onChange={(event) => handleSeek(Number(event.target.value))}
               className="h-5 w-full cursor-pointer"
-              aria-label="Video progress"
+              aria-label={__bsT("Video progress")}
             />
             <div className="mt-0.5 flex items-center justify-between text-[11px] font-medium tabular-nums text-white/75">
               <span>{formatPlaybackTime(currentTime)}</span>
@@ -705,6 +708,7 @@ const CustomVideoPlayer: React.FC<{
 
 
 const RecoverImageButton = ({ media, onRecover }: { media: GeneratedMedia; onRecover?: (image: GeneratedMedia) => Promise<void> }) => {
+  const { t: __bsT } = useLocale();
   const [checking, setChecking] = useState(false);
   if (!onRecover || !media.imageModel || !RECOVERABLE_IMAGE_MODELS.includes(media.imageModel)) return null;
   return <button disabled={checking} onClick={async event => {
@@ -713,8 +717,8 @@ const RecoverImageButton = ({ media, onRecover }: { media: GeneratedMedia; onRec
     setChecking(true);
     try { await onRecover(media); } finally { setChecking(false); }
   }} className="flex items-center gap-1.5 px-2 py-1 bg-violet-600 hover:bg-violet-500 disabled:opacity-60 rounded text-white text-[10px] font-medium"
-    title="Check the saved file and restore it. Does not generate an image or charge for generation.">
-    <RefreshCw className={`w-3 h-3 ${checking ? 'animate-spin' : ''}`} />{checking ? 'Checking saved image…' : 'Recover saved image'}
+    title={__bsT("Check the saved file and restore it. Does not generate an image or charge for generation.")}>
+    <RefreshCw className={`w-3 h-3 ${checking ? 'animate-spin' : ''}`} />{checking ? __bsT("Checking saved image…") : __bsT("Recover saved image")}
   </button>;
 };
 
@@ -753,6 +757,7 @@ export const Gallery: React.FC<GalleryProps> = ({
   galleryLoadError = null,
   onExitAdminGallery,
 }) => {
+  const { t: __bsT } = useLocale();
   const { t } = useLocale();
   // --- State ---
   const [folders, setFolders] = useState<Folder[]>([]);
@@ -1913,7 +1918,7 @@ export const Gallery: React.FC<GalleryProps> = ({
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3 text-left">
           {galleryOwner.avatar_url ? (
-            <img src={galleryOwner.avatar_url} alt="" className="h-9 w-9 shrink-0 rounded-full object-cover" />
+            <img src={galleryOwner.avatar_url} alt={__bsT("")} className="h-9 w-9 shrink-0 rounded-full object-cover" />
           ) : (
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-violet-600 text-sm font-bold text-white">
               {galleryOwnerName[0]?.toUpperCase() || '?'}
@@ -1921,13 +1926,13 @@ export const Gallery: React.FC<GalleryProps> = ({
           )}
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <p className="truncate text-sm font-semibold text-white">Viewing {galleryOwnerName}'s gallery</p>
-              <span className="rounded-full border border-violet-400/30 bg-violet-500/15 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-violet-300">Read only</span>
+              <p className="truncate text-sm font-semibold text-white">{__bsT("Viewing") + " "}{galleryOwnerName}{__bsT("'s gallery")}</p>
+              <span className="rounded-full border border-violet-400/30 bg-violet-500/15 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-violet-300">{__bsT("Read only")}</span>
             </div>
             <p className="truncate text-xs text-gray-400">{galleryOwner.email}</p>
-            {isGalleryLoading && <p className="mt-1 text-xs text-violet-300">Loading generations...</p>}
-            {galleryLoadError && <p className="mt-1 text-xs text-red-300">Generations unavailable: {galleryLoadError}</p>}
-            {folderLoadError && <p className="mt-1 text-xs text-amber-300">Folders unavailable: {folderLoadError}</p>}
+            {isGalleryLoading && <p className="mt-1 text-xs text-violet-300">{__bsT("Loading generations...")}</p>}
+            {galleryLoadError && <p className="mt-1 text-xs text-red-300">{__bsT("Generations unavailable:") + " "}{galleryLoadError}</p>}
+            {folderLoadError && <p className="mt-1 text-xs text-amber-300">{__bsT("Folders unavailable:") + " "}{folderLoadError}</p>}
           </div>
         </div>
         {onExitAdminGallery && (
@@ -1935,8 +1940,7 @@ export const Gallery: React.FC<GalleryProps> = ({
             onClick={onExitAdminGallery}
             className="inline-flex shrink-0 items-center gap-2 rounded-lg border border-gray-700 bg-gray-900 px-3 py-2 text-xs font-semibold text-gray-200 transition-colors hover:border-violet-500/50 hover:text-white"
           >
-            <ArrowLeft className="h-3.5 w-3.5" /> Back to my gallery
-          </button>
+            <ArrowLeft className="h-3.5 w-3.5" /> {__bsT("Back to my gallery")}</button>
         )}
       </div>
     </div>
@@ -1951,49 +1955,48 @@ export const Gallery: React.FC<GalleryProps> = ({
       >
         {searchDialog}
         {adminGalleryBanner}
-        <button ref={searchButtonRef} onClick={openSearch} aria-label="Search gallery" aria-haspopup="dialog" aria-expanded={isSearchOpen} title="Search gallery (⌘K / Ctrl+K or /)" className="mr-4 mt-4 flex h-10 shrink-0 items-center gap-2 self-end rounded-xl border border-white/10 bg-[#161b22] px-3 text-sm text-gray-300 hover:text-white"><Search className="h-4 w-4" />Search</button>
+        <button ref={searchButtonRef} onClick={openSearch} aria-label={__bsT("Search gallery")} aria-haspopup="dialog" aria-expanded={isSearchOpen} title={__bsT("Search gallery (⌘K / Ctrl+K or /)")} className="mr-4 mt-4 flex h-10 shrink-0 items-center gap-2 self-end rounded-xl border border-white/10 bg-[#161b22] px-3 text-sm text-gray-300 hover:text-white"><Search className="h-4 w-4" />{__bsT("Search")}</button>
         {comparisonNotice && <p role="status" className="px-4 py-2 text-xs text-amber-200">{comparisonNotice}</p>}
         <div className="flex flex-1 flex-col items-center justify-center p-8 text-center">
           {(isGalleryLoading || isFoldersLoading) ? (
             <>
               <Loader2 className="mb-4 h-9 w-9 animate-spin text-violet-400" />
-              <h3 className="text-lg font-semibold text-gray-300">Loading gallery...</h3>
-              <p className="mt-2 max-w-md text-sm text-gray-500">Fetching this user's generations and folders.</p>
+              <h3 className="text-lg font-semibold text-gray-300">{__bsT("Loading gallery...")}</h3>
+              <p className="mt-2 max-w-md text-sm text-gray-500">{__bsT("Fetching this user's generations and folders.")}</p>
             </>
           ) : (galleryLoadError || folderLoadError) ? (
             <>
               <div className="mb-5 flex h-20 w-20 items-center justify-center rounded-full bg-red-500/10">
                 <AlertCircle className="h-9 w-9 text-red-400" />
               </div>
-              <h3 className="text-xl font-semibold text-gray-200">Gallery could not be loaded</h3>
+              <h3 className="text-xl font-semibold text-gray-200">{__bsT("Gallery could not be loaded")}</h3>
               <p className="mt-2 max-w-lg text-sm text-red-300">{galleryLoadError || folderLoadError}</p>
-              {folderLoadError && <button onClick={refreshFolders} className="mt-3 text-sm text-violet-300">Retry loading folders</button>}
+              {folderLoadError && <button onClick={refreshFolders} className="mt-3 text-sm text-violet-300">{__bsT("Retry loading folders")}</button>}
             </>
           ) : (
             <>
               <div className="w-24 h-24 bg-gray-900 rounded-full flex items-center justify-center mb-6">
                 <ZoomIn className="w-10 h-10 opacity-20" />
               </div>
-              <h3 className="text-xl font-semibold mb-2">No Generations Yet</h3>
+              <h3 className="text-xl font-semibold mb-2">{__bsT("No Generations Yet")}</h3>
               <p className="max-w-md text-gray-500 mb-6">
-                {galleryOwner ? 'This user has no saved image or video generations.' : 'Create your first masterpiece.'}
+                {galleryOwner ? __bsT("This user has no saved image or video generations.") : __bsT("Create your first masterpiece.")}
               </p>
               {!isReadOnly && (
                 <button onClick={() => setIsCreatingFolder(true)} className="flex items-center gap-2 text-violet-400 hover:text-violet-300">
-                  <FolderPlus className="w-4 h-4" /> Create Folder
-                </button>
+                  <FolderPlus className="w-4 h-4" /> {__bsT("Create Folder")}</button>
               )}
               {!isReadOnly && isCreatingFolder && (
                 <div className="mt-4 flex gap-2">
                   <input
                     autoFocus
                     className="bg-gray-800 border border-gray-700 rounded px-2 py-1 text-white"
-                    placeholder="Folder Name"
+                    placeholder={__bsT("Folder Name")}
                     value={newFolderName}
                     onChange={e => setNewFolderName(e.target.value)}
                     onKeyDown={submitOnEnter(handleCreateFolder)}
                   />
-                  <button onClick={handleCreateFolder} className="bg-violet-600 text-white px-3 py-1 rounded">Save</button>
+                  <button onClick={handleCreateFolder} className="bg-violet-600 text-white px-3 py-1 rounded">{__bsT("Save")}</button>
                 </div>
               )}
             </>
@@ -2072,9 +2075,9 @@ export const Gallery: React.FC<GalleryProps> = ({
                   <FolderPlus className="h-5 w-5" />
                 </div>
                 <div className="min-w-0">
-                  <h2 id="create-folder-title" className="text-base font-semibold text-white">Create a new folder</h2>
+                  <h2 id="create-folder-title" className="text-base font-semibold text-white">{__bsT("Create a new folder")}</h2>
                   <p id="create-folder-description" className="mt-1 truncate text-xs text-gray-500">
-                    {currentFolder ? `Inside ${currentFolder.name}` : 'Inside Gallery'}
+                    {currentFolder ? `Inside ${currentFolder.name}` : __bsT("Inside Gallery")}
                   </p>
                 </div>
               </div>
@@ -2082,7 +2085,7 @@ export const Gallery: React.FC<GalleryProps> = ({
                 type="button"
                 onClick={closeCreateFolderModal}
                 disabled={isSavingFolder}
-                aria-label="Close create folder dialog"
+                aria-label={__bsT("Close create folder dialog")}
                 className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-white/[0.07] text-gray-500 transition-colors hover:bg-white/[0.05] hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <X className="h-4 w-4" />
@@ -2097,12 +2100,12 @@ export const Gallery: React.FC<GalleryProps> = ({
               }}
             >
               <div>
-                <label htmlFor="new-folder-name" className="mb-2 block text-[11px] font-bold uppercase tracking-[0.12em] text-gray-400">Folder name</label>
+                <label htmlFor="new-folder-name" className="mb-2 block text-[11px] font-bold uppercase tracking-[0.12em] text-gray-400">{__bsT("Folder name")}</label>
                 <input
                   ref={newFolderInputRef}
                   id="new-folder-name"
                   className="h-12 w-full rounded-xl border border-white/[0.09] bg-black/25 px-4 text-sm text-white outline-none transition-all placeholder:text-gray-600 focus:border-violet-400/55 focus:ring-4 focus:ring-violet-500/10"
-                  placeholder="e.g. Campaign concepts"
+                  placeholder={__bsT("e.g. Campaign concepts")}
                   value={newFolderName}
                   maxLength={80}
                   onChange={(event) => {
@@ -2128,15 +2131,14 @@ export const Gallery: React.FC<GalleryProps> = ({
                   disabled={isSavingFolder}
                   className="h-11 rounded-xl border border-white/[0.08] px-4 text-xs font-semibold text-gray-300 transition-colors hover:border-white/15 hover:bg-white/[0.04] hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
                 >
-                  Cancel
-                </button>
+                  {__bsT("Cancel")}</button>
                 <button
                   type="submit"
                   disabled={!newFolderName.trim() || isSavingFolder}
                   className="flex h-11 items-center justify-center gap-2 rounded-xl border border-violet-300/20 bg-violet-600 px-5 text-xs font-semibold text-white shadow-lg shadow-violet-950/25 transition-all hover:-translate-y-0.5 hover:bg-violet-500 disabled:cursor-not-allowed disabled:translate-y-0 disabled:opacity-40"
                 >
                   {isSavingFolder ? <Loader2 className="h-4 w-4 animate-spin" /> : <FolderPlus className="h-4 w-4" />}
-                  {isSavingFolder ? 'Creating...' : 'Create folder'}
+                  {isSavingFolder ? __bsT("Creating...") : __bsT("Create folder")}
                 </button>
               </div>
             </form>
@@ -2156,47 +2158,47 @@ export const Gallery: React.FC<GalleryProps> = ({
                 onDragLeave={handleFolderDragLeave}
                 onDrop={isReadOnly ? undefined : (e) => handleFolderDrop(e, currentFolder?.parentId || null)}
               >
-                <button onClick={navigateUp} className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-white/[0.08] bg-[#161b22] text-gray-400 transition-colors hover:border-white/15 hover:text-white" title="Back to parent folder">
+                <button onClick={navigateUp} className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-white/[0.08] bg-[#161b22] text-gray-400 transition-colors hover:border-white/15 hover:text-white" title={__bsT("Back to parent folder")}>
                   <ArrowLeft className="w-4 h-4" />
                 </button>
                 <h2 className="min-w-0 truncate text-sm font-semibold text-white sm:text-base">{currentFolder?.name}</h2>
               </div>
             ) : (
               <div className="min-w-0">
-                <h2 className="truncate text-sm font-semibold text-white sm:text-base">{showFavoritesOnly ? 'Favorites' : 'Gallery'}</h2>
+                <h2 className="truncate text-sm font-semibold text-white sm:text-base">{showFavoritesOnly ? __bsT("Favorites") : __bsT("Gallery")}</h2>
                 <p className="hidden text-[11px] text-gray-500 lg:block">{getCountLabel(visibleImages.length, 'item', 'items')}</p>
               </div>
             )}
           </div>
 
           <div className="order-3 flex w-full min-w-0 items-center gap-2 overflow-x-auto border-t border-white/[0.06] pt-2 no-scrollbar md:order-2 md:w-auto md:overflow-visible md:border-0 md:pt-0">
-            <div className="flex shrink-0 items-center gap-1.5" aria-label="Gallery view controls">
+            <div className="flex shrink-0 items-center gap-1.5" aria-label={__bsT("Gallery view controls")}>
               {/* Media Type Filter */}
               <div className="flex h-10 items-center overflow-hidden rounded-xl border border-white/[0.08] bg-[#161b22] p-1">
                 <button
                   onClick={() => setMediaFilter('all')}
-                  aria-label="Show all media"
+                  aria-label={__bsT("Show all media")}
                   aria-pressed={mediaFilter === 'all'}
                   className={`grid h-8 w-8 place-items-center rounded-lg transition-colors sm:w-9 ${mediaFilter === 'all' ? 'bg-violet-600 text-white shadow-sm' : 'text-gray-500 hover:bg-white/[0.05] hover:text-white'}`}
-                  title="All"
+                  title={__bsT("All")}
                 >
                   <Grid3X3 className="h-4 w-4" />
                 </button>
                 <button
                   onClick={() => setMediaFilter('image')}
-                  aria-label="Show images"
+                  aria-label={__bsT("Show images")}
                   aria-pressed={mediaFilter === 'image'}
                   className={`grid h-8 w-8 place-items-center rounded-lg transition-colors sm:w-9 ${mediaFilter === 'image' ? 'bg-violet-600 text-white shadow-sm' : 'text-gray-500 hover:bg-white/[0.05] hover:text-white'}`}
-                  title="Images"
+                  title={__bsT("Images")}
                 >
                   <ImageIcon className="h-4 w-4" />
                 </button>
                 <button
                   onClick={() => setMediaFilter('video')}
-                  aria-label="Show videos"
+                  aria-label={__bsT("Show videos")}
                   aria-pressed={mediaFilter === 'video'}
                   className={`grid h-8 w-8 place-items-center rounded-lg transition-colors sm:w-9 ${mediaFilter === 'video' ? 'bg-violet-600 text-white shadow-sm' : 'text-gray-500 hover:bg-white/[0.05] hover:text-white'}`}
-                  title="Videos"
+                  title={__bsT("Videos")}
                 >
                   <Play className="h-4 w-4" />
                 </button>
@@ -2204,10 +2206,10 @@ export const Gallery: React.FC<GalleryProps> = ({
 
               <button
                 onClick={() => setShowFavoritesOnly(!showFavoritesOnly)}
-                aria-label="Toggle favorites"
+                aria-label={__bsT("Toggle favorites")}
                 aria-pressed={showFavoritesOnly}
                 className={`grid h-10 w-10 place-items-center rounded-xl border transition-colors ${showFavoritesOnly ? 'border-pink-400/60 bg-pink-600 text-white' : 'border-white/[0.08] bg-[#161b22] text-gray-400 hover:border-white/15 hover:text-white'}`}
-                title="Favorites"
+                title={__bsT("Favorites")}
               >
                 <Heart className={`h-4 w-4 ${showFavoritesOnly ? 'fill-current' : ''}`} />
               </button>
@@ -2215,10 +2217,10 @@ export const Gallery: React.FC<GalleryProps> = ({
               <div ref={gridMenuRef} className="relative hidden sm:block">
                 <button
                   onClick={() => { setIsGridMenuOpen(!isGridMenuOpen); setIsNotificationPanelOpen(false); setIsUserMenuOpen(false); }}
-                  aria-label="Grid density"
+                  aria-label={__bsT("Grid density")}
                   aria-expanded={isGridMenuOpen}
                   className={`relative grid h-10 w-10 place-items-center rounded-xl border transition-colors ${isGridMenuOpen ? 'border-violet-400/60 bg-violet-600 text-white' : 'border-white/[0.08] bg-[#161b22] text-gray-400 hover:border-white/15 hover:text-white'}`}
-                  title="Grid density"
+                  title={__bsT("Grid density")}
                 >
                   <Grid3X3 className="h-4 w-4" />
                 </button>
@@ -2226,8 +2228,8 @@ export const Gallery: React.FC<GalleryProps> = ({
                   <div className="absolute right-0 top-full z-[200] mt-2 w-56 rounded-2xl border border-white/10 bg-[#161b22] p-4 shadow-2xl animate-in fade-in slide-in-from-top-1 duration-150">
                     <div className="mb-3 flex items-center justify-between">
                       <div>
-                        <p className="text-xs font-semibold text-white">Grid density</p>
-                        <p className="mt-0.5 text-[10px] text-gray-500">{gridCols} columns</p>
+                        <p className="text-xs font-semibold text-white">{__bsT("Grid density")}</p>
+                        <p className="mt-0.5 text-[10px] text-gray-500">{gridCols} {__bsT("columns")}</p>
                       </div>
                       <Grid3X3 className="h-4 w-4 text-violet-400" />
                     </div>
@@ -2236,14 +2238,14 @@ export const Gallery: React.FC<GalleryProps> = ({
                         type="button"
                         onClick={() => setGridCols(current => Math.max(2, current - 1))}
                         disabled={gridCols <= 2}
-                        aria-label="Decrease grid density and enlarge items"
-                        title="Larger items"
+                        aria-label={__bsT("Decrease grid density and enlarge items")}
+                        title={__bsT("Larger items")}
                         className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-white/[0.08] bg-black/20 text-gray-400 transition-colors hover:border-violet-400/30 hover:bg-violet-500/10 hover:text-violet-200 disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:border-white/[0.08] disabled:hover:bg-black/20 disabled:hover:text-gray-400"
                       >
                         <Minus className="h-4 w-4" />
                       </button>
                       <input
-                        aria-label="Grid columns"
+                        aria-label={__bsT("Grid columns")}
                         type="range" min="2" max="8" value={gridCols}
                         onChange={(event) => setGridCols(parseInt(event.target.value, 10))}
                         className="h-1.5 min-w-0 flex-1 cursor-pointer appearance-none rounded-lg bg-gray-700 accent-violet-500"
@@ -2252,14 +2254,14 @@ export const Gallery: React.FC<GalleryProps> = ({
                         type="button"
                         onClick={() => setGridCols(current => Math.min(8, current + 1))}
                         disabled={gridCols >= 8}
-                        aria-label="Increase grid density and shrink items"
-                        title="Smaller items"
+                        aria-label={__bsT("Increase grid density and shrink items")}
+                        title={__bsT("Smaller items")}
                         className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-white/[0.08] bg-black/20 text-gray-400 transition-colors hover:border-violet-400/30 hover:bg-violet-500/10 hover:text-violet-200 disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:border-white/[0.08] disabled:hover:bg-black/20 disabled:hover:text-gray-400"
                       >
                         <Plus className="h-4 w-4" />
                       </button>
                     </div>
-                    <div className="mt-2 flex justify-between text-[9px] font-medium text-gray-600"><span>Large</span><span>Compact</span></div>
+                    <div className="mt-2 flex justify-between text-[9px] font-medium text-gray-600"><span>{__bsT("Large")}</span><span>{__bsT("Compact")}</span></div>
                   </div>
                 )}
               </div>
@@ -2267,21 +2269,21 @@ export const Gallery: React.FC<GalleryProps> = ({
 
               <>
                 <div className="h-6 w-px shrink-0 bg-white/[0.08]" />
-                <div className="flex shrink-0 items-center gap-1.5" aria-label="Gallery actions">
+                <div className="flex shrink-0 items-center gap-1.5" aria-label={__bsT("Gallery actions")}>
                   {!isLocalWorkspace() && !isReadOnly && currentFolder && !showFavoritesOnly && <button
-                    onClick={() => setSharingFolder(currentFolder)} title="Share folder with URL" aria-label="Share folder with URL"
+                    onClick={() => setSharingFolder(currentFolder)} title={__bsT("Share folder with URL")} aria-label={__bsT("Share folder with URL")}
                     className="flex h-10 items-center justify-center gap-2 rounded-xl border border-white/[0.08] bg-[#161b22] px-3 text-xs font-semibold text-gray-300 hover:text-white">
-                    <ShareLink className="h-4 w-4" /><span className="hidden xl:inline">Share</span>
+                    <ShareLink className="h-4 w-4" /><span className="hidden xl:inline">{__bsT("Share")}</span>
                   </button>}
                   <button
                     onClick={() => { setIsSelectionMode(!isSelectionMode); setSelectedIds(new Set()); }}
-                    aria-label={isSelectionMode ? `Exit selection mode, ${selectedIds.size} selected` : 'Select gallery items'}
+                    aria-label={isSelectionMode ? `Exit selection mode, ${selectedIds.size} selected` : __bsT("Select gallery items")}
                     aria-pressed={isSelectionMode}
                     className={`flex h-10 items-center justify-center gap-2 rounded-xl border px-3 text-xs font-semibold transition-colors ${isSelectionMode ? 'border-violet-400/60 bg-violet-600 text-white' : 'border-white/[0.08] bg-[#161b22] text-gray-300 hover:border-white/15 hover:text-white'}`}
-                    title="Select items"
+                    title={__bsT("Select items")}
                   >
                     <MousePointer2 className="h-4 w-4" />
-                    <span className="hidden xl:inline">{isSelectionMode ? `Selected (${selectedIds.size})` : 'Select'}</span>
+                    <span className="hidden xl:inline">{isSelectionMode ? `Selected (${selectedIds.size})` : __bsT("Select")}</span>
                   </button>
                   {!isReadOnly && <button
                     onClick={openCreateFolderModal}
@@ -2298,7 +2300,7 @@ export const Gallery: React.FC<GalleryProps> = ({
           <div className="order-2 ml-auto flex shrink-0 items-center gap-1.5 md:order-3 sm:gap-2">
             <button ref={searchButtonRef} onClick={openSearch} aria-label={t('Search gallery')} aria-haspopup="dialog" aria-expanded={isSearchOpen} aria-keyshortcuts="Meta+K Control+K /" title={`${t('Search gallery')} (⌘K / Ctrl+K or /)`}
               className="flex h-10 min-w-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-white/[0.08] bg-[#161b22] px-3 text-gray-400 transition-colors hover:border-violet-400/40 hover:text-white">
-              <Search className="h-4 w-4" /><span className="hidden xl:inline text-sm">{t('Search')}</span><kbd className="hidden 2xl:inline text-[10px] text-gray-500">⌘ / Ctrl K</kbd>
+              <Search className="h-4 w-4" /><span className="hidden xl:inline text-sm">{t('Search')}</span><kbd className="hidden 2xl:inline text-[10px] text-gray-500">{__bsT("⌘ / Ctrl K")}</kbd>
             </button>
             <button
               onClick={() => {
@@ -2340,16 +2342,16 @@ export const Gallery: React.FC<GalleryProps> = ({
                 {toasts.length > 0 && (
                   <>
                     <span aria-hidden="true" className="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-[#0d1117] bg-violet-500 px-1 text-[10px] font-bold text-white">
-                      {toasts.length > 9 ? '9+' : toasts.length}
+                      {toasts.length > 9 ? __bsT("9+") : toasts.length}
                     </span>
-                    <span id="notification-count" className="sr-only">{toasts.length} {toasts.length === 1 ? 'update' : 'updates'}</span>
+                    <span id="notification-count" className="sr-only">{toasts.length} {toasts.length === 1 ? __bsT("update") : __bsT("updates")}</span>
                   </>
                 )}
               </button>
 
               {/* Always mounted, open or closed: only newly added finished or failed updates are announced, and progress changes in the panel list are not. */}
               <div data-notification-announcer role="status" aria-live="polite" aria-atomic="false" aria-relevant="additions" className="sr-only">
-                {toasts.filter(toast => toast.type !== 'loading').map(toast => <p key={toast.id}>{toast.title}{toast.message ? `. ${toast.message}` : ''}</p>)}
+                {toasts.filter(toast => toast.type !== 'loading').map(toast => <p key={toast.id}>{toast.title}{toast.message ? `. ${toast.message}` : __bsT("")}</p>)}
               </div>
 
               {/* Notification Panel Dropdown */}
@@ -2362,7 +2364,7 @@ export const Gallery: React.FC<GalleryProps> = ({
                   <div className="px-4 py-3 bg-gray-900/50 border-b border-gray-800 flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <Bell className="w-4 h-4 text-violet-400" />
-                      <span className="text-sm font-semibold text-white">Notifications</span>
+                      <span className="text-sm font-semibold text-white">{__bsT("Notifications")}</span>
                       <span className="text-xs text-gray-500">({toasts.length})</span>
                     </div>
                     {toasts.some(toast => toast.type !== 'loading') && onDismissAllToasts && (
@@ -2370,8 +2372,7 @@ export const Gallery: React.FC<GalleryProps> = ({
                         onClick={onDismissAllToasts}
                         className="text-[10px] font-medium text-gray-400 hover:text-red-400 px-2 py-1 hover:bg-red-500/10 rounded-lg transition-colors"
                       >
-                        Clear All
-                      </button>
+                        {__bsT("Clear All")}</button>
                     )}
                   </div>
 
@@ -2380,8 +2381,8 @@ export const Gallery: React.FC<GalleryProps> = ({
                     {toasts.length === 0 ? (
                       <div className="p-8 text-center">
                         <Bell className="w-10 h-10 text-gray-700 mx-auto mb-3" />
-                        <p className="text-sm text-gray-500">No notifications</p>
-                        <p className="text-xs text-gray-600 mt-1">Generation updates will appear here</p>
+                        <p className="text-sm text-gray-500">{__bsT("No notifications")}</p>
+                        <p className="text-xs text-gray-600 mt-1">{__bsT("Generation updates will appear here")}</p>
                       </div>
                     ) : (
                       <div className="p-2 space-y-2">
@@ -2465,12 +2466,12 @@ export const Gallery: React.FC<GalleryProps> = ({
                       setIsNotificationPanelOpen(false);
                       setIsGridMenuOpen(false);
                     }}
-                    aria-label="Open user menu"
+                    aria-label={__bsT("Open user menu")}
                     aria-expanded={isUserMenuOpen}
                     className={`flex h-10 items-center gap-2 rounded-xl border bg-[#161b22] p-1.5 transition-colors ${isUserMenuOpen ? 'border-violet-400/60' : 'border-white/[0.08] hover:border-white/15'}`}
                   >
                     {userProfile.avatar_url ? (
-                      <img src={userProfile.avatar_url} alt="" className="h-7 w-7 rounded-lg object-cover" />
+                      <img src={userProfile.avatar_url} alt={__bsT("")} className="h-7 w-7 rounded-lg object-cover" />
                     ) : (
                       <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-violet-600 text-[10px] font-bold text-white">
                         {(userProfile.display_name || userProfile.email || '?')[0].toUpperCase()}
@@ -2497,15 +2498,14 @@ export const Gallery: React.FC<GalleryProps> = ({
                             className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-violet-300 transition-colors hover:bg-violet-500/10 hover:text-violet-200"
                           >
                             <ShieldCheck className="h-4 w-4" />
-                            Admin Dashboard
-                          </button>
+                            {__bsT("Admin Dashboard")}</button>
                         )}
                         {onSignOut && (
                           <button
                             onClick={onSignOut}
                             className="w-full rounded-lg px-3 py-2 text-left text-sm text-red-400 transition-colors hover:bg-red-500/10"
                           >
-                            {isLocalWorkspace() ? 'Close workspace' : 'Sign Out'}
+                            {isLocalWorkspace() ? __bsT("Close workspace") : __bsT("Sign Out")}
                           </button>
                         )}
                       </div>
@@ -2522,7 +2522,7 @@ export const Gallery: React.FC<GalleryProps> = ({
         {downloadError && !selectedMedia && (
           <div role="alert" className="flex items-center gap-2 border-b border-red-400/20 bg-[#25151d] px-4 py-2 text-xs text-red-200 sm:px-6">
             <span>{downloadError.message}</span>
-            <button type="button" onClick={() => setDownloadError(null)} aria-label="Dismiss download error" className="ml-auto p-1"><X className="h-3.5 w-3.5" /></button>
+            <button type="button" onClick={() => setDownloadError(null)} aria-label={__bsT("Dismiss download error")} className="ml-auto p-1"><X className="h-3.5 w-3.5" /></button>
           </div>
         )}
 
@@ -2535,7 +2535,7 @@ export const Gallery: React.FC<GalleryProps> = ({
             <span>{moveError || (isMoving ? 'Moving to folder...' : activeDrag?.type === 'image'
               ? `Dragging ${activeDrag.ids.length} item${activeDrag.ids.length === 1 ? '' : 's'}. Drop on a folder${currentFolderId ? ' or the back arrow' : ''}.`
               : 'Drop the folder on another folder or the back arrow.')}</span>
-            {moveError && <button type="button" onClick={() => setMoveError(null)} aria-label="Dismiss move error" className="ml-auto p-1"><X className="h-3.5 w-3.5" /></button>}
+            {moveError && <button type="button" onClick={() => setMoveError(null)} aria-label={__bsT("Dismiss move error")} className="ml-auto p-1"><X className="h-3.5 w-3.5" /></button>}
           </div>
         )}
 
@@ -2549,38 +2549,38 @@ export const Gallery: React.FC<GalleryProps> = ({
                   <Check className="h-4 w-4" />
                 </div>
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-white">{selectedIds.size} selected</p>
-                  <p className="hidden text-[11px] text-gray-500 sm:block">{isReadOnly ? 'Choose images to compare' : 'Compare images, or choose an action'}</p>
+                  <p className="truncate text-sm font-semibold text-white">{selectedIds.size} {__bsT("selected")}</p>
+                  <p className="hidden text-[11px] text-gray-500 sm:block">{isReadOnly ? __bsT("Choose images to compare") : __bsT("Compare images, or choose an action")}</p>
                 </div>
               </div>
 
               <div className="order-3 flex w-full flex-wrap items-center gap-1.5 sm:order-none sm:ml-auto sm:w-auto sm:gap-2">
-              <button ref={compareButtonRef} type="button" aria-label="Compare selected images" aria-keyshortcuts="C" disabled={comparableSelection.length < 2 || isMoving}
+              <button ref={compareButtonRef} type="button" aria-label={__bsT("Compare selected images")} aria-keyshortcuts="C" disabled={comparableSelection.length < 2 || isMoving}
                 onClick={() => { setComparisonNotice(null); setComparisonIds(comparableSelection.map(media => media.id)); setMoveMenuOpen(false); }}
                 className="flex h-10 flex-1 items-center justify-center gap-2 rounded-xl border border-violet-400/30 bg-violet-500/15 px-3 text-xs font-semibold text-violet-200 transition-colors hover:bg-violet-500/25 disabled:opacity-40 sm:flex-none"
-                title={comparableSelection.length < 2 ? 'Select at least two available images' : 'Compare selected images (C)'}>
-                <Layers className="h-4 w-4" /> Compare <kbd className="rounded border border-violet-400/25 px-1 text-[10px] opacity-70">C</kbd>
+                title={comparableSelection.length < 2 ? __bsT("Select at least two available images") : __bsT("Compare selected images (C)")}>
+                <Layers className="h-4 w-4" /> {__bsT("Compare") + " "}<kbd className="rounded border border-violet-400/25 px-1 text-[10px] opacity-70">C</kbd>
               </button>
               {!isReadOnly && <>
               {isPhotoDevice && (
                 <button type="button" onClick={preparedPhotos ? handleSharePhotos : handlePreparePhotos}
-                  aria-label={preparedPhotos ? 'Save selected images to Photos' : 'Prepare selected images for Photos'}
+                  aria-label={preparedPhotos ? __bsT("Save selected images to Photos") : __bsT("Prepare selected images for Photos")}
                   disabled={isMoving || isDownloadingBatch || isPreparingPhotos || isSharingPhotos}
                   className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-xl border border-violet-400/30 bg-violet-500/15 px-3 text-xs font-semibold text-violet-200 transition-colors hover:bg-violet-500/25 disabled:opacity-50 sm:flex-none">
                   {isPreparingPhotos || isSharingPhotos ? <Loader2 className="h-4 w-4 animate-spin" /> : <ImagePlus className="h-4 w-4" />}
-                  {isPreparingPhotos ? 'Preparing…' : preparedPhotos ? 'Save to Photos' : 'Prepare photos'}
+                  {isPreparingPhotos ? __bsT("Preparing…") : preparedPhotos ? __bsT("Save to Photos") : __bsT("Prepare photos")}
                 </button>
               )}
               {!isPhotoDevice && (
                 <button
                   onClick={handleBatchDownload}
                   disabled={isDownloadingBatch || isMoving}
-                  aria-label="Download selected media as ZIP, including a manifest with prompts and references"
-                  title="Includes manifest.json with prompts, settings and reference names"
+                  aria-label={__bsT("Download selected media as ZIP, including a manifest with prompts and references")}
+                  title={__bsT("Includes manifest.json with prompts, settings and reference names")}
                   className="flex h-10 items-center gap-2 rounded-xl border border-white/[0.08] bg-[#161b22] px-3 text-xs font-semibold text-gray-300 transition-colors hover:border-white/15 hover:text-white disabled:cursor-wait disabled:opacity-60"
                 >
                   {isDownloadingBatch ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
-                  <span className="hidden md:inline">Download ZIP</span>
+                  <span className="hidden md:inline">{__bsT("Download ZIP")}</span>
                 </button>
               )}
               </>}
@@ -2600,20 +2600,20 @@ export const Gallery: React.FC<GalleryProps> = ({
                     setDragOverTarget(null);
                     setMoveMenuOpen(true);
                   }}
-                  aria-label="Move"
+                  aria-label={__bsT("Move")}
                   aria-haspopup="menu"
                   aria-expanded={moveMenuOpen}
                   className={`flex h-10 items-center gap-2 rounded-xl border px-3 text-xs font-semibold transition-colors ${moveMenuOpen ? 'border-violet-400/50 bg-violet-500/15 text-violet-200' : 'border-white/[0.08] bg-[#161b22] text-gray-300 hover:border-white/15 hover:text-white'}`}
                 >
                   <FolderOpen className="h-4 w-4" />
-                  <span className="hidden sm:inline">Move</span>
+                  <span className="hidden sm:inline">{__bsT("Move")}</span>
                   <ChevronDown className={`h-3.5 w-3.5 transition-transform ${moveMenuOpen ? 'rotate-180' : ''}`} />
                 </button>
                 {moveMenuOpen && (
                   <div role="menu" className="absolute right-0 top-full z-[200] mt-2 w-72 max-w-[calc(100vw-24px)] overflow-hidden rounded-2xl border border-white/[0.09] bg-[#151a22] shadow-[0_24px_70px_rgba(0,0,0,0.55)] animate-in fade-in slide-in-from-top-2 duration-150 sm:w-80">
                     {/* Header */}
                     <div className="border-b border-white/[0.07] bg-[#11161d] px-4 py-3">
-                      <span className="text-xs font-bold uppercase tracking-[0.12em] text-gray-400">Move to folder</span>
+                      <span className="text-xs font-bold uppercase tracking-[0.12em] text-gray-400">{__bsT("Move to folder")}</span>
                     </div>
 
                     <div className="max-h-72 space-y-1 overflow-y-auto p-2 custom-scrollbar">
@@ -2630,7 +2630,7 @@ export const Gallery: React.FC<GalleryProps> = ({
                         <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-white/[0.06] bg-[#202735] text-gray-500 transition-colors group-hover:border-violet-400/25 group-hover:bg-violet-500/15 group-hover:text-violet-300">
                           <FolderIcon className="h-5 w-5" />
                         </div>
-                        <span className="min-w-0 flex-1 truncate font-semibold">Root Directory</span>
+                        <span className="min-w-0 flex-1 truncate font-semibold">{__bsT("Root Directory")}</span>
                       </button>
 
                       {/* Folders List */}
@@ -2657,7 +2657,7 @@ export const Gallery: React.FC<GalleryProps> = ({
                       ))}
 
                       {folders.filter(f => f.id !== currentFolderId).length === 0 && (
-                        <div className="text-center py-3 text-gray-600 text-xs">No other folders</div>
+                        <div className="text-center py-3 text-gray-600 text-xs">{__bsT("No other folders")}</div>
                       )}
                     </div>
                   </div>
@@ -2667,11 +2667,11 @@ export const Gallery: React.FC<GalleryProps> = ({
               <button
                 onClick={handleBatchDelete}
                 disabled={isMoving}
-                aria-label="Delete selected media"
+                aria-label={__bsT("Delete selected media")}
                 className="flex h-10 items-center gap-2 rounded-xl border border-red-400/20 bg-red-500/10 px-3 text-xs font-semibold text-red-300 transition-colors hover:border-red-400/35 hover:bg-red-500/15 hover:text-red-200"
               >
                 <Trash2 className="h-4 w-4" />
-                <span className="hidden sm:inline">Delete</span>
+                <span className="hidden sm:inline">{__bsT("Delete")}</span>
               </button>
               </>}
 
@@ -2681,15 +2681,15 @@ export const Gallery: React.FC<GalleryProps> = ({
                   setSelectedIds(new Set());
                   setIsSelectionMode(false);
                 }}
-                aria-label="Exit selection mode"
+                aria-label={__bsT("Exit selection mode")}
                 className="grid h-10 w-10 place-items-center rounded-xl border border-white/[0.08] bg-[#161b22] text-gray-500 transition-colors hover:border-white/15 hover:text-white"
-                title="Exit selection"
+                title={__bsT("Exit selection")}
               >
                 <X className="h-4 w-4" />
               </button>
               </div>
             </div>
-            {selectedIds.size > comparableSelection.length && <p role="status" className="mt-2 text-[11px] text-gray-400">{getCountLabel(selectedIds.size - comparableSelection.length, 'unavailable or non-image item', 'unavailable or non-image items')} excluded from comparison</p>}
+            {selectedIds.size > comparableSelection.length && <p role="status" className="mt-2 text-[11px] text-gray-400">{getCountLabel(selectedIds.size - comparableSelection.length, 'unavailable or non-image item', 'unavailable or non-image items')} {__bsT("excluded from comparison")}</p>}
             {batchDownloadError && <p role="alert" className="mt-2 text-xs text-amber-200">{batchDownloadError}</p>}
             {!isReadOnly && isPhotoDevice && (
               <div className="mt-2 border-t border-white/[0.06] pt-2">
@@ -2697,17 +2697,17 @@ export const Gallery: React.FC<GalleryProps> = ({
                   <p role="status" className="text-xs text-gray-400">
                     {isPreparingPhotos ? `Preparing photos ${photoProgress.completed}/${photoProgress.total || selectedIds.size}…`
                       : preparedPhotos ? `${getCountLabel(preparedPhotos.length, 'photo', 'photos')} ready. Choose “Save ${preparedPhotos.length === 1 ? 'Image' : 'Images'}” in the share sheet.`
-                      : 'Save originals to Photos using your phone’s share sheet.'}
+                      : __bsT("Save originals to Photos using your phone’s share sheet.")}
                   </p>
                   {isPreparingPhotos && (
                     <button type="button" className="rounded-lg border border-white/10 px-3 py-2 text-xs text-gray-300" onClick={() => {
                       photoPreparationRef.current?.abort(); photoPreparationRef.current = null; setIsPreparingPhotos(false);
-                    }}>Cancel</button>
+                    }}>{__bsT("Cancel")}</button>
                   )}
                 </div>
                 {(photoShareError || photoShareMessage) && <p role={photoShareError ? 'alert' : 'status'} className={`mt-2 text-xs ${photoShareError ? 'text-red-300' : 'text-gray-400'}`}>{photoShareError || photoShareMessage}</p>}
                 <button type="button" onClick={handleBatchDownload} disabled={isDownloadingBatch || isPreparingPhotos || isSharingPhotos || isMoving}
-                  className="mt-2 text-[11px] text-gray-500 underline underline-offset-2 disabled:opacity-50" title="Includes manifest.json with prompts, settings and reference names">Download ZIP to Files instead</button>
+                  className="mt-2 text-[11px] text-gray-500 underline underline-offset-2 disabled:opacity-50" title={__bsT("Includes manifest.json with prompts, settings and reference names")}>{__bsT("Download ZIP to Files instead")}</button>
               </div>
             )}
           </div>
@@ -2745,14 +2745,14 @@ export const Gallery: React.FC<GalleryProps> = ({
               >
                 {isDropTarget && (
                   <div className="pointer-events-none absolute inset-0 z-40 grid place-items-center bg-violet-950/85 p-3 text-center text-sm font-semibold text-violet-100">
-                    {activeDrag?.type === 'image' ? `Move ${dropItemCount} item${dropItemCount === 1 ? '' : 's'} here` : 'Move here'}
+                    {activeDrag?.type === 'image' ? `Move ${dropItemCount} item${dropItemCount === 1 ? '' : 's'} here` : __bsT("Move here")}
                   </div>
                 )}
                 <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_12%_18%,rgba(139,92,246,0.13),transparent_44%)]" />
                 <FolderPreview key={`${galleryOwner?.user_id || 'self'}:${folder.id}`} media={folderPreviews.get(folder.id) || []} />
                 {isRenaming ? (
                   <div className="absolute inset-0 z-30 flex flex-col justify-center gap-2 bg-[#121923]/95 p-4 backdrop-blur-md" onClick={e => e.stopPropagation()}>
-                    <div className="flex items-center gap-2 text-xs font-semibold text-violet-200"><Pencil className="h-3.5 w-3.5" />Rename folder</div>
+                    <div className="flex items-center gap-2 text-xs font-semibold text-violet-200"><Pencil className="h-3.5 w-3.5" />{__bsT("Rename folder")}</div>
                     <input
                       autoFocus
                       className="h-9 w-full rounded-lg border border-violet-400/30 bg-black/30 px-2.5 text-xs text-white outline-none focus:border-violet-400/60 focus:ring-2 focus:ring-violet-500/10"
@@ -2764,8 +2764,8 @@ export const Gallery: React.FC<GalleryProps> = ({
                     />
                     {folderRenameError && <p id="rename-folder-error" role="alert" title={folderRenameError} className="truncate text-[10px] text-red-300">{folderRenameError}</p>}
                     <div className="flex w-full gap-1.5">
-                      <button onClick={() => { setRenamingFolderId(null); setFolderRenameError(null); }} className="h-8 flex-1 rounded-lg border border-white/[0.07] text-[10px] font-semibold text-gray-400 hover:bg-white/[0.04] hover:text-white">Cancel</button>
-                      <button onClick={handleRenameFolder} disabled={!newFolderName.trim()} className="h-8 flex-1 rounded-lg bg-violet-600 text-[10px] font-semibold text-white hover:bg-violet-500 disabled:opacity-40">Save</button>
+                      <button onClick={() => { setRenamingFolderId(null); setFolderRenameError(null); }} className="h-8 flex-1 rounded-lg border border-white/[0.07] text-[10px] font-semibold text-gray-400 hover:bg-white/[0.04] hover:text-white">{__bsT("Cancel")}</button>
+                      <button onClick={handleRenameFolder} disabled={!newFolderName.trim()} className="h-8 flex-1 rounded-lg bg-violet-600 text-[10px] font-semibold text-white hover:bg-violet-500 disabled:opacity-40">{__bsT("Save")}</button>
                     </div>
                   </div>
                 ) : (
@@ -2777,8 +2777,8 @@ export const Gallery: React.FC<GalleryProps> = ({
                       <div className="max-w-[78%] min-w-0">
                         <span className="block truncate text-sm font-semibold text-gray-200 transition-colors group-hover:text-white sm:text-[15px]">{folder.name}</span>
                         <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[10px] font-medium">
-                          <span className="rounded-full border border-white/[0.07] bg-black/20 px-2 py-0.5 text-gray-500">{folderItemCount} item{folderItemCount === 1 ? '' : 's'}</span>
-                          {childFolderCount > 0 && <span className="rounded-full border border-white/[0.07] bg-black/20 px-2 py-0.5 text-gray-500">{childFolderCount} folder{childFolderCount === 1 ? '' : 's'}</span>}
+                          <span className="rounded-full border border-white/[0.07] bg-black/20 px-2 py-0.5 text-gray-500">{folderItemCount} {__bsT("item")}{folderItemCount === 1 ? __bsT("") : __bsT("s")}</span>
+                          {childFolderCount > 0 && <span className="rounded-full border border-white/[0.07] bg-black/20 px-2 py-0.5 text-gray-500">{childFolderCount} {__bsT("folder")}{childFolderCount === 1 ? __bsT("") : __bsT("s")}</span>}
                           {(folderStats.get(folder.id)?.totalCost || 0) > 0 && (
                             <span className="rounded-full border border-emerald-400/15 bg-emerald-500/[0.08] px-2 py-0.5 text-emerald-400/90">~${(folderStats.get(folder.id)?.totalCost || 0).toFixed(2)}</span>
                           )}
@@ -2787,7 +2787,7 @@ export const Gallery: React.FC<GalleryProps> = ({
                     </div>
 
                     {!isReadOnly && <div className="absolute right-2.5 top-2.5 z-20 flex gap-1 opacity-100 transition-opacity md:opacity-0 md:group-hover:opacity-100">
-                      {!isLocalWorkspace() && <button onClick={event => { event.stopPropagation(); setSharingFolder(folder); }} title="Share folder with URL" aria-label={`Share ${folder.name} with URL`}
+                      {!isLocalWorkspace() && <button onClick={event => { event.stopPropagation(); setSharingFolder(folder); }} title={__bsT("Share folder with URL")} aria-label={`Share ${folder.name} with URL`}
                         className="grid h-8 w-8 place-items-center rounded-lg border border-white/[0.08] bg-black/55 text-gray-400 backdrop-blur-sm hover:text-white"><ShareLink className="h-3.5 w-3.5" /></button>}
                       <button
                         onClick={(e) => {
@@ -2797,7 +2797,7 @@ export const Gallery: React.FC<GalleryProps> = ({
                           setFolderRenameError(null);
                         }}
                         className="grid h-8 w-8 place-items-center rounded-lg border border-white/[0.08] bg-black/55 text-gray-400 backdrop-blur-sm transition-colors hover:border-white/15 hover:text-white"
-                        title="Rename"
+                        title={__bsT("Rename")}
                       >
                         <Pencil className="w-3.5 h-3.5" />
                       </button>
@@ -2808,7 +2808,7 @@ export const Gallery: React.FC<GalleryProps> = ({
                         }}
                         disabled={deletingFolderId === folder.id}
                         className="grid h-8 w-8 place-items-center rounded-lg border border-white/[0.08] bg-black/55 text-gray-400 backdrop-blur-sm transition-colors hover:border-red-400/30 hover:text-red-300 disabled:cursor-wait disabled:opacity-60"
-                        title="Delete folder and contents"
+                        title={__bsT("Delete folder and contents")}
                       >
                         {deletingFolderId === folder.id
                           ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -2854,8 +2854,7 @@ export const Gallery: React.FC<GalleryProps> = ({
                     />
                     <div className="absolute top-2 left-2 pointer-events-none flex items-center gap-1.5 rounded-full border border-violet-400/30 bg-black/75 px-2.5 py-1 text-[10px] font-semibold text-violet-200 backdrop-blur-sm">
                       <Loader2 className="h-3 w-3 animate-spin" />
-                      Saving to Gallery...
-                    </div>
+                      {__bsT("Saving to Gallery...")}</div>
                   </div>
                 );
               }
@@ -2871,21 +2870,21 @@ export const Gallery: React.FC<GalleryProps> = ({
                   role="status"
                   aria-live="polite"
                   aria-label={`${loadingTitle}${showLoadingProgress ? ` ${estimatedProgress ? 'estimated ' : ''}${pct}%` : ''}`}
-                  title={estimatedProgress ? 'Estimated progress. OpenAI does not report a completion percentage.' : undefined}
+                  title={estimatedProgress ? __bsT("Estimated progress. OpenAI does not report a completion percentage.") : undefined}
                 >
                   {isVideoLoading && !isReadOnly && (
                     <button
                       onClick={(e) => { e.stopPropagation(); onDelete(media); }}
                       className="absolute top-1.5 right-1.5 z-10 w-6 h-6 rounded-full bg-black/60 hover:bg-red-500 text-white flex items-center justify-center transition-colors opacity-70 hover:opacity-100"
-                      title="Cancel generation and remove"
-                      aria-label="Cancel generation"
+                      title={__bsT("Cancel generation and remove")}
+                      aria-label={__bsT("Cancel generation")}
                     >
                       <X className="w-3.5 h-3.5" />
                     </button>
                   )}
                   {isPreparingImage && media.brainstormBatchId && onCancelBrainstorm && !isReadOnly && (
-                    <button onClick={() => onCancelBrainstorm(media.brainstormBatchId!)} aria-label="Cancel brainstorm batch"
-                      title="Cancel all images in this brainstorm batch before generation starts"
+                    <button onClick={() => onCancelBrainstorm(media.brainstormBatchId!)} aria-label={__bsT("Cancel brainstorm batch")}
+                      title={__bsT("Cancel all images in this brainstorm batch before generation starts")}
                       className="absolute top-2 right-2 z-10 flex h-7 w-7 items-center justify-center rounded-full bg-black/50 text-gray-400 hover:bg-red-500 hover:text-white">
                       <X className="h-4 w-4" />
                     </button>
@@ -2900,11 +2899,11 @@ export const Gallery: React.FC<GalleryProps> = ({
                         {loadingTitle}
                       </span>
                       {isQueuedImage && <span className="mt-1 text-[10px] leading-snug text-gray-500">{media.imageQueueWaitReason === 'quota'
-                        ? 'OpenAI balance or spend limit needs attention. Job saved; checks again automatically.'
-                        : media.imageQueueWaitReason === 'rate' ? 'Waiting for OpenAI rate limit. Starts automatically.' : 'Starts automatically when a slot is available'}</span>}
+                        ? __bsT("OpenAI balance or spend limit needs attention. Job saved; checks again automatically.")
+                        : media.imageQueueWaitReason === 'rate' ? __bsT("Waiting for OpenAI rate limit. Starts automatically.") : __bsT("Starts automatically when a slot is available")}</span>}
                       {showLoadingProgress && (
                         <span className="whitespace-nowrap text-sm font-semibold tabular-nums text-violet-300">
-                          {estimatedProgress ? 'Est. ' : ''}{pct}%
+                          {estimatedProgress ? __bsT("Est. ") : __bsT("")}{pct}%
                         </span>
                       )}
                     </div>
@@ -2969,7 +2968,7 @@ export const Gallery: React.FC<GalleryProps> = ({
                       e.stopPropagation();
                       if (onToggleFavorite) onToggleFavorite(media);
                     }}
-                    aria-label="Favorite"
+                    aria-label={__bsT("Favorite")}
                     aria-pressed={Boolean(media.isFavorite)}
                     className={`absolute top-2 right-2 z-20 p-2 rounded-full transition-all ${media.isFavorite ? 'bg-pink-600 text-white' : 'bg-black/40 text-white/50 hover:bg-black/60 hover:text-white'}`}
                   >
@@ -2988,8 +2987,7 @@ export const Gallery: React.FC<GalleryProps> = ({
                             onClick={(e) => { e.stopPropagation(); onDelete(media); }}
                             className="px-2 py-1 bg-red-600/80 hover:bg-red-500 rounded text-white text-[10px] font-medium"
                           >
-                            Remove
-                          </button>
+                            {__bsT("Remove")}</button>
                         )}
                       </div>
                     ) : media.url && !brokenImageIds.has(media.id) ? (
@@ -3023,8 +3021,7 @@ export const Gallery: React.FC<GalleryProps> = ({
                           onClick={(e) => { e.stopPropagation(); onDelete(media); }}
                           className="px-2 py-1 bg-red-600/80 hover:bg-red-500 rounded text-white text-[10px] font-medium"
                         >
-                          Remove
-                        </button>
+                          {__bsT("Remove")}</button>
                       </div>
                     )}
                   </div>
@@ -3044,7 +3041,7 @@ export const Gallery: React.FC<GalleryProps> = ({
                   <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 z-10 bg-gray-900/90">
                     <AlertCircle className="w-7 h-7 text-red-400" />
                     <span className="text-[10px] font-medium text-gray-400 uppercase tracking-wider">
-                      {media.mediaType === 'video' ? 'Video unavailable' : 'Broken image'}
+                      {media.mediaType === 'video' ? __bsT("Video unavailable") : __bsT("Broken image")}
                     </span>
                     <span className="text-[9px] text-gray-500 max-w-[80%] text-center leading-tight">
                       {media.error || 'Source URL may have expired'}
@@ -3061,16 +3058,14 @@ export const Gallery: React.FC<GalleryProps> = ({
                           className="flex items-center gap-1.5 px-3 py-1.5 bg-violet-600/90 hover:bg-violet-500 rounded-lg text-white text-xs font-medium transition-colors shadow-lg"
                           title={`Retry recovery from ${videoProviderName(media.taskId, media.videoModel === 'minimax-h3')}`}
                         >
-                          <RefreshCw className="w-3.5 h-3.5" /> Retry
-                        </button>
+                          <RefreshCw className="w-3.5 h-3.5" /> {__bsT("Retry")}</button>
                       )}
                       <button
                         onClick={(e) => { e.stopPropagation(); onDelete(media); }}
                         className="flex items-center gap-1.5 px-3 py-1.5 bg-red-600/90 hover:bg-red-500 rounded-lg text-white text-xs font-medium transition-colors shadow-lg"
-                        title="Delete broken media"
+                        title={__bsT("Delete broken media")}
                       >
-                        <Trash2 className="w-3.5 h-3.5" /> Remove
-                      </button>
+                        <Trash2 className="w-3.5 h-3.5" /> {__bsT("Remove")}</button>
                     </div>}
                   </div>
                 )}
@@ -3079,7 +3074,7 @@ export const Gallery: React.FC<GalleryProps> = ({
                   <div className="absolute bottom-2 left-2 right-2 pointer-events-none group-hover:opacity-0 transition-opacity">
                     <span className="inline-flex items-center gap-1 rounded-lg border border-amber-400/30 bg-gray-950/90 px-2 py-1 text-[10px] font-semibold text-amber-200">
                       <AlertTriangle className="h-3 w-3 shrink-0" />
-                      {media.imageOutputSize} · requested {media.imageRequestedSize}
+                      {media.imageOutputSize} {__bsT("· requested") + " "}{media.imageRequestedSize}
                     </span>
                   </div>
                 )}
@@ -3099,23 +3094,23 @@ export const Gallery: React.FC<GalleryProps> = ({
                       <div className={`grid ${isReadOnly ? 'grid-cols-1 gap-1' : aspectRatio < 1 ? 'grid-cols-2 gap-1' : onEditGenerate && media.mediaType !== 'video' ? 'grid-cols-5 gap-2' : 'grid-cols-4 gap-2'}`}>
                         {!isReadOnly && (
                           <>
-                            {onEditGenerate && isComparableImage(media) && <button type="button" onClick={(e) => { e.stopPropagation(); setEditingMediaId(media.id); setSelectedMediaId(media.id); }} aria-label={`Edit image ${media.id}`} className={`${aspectRatio < 1 ? 'p-1.5' : 'p-2'} bg-lime-400/90 hover:bg-lime-300 rounded-lg text-black transition-colors backdrop-blur-sm flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-300`} title="Edit image"><Pencil className={aspectRatio < 1 ? 'w-3.5 h-3.5' : 'w-5 h-5'} /></button>}
-                            <button onClick={(e) => { e.stopPropagation(); onRecreate(media); }} className={`${aspectRatio < 1 ? 'p-1.5' : 'p-2'} bg-gray-800/80 hover:bg-violet-600 rounded-lg text-white/90 hover:text-white transition-colors backdrop-blur-sm flex items-center justify-center`} title="Re-create"><RotateCcw className={aspectRatio < 1 ? 'w-3.5 h-3.5' : 'w-5 h-5'} /></button>
-                            <button onClick={(e) => { e.stopPropagation(); onUseAsReference(media); }} className={`${aspectRatio < 1 ? 'p-1.5' : 'p-2'} bg-gray-800/80 hover:bg-violet-600 rounded-lg text-white/90 hover:text-white transition-colors backdrop-blur-sm flex items-center justify-center`} title="Use as Reference"><ImagePlus className={aspectRatio < 1 ? 'w-3.5 h-3.5' : 'w-5 h-5'} /></button>
+                            {onEditGenerate && isComparableImage(media) && <button type="button" onClick={(e) => { e.stopPropagation(); setEditingMediaId(media.id); setSelectedMediaId(media.id); }} aria-label={`Edit image ${media.id}`} className={`${aspectRatio < 1 ? 'p-1.5' : 'p-2'} bg-lime-400/90 hover:bg-lime-300 rounded-lg text-black transition-colors backdrop-blur-sm flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-300`} title={__bsT("Edit image")}><Pencil className={aspectRatio < 1 ? 'w-3.5 h-3.5' : 'w-5 h-5'} /></button>}
+                            <button onClick={(e) => { e.stopPropagation(); onRecreate(media); }} className={`${aspectRatio < 1 ? 'p-1.5' : 'p-2'} bg-gray-800/80 hover:bg-violet-600 rounded-lg text-white/90 hover:text-white transition-colors backdrop-blur-sm flex items-center justify-center`} title={__bsT("Re-create")}><RotateCcw className={aspectRatio < 1 ? 'w-3.5 h-3.5' : 'w-5 h-5'} /></button>
+                            <button onClick={(e) => { e.stopPropagation(); onUseAsReference(media); }} className={`${aspectRatio < 1 ? 'p-1.5' : 'p-2'} bg-gray-800/80 hover:bg-violet-600 rounded-lg text-white/90 hover:text-white transition-colors backdrop-blur-sm flex items-center justify-center`} title={__bsT("Use as Reference")}><ImagePlus className={aspectRatio < 1 ? 'w-3.5 h-3.5' : 'w-5 h-5'} /></button>
                           </>
                         )}
                         {/* Download Button */}
                         {media.mediaType === 'video' ? (
-                          <button onClick={(e) => { e.stopPropagation(); handleDownloadPNG(media); }} className={`${aspectRatio < 1 ? 'p-1.5' : 'p-2'} bg-gray-800/80 hover:bg-violet-600 rounded-lg text-white/90 hover:text-white transition-colors backdrop-blur-sm flex items-center justify-center`} title="Download Video"><Download className={aspectRatio < 1 ? 'w-3.5 h-3.5' : 'w-5 h-5'} /></button>
+                          <button onClick={(e) => { e.stopPropagation(); handleDownloadPNG(media); }} className={`${aspectRatio < 1 ? 'p-1.5' : 'p-2'} bg-gray-800/80 hover:bg-violet-600 rounded-lg text-white/90 hover:text-white transition-colors backdrop-blur-sm flex items-center justify-center`} title={__bsT("Download Video")}><Download className={aspectRatio < 1 ? 'w-3.5 h-3.5' : 'w-5 h-5'} /></button>
                         ) : downloadMenuId === media.id ? (
                           <div className={`flex gap-0.5 ${aspectRatio < 1 ? '' : ''}`}>
-                            <button onClick={(e) => { e.stopPropagation(); handleDownloadPNG(media); }} className={`flex-1 ${aspectRatio < 1 ? 'p-1 text-[8px]' : 'p-1.5 text-[10px]'} bg-violet-600 hover:bg-violet-500 rounded-l-lg text-white transition-colors backdrop-blur-sm flex items-center justify-center font-bold`} title="Download original">{media.openaiImageOptions?.outputFormat.toUpperCase() || 'PNG'}</button>
-                            <button onClick={(e) => { e.stopPropagation(); handleDownloadJPEG(media); }} className={`flex-1 ${aspectRatio < 1 ? 'p-1 text-[8px]' : 'p-1.5 text-[10px]'} bg-violet-600 hover:bg-violet-500 rounded-r-lg text-white transition-colors backdrop-blur-sm flex items-center justify-center font-bold`} title="Download JPEG">JPG</button>
+                            <button onClick={(e) => { e.stopPropagation(); handleDownloadPNG(media); }} className={`flex-1 ${aspectRatio < 1 ? 'p-1 text-[8px]' : 'p-1.5 text-[10px]'} bg-violet-600 hover:bg-violet-500 rounded-l-lg text-white transition-colors backdrop-blur-sm flex items-center justify-center font-bold`} title={__bsT("Download original")}>{media.openaiImageOptions?.outputFormat.toUpperCase() || 'PNG'}</button>
+                            <button onClick={(e) => { e.stopPropagation(); handleDownloadJPEG(media); }} className={`flex-1 ${aspectRatio < 1 ? 'p-1 text-[8px]' : 'p-1.5 text-[10px]'} bg-violet-600 hover:bg-violet-500 rounded-r-lg text-white transition-colors backdrop-blur-sm flex items-center justify-center font-bold`} title={__bsT("Download JPEG")}>{__bsT("JPG")}</button>
                           </div>
                         ) : (
-                          <button onClick={(e) => handleDownloadClick(e, media.id)} className={`${aspectRatio < 1 ? 'p-1.5' : 'p-2'} bg-gray-800/80 hover:bg-violet-600 rounded-lg text-white/90 hover:text-white transition-colors backdrop-blur-sm flex items-center justify-center`} title="Download"><Download className={aspectRatio < 1 ? 'w-3.5 h-3.5' : 'w-5 h-5'} /></button>
+                          <button onClick={(e) => handleDownloadClick(e, media.id)} className={`${aspectRatio < 1 ? 'p-1.5' : 'p-2'} bg-gray-800/80 hover:bg-violet-600 rounded-lg text-white/90 hover:text-white transition-colors backdrop-blur-sm flex items-center justify-center`} title={__bsT("Download")}><Download className={aspectRatio < 1 ? 'w-3.5 h-3.5' : 'w-5 h-5'} /></button>
                         )}
-                        {!isReadOnly && <button onClick={(e) => { e.stopPropagation(); onDelete(media); }} className={`${aspectRatio < 1 ? 'p-1.5' : 'p-2'} bg-red-900/50 hover:bg-red-500 rounded-lg text-white/90 hover:text-white transition-colors backdrop-blur-sm flex items-center justify-center`} title="Delete"><Trash2 className={aspectRatio < 1 ? 'w-3.5 h-3.5' : 'w-5 h-5'} /></button>}
+                        {!isReadOnly && <button onClick={(e) => { e.stopPropagation(); onDelete(media); }} className={`${aspectRatio < 1 ? 'p-1.5' : 'p-2'} bg-red-900/50 hover:bg-red-500 rounded-lg text-white/90 hover:text-white transition-colors backdrop-blur-sm flex items-center justify-center`} title={__bsT("Delete")}><Trash2 className={aspectRatio < 1 ? 'w-3.5 h-3.5' : 'w-5 h-5'} /></button>}
                       </div>
                     </div>
                   </div>
@@ -3130,7 +3125,7 @@ export const Gallery: React.FC<GalleryProps> = ({
           <div className="flex justify-center py-8">
             <div className="flex items-center gap-2 text-gray-500 text-sm">
               <div className="w-4 h-4 border-2 border-gray-600 border-t-violet-500 rounded-full animate-spin" />
-              <span>Loading more images...</span>
+              <span>{__bsT("Loading more images...")}</span>
             </div>
           </div>
         )}
@@ -3138,9 +3133,9 @@ export const Gallery: React.FC<GalleryProps> = ({
 
       {/* Reference Image Preview Popup */}
       {previewRefImage && (
-        <div role="dialog" aria-modal="true" aria-label="Reference photo preview" tabIndex={-1} className="fixed inset-0 z-[200] bg-black/90 backdrop-blur-sm flex items-center justify-center p-8 animate-in fade-in duration-200 outline-none" onClick={() => setPreviewRefImage(null)} onKeyDown={e => { if (e.key === 'Tab') { e.preventDefault(); previewCloseRef.current?.focus(); } }}>
-          <button type="button" ref={previewCloseRef} autoFocus aria-label="Close reference preview" title="Close reference preview" className="absolute top-4 right-4 p-2 bg-gray-800 rounded-full text-white hover:bg-gray-700"><X className="w-6 h-6" /></button>
-          <img src={previewRefImage.data} alt="Reference" className="max-w-full max-h-full object-contain rounded-lg shadow-2xl" onClick={e => e.stopPropagation()} />
+        <div role="dialog" aria-modal="true" aria-label={__bsT("Reference photo preview")} tabIndex={-1} className="fixed inset-0 z-[200] bg-black/90 backdrop-blur-sm flex items-center justify-center p-8 animate-in fade-in duration-200 outline-none" onClick={() => setPreviewRefImage(null)} onKeyDown={e => { if (e.key === 'Tab') { e.preventDefault(); previewCloseRef.current?.focus(); } }}>
+          <button type="button" ref={previewCloseRef} autoFocus aria-label={__bsT("Close reference preview")} title={__bsT("Close reference preview")} className="absolute top-4 right-4 p-2 bg-gray-800 rounded-full text-white hover:bg-gray-700"><X className="w-6 h-6" /></button>
+          <img src={previewRefImage.data} alt={__bsT("Reference")} className="max-w-full max-h-full object-contain rounded-lg shadow-2xl" onClick={e => e.stopPropagation()} />
         </div>
       )}
 
@@ -3175,19 +3170,18 @@ export const Gallery: React.FC<GalleryProps> = ({
             onClick={() => setSelectedMediaId(null)}
           >
             <div data-gallery-viewer-toolbar className={`${isEditingSelectedMedia ? 'mb-3 flex w-full shrink-0 justify-end' : 'absolute right-4 top-4 z-50 flex'} items-center gap-2`}>
-              <button ref={detailsToggleRef} type="button" data-gallery-details-toggle aria-label={isDetailsVisible ? 'Hide details' : 'Show details'} aria-expanded={isDetailsVisible} aria-controls="gallery-details-pane" aria-keyshortcuts="Shift+B" title={`${isDetailsVisible ? 'Hide' : 'Show'} details (Shift+B)`}
+              <button ref={detailsToggleRef} type="button" data-gallery-details-toggle aria-label={isDetailsVisible ? __bsT("Hide details") : __bsT("Show details")} aria-expanded={isDetailsVisible} aria-controls="gallery-details-pane" aria-keyshortcuts="Shift+B" title={`${isDetailsVisible ? 'Hide' : 'Show'} details (Shift+B)`}
                 onClick={event => { event.stopPropagation(); setIsDetailsVisible(visible => !visible); }}
                 className="flex h-9 items-center gap-2 rounded-lg border border-white/10 bg-black/60 px-3 text-xs font-medium text-gray-200 backdrop-blur-sm transition-colors hover:bg-gray-800 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-400/50">
-                {isDetailsVisible ? <PanelRightClose className="h-4 w-4" /> : <PanelRightOpen className="h-4 w-4" />}Details
-              </button>
-              <button type="button" className="grid h-9 w-9 place-items-center rounded-lg border border-white/10 bg-black/60 text-gray-300 backdrop-blur-sm transition-colors hover:bg-gray-800 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-400/50" aria-label="Close image viewer" title="Close viewer (Esc)" onClick={event => { event.stopPropagation(); setSelectedMediaId(null); }}><X className="h-5 w-5" /></button>
+                {isDetailsVisible ? <PanelRightClose className="h-4 w-4" /> : <PanelRightOpen className="h-4 w-4" />}{__bsT("Details")}</button>
+              <button type="button" className="grid h-9 w-9 place-items-center rounded-lg border border-white/10 bg-black/60 text-gray-300 backdrop-blur-sm transition-colors hover:bg-gray-800 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-400/50" aria-label={__bsT("Close image viewer")} title={__bsT("Close viewer (Esc)")} onClick={event => { event.stopPropagation(); setSelectedMediaId(null); }}><X className="h-5 w-5" /></button>
             </div>
 
             {/* Previous Button */}
             {!isEditingSelectedMedia && selectedIndex > 0 && (
               <button
                 onClick={(e) => { e.stopPropagation(); handleNavigate(-1); }}
-                aria-label="Previous gallery item"
+                aria-label={__bsT("Previous gallery item")}
                 className="absolute left-4 top-1/2 -translate-y-1/2 p-3 bg-black/40 hover:bg-black/80 rounded-full text-white transition-all opacity-100 md:opacity-0 md:group-hover:opacity-100 z-50 shadow-lg border border-white/10"
               >
                 <ChevronLeft className="w-6 h-6" />
@@ -3198,7 +3192,7 @@ export const Gallery: React.FC<GalleryProps> = ({
             {!isEditingSelectedMedia && selectedIndex >= 0 && selectedIndex < navigableImages.length - 1 && (
               <button
                 onClick={(e) => { e.stopPropagation(); handleNavigate(1); }}
-                aria-label="Next gallery item"
+                aria-label={__bsT("Next gallery item")}
                 className="absolute right-4 top-1/2 -translate-y-1/2 p-3 bg-black/40 hover:bg-black/80 rounded-full text-white transition-all opacity-100 md:opacity-0 md:group-hover:opacity-100 z-50 shadow-lg border border-white/10"
               >
                 <ChevronRight className="w-6 h-6" />
@@ -3207,7 +3201,7 @@ export const Gallery: React.FC<GalleryProps> = ({
 
             {!isEditingSelectedMedia && selectedIndex >= 0 && navigableImages.length > 1 && (
               <div className="absolute bottom-2 left-1/2 z-20 max-w-[calc(100%-16px)] -translate-x-1/2 overflow-hidden text-ellipsis whitespace-nowrap rounded-full bg-black/60 px-3 py-1 text-[11px] text-white/75 pointer-events-none" aria-live="polite">
-                {selectedIndex + 1} / {navigableImages.length}{selectedMedia.mediaType !== 'video' && <span className="md:hidden"> · Swipe to browse · Swipe down to close</span>}
+                {selectedIndex + 1} / {navigableImages.length}{selectedMedia.mediaType !== 'video' && <span className="md:hidden"> {__bsT("· Swipe to browse · Swipe down to close")}</span>}
               </div>
             )}
 
@@ -3215,7 +3209,7 @@ export const Gallery: React.FC<GalleryProps> = ({
               brokenImageIds.has(selectedMedia.id) ? (
                 <div className="flex flex-col items-center gap-4 text-center text-gray-400 max-w-md p-8">
                   <AlertCircle className="w-12 h-12 text-red-400" />
-                  <span className="text-sm font-semibold">Video unavailable</span>
+                  <span className="text-sm font-semibold">{__bsT("Video unavailable")}</span>
                   <span className="text-xs text-gray-500">
                     {selectedMedia.error || brokenVideoExpiryText(selectedMedia)}
                   </span>
@@ -3225,15 +3219,13 @@ export const Gallery: React.FC<GalleryProps> = ({
                         onClick={(e) => { e.stopPropagation(); handleRecoverBrokenVideo(selectedMedia); setSelectedMediaId(null); }}
                         className="flex items-center gap-1.5 px-3 py-2 bg-violet-600/90 hover:bg-violet-500 rounded-lg text-white text-xs font-medium transition-colors"
                       >
-                        <RefreshCw className="w-3.5 h-3.5" /> Retry recovery
-                      </button>
+                        <RefreshCw className="w-3.5 h-3.5" /> {__bsT("Retry recovery")}</button>
                     )}
                     <button
                       onClick={(e) => { e.stopPropagation(); onDelete(selectedMedia); setSelectedMediaId(null); }}
                       className="flex items-center gap-1.5 px-3 py-2 bg-red-600/90 hover:bg-red-500 rounded-lg text-white text-xs font-medium transition-colors"
                     >
-                      <Trash2 className="w-3.5 h-3.5" /> Remove from gallery
-                    </button>
+                      <Trash2 className="w-3.5 h-3.5" /> {__bsT("Remove from gallery")}</button>
                   </div>}
                 </div>
               ) : (
@@ -3247,13 +3239,13 @@ export const Gallery: React.FC<GalleryProps> = ({
             ) : <>
               {normalDetailImage}
               {savedEditSource.isEditedImage && <div className="flex shrink-0 items-center gap-2 py-2 text-xs text-gray-500" role="status" onClick={event => event.stopPropagation()}>
-                {savedEditSource.loadingSource ? 'Loading source for comparison…' : 'Source image unavailable for comparison.'}
-                {savedEditSource.canRetrySource && <button type="button" onClick={savedEditSource.retrySource} className="rounded-md px-2 py-1 text-gray-300 hover:bg-white/5 hover:text-white">Retry</button>}
+                {savedEditSource.loadingSource ? __bsT("Loading source for comparison…") : __bsT("Source image unavailable for comparison.")}
+                {savedEditSource.canRetrySource && <button type="button" onClick={savedEditSource.retrySource} className="rounded-md px-2 py-1 text-gray-300 hover:bg-white/5 hover:text-white">{__bsT("Retry")}</button>}
               </div>}
             </> : null}
             {canEditSelectedMedia && (isEditingSelectedMedia || isDetailsVisible) && <div className={`w-full flex shrink-0 flex-col items-center ${isEditingSelectedMedia ? 'md:my-auto' : ''}`} onClick={event => event.stopPropagation()}>
               <LazyDialogErrorBoundary inline>
-                <React.Suspense fallback={<div role="status" className="flex items-center gap-2 py-4 text-sm text-gray-400"><Loader2 className="h-4 w-4 motion-safe:animate-spin" />Loading edit controls…</div>}>
+                <React.Suspense fallback={<div role="status" className="flex items-center gap-2 py-4 text-sm text-gray-400"><Loader2 className="h-4 w-4 motion-safe:animate-spin" />{__bsT("Loading edit controls…")}</div>}>
                   <GalleryImageEditor key={selectedMedia.id} image={selectedMedia} images={images} isEditing={isEditingSelectedMedia} onStart={() => setEditingMediaId(selectedMedia.id)} onGenerate={onEditGenerate!} onClose={() => { if (!isDetailsVisible) detailsToggleRef.current?.focus({ preventScroll: true }); setEditingMediaId(null); }} onEditResult={result => { setSelectedMediaId(result.id); setEditingMediaId(result.id); }} initialTextModel={imageEditTextModel} refreshSource={refreshComparisonSource} />
                 </React.Suspense>
               </LazyDialogErrorBoundary>
@@ -3262,14 +3254,14 @@ export const Gallery: React.FC<GalleryProps> = ({
 
           <div id="gallery-details-pane" data-gallery-details-pane hidden={!isDetailsVisible} className={`w-full md:w-[400px] bg-[#161b22] border-l border-gray-800 ${isDetailsVisible ? 'flex' : 'hidden'} flex-col min-h-[50vh] md:h-full shrink-0 shadow-2xl`}>
             <div className="flex items-center justify-between p-6 border-b border-gray-800">
-              <h3 className="text-sm font-semibold text-white">{isEditingSelectedMedia ? 'Source details' : 'Details'}</h3>
-              <button onClick={() => setSelectedMediaId(null)} aria-label="Close details" title="Close details" className="text-gray-400 hover:text-white"><X className="w-5 h-5" /></button>
+              <h3 className="text-sm font-semibold text-white">{isEditingSelectedMedia ? __bsT("Source details") : __bsT("Details")}</h3>
+              <button onClick={() => setSelectedMediaId(null)} aria-label={__bsT("Close details")} title={__bsT("Close details")} className="text-gray-400 hover:text-white"><X className="w-5 h-5" /></button>
             </div>
             <div className="flex-1 overflow-y-auto p-6 space-y-6">
               {/* Prompt */}
               <div>
                 <div className="flex items-center justify-between mb-2">
-                  <h4 className="text-xs font-bold text-gray-500 uppercase tracking-wider">{selectedMedia.imageGenerationPrompt ? 'Generation prompt' : 'Prompt'}</h4>
+                  <h4 className="text-xs font-bold text-gray-500 uppercase tracking-wider">{selectedMedia.imageGenerationPrompt ? __bsT("Generation prompt") : __bsT("Prompt")}</h4>
                   <button
                     onClick={() => handleCopyPrompt(selectedMedia.imageGenerationPrompt || selectedMedia.prompt || '')}
                     disabled={!selectedMedia.imageGenerationPrompt && !selectedMedia.prompt}
@@ -3278,10 +3270,10 @@ export const Gallery: React.FC<GalleryProps> = ({
                         ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
                         : 'bg-gray-800 hover:bg-gray-700 text-gray-300 hover:text-white border border-gray-700 disabled:opacity-40 disabled:cursor-not-allowed'
                     }`}
-                    title={promptCopied ? 'Copied' : 'Copy prompt'}
+                    title={promptCopied ? __bsT("Copied") : __bsT("Copy prompt")}
                   >
                     {promptCopied ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
-                    {promptCopied ? 'Copied' : 'Copy'}
+                    {promptCopied ? __bsT("Copied") : __bsT("Copy")}
                   </button>
                 </div>
                 <div className={`bg-gray-800/50 rounded-xl p-4 border border-gray-700/50 ${selectedMedia.imageGenerationPrompt ? 'max-h-80 overflow-y-auto' : ''}`}>
@@ -3297,8 +3289,8 @@ export const Gallery: React.FC<GalleryProps> = ({
                 <div>
                   <div className="flex items-center justify-between mb-2">
                     <div>
-                      <h4 className="text-xs font-bold text-gray-500 uppercase tracking-wider">Provider Expanded Prompt</h4>
-                      <p className="mt-1 text-[10px] text-gray-600">Final prompt returned by fal.ai</p>
+                      <h4 className="text-xs font-bold text-gray-500 uppercase tracking-wider">{__bsT("Provider Expanded Prompt")}</h4>
+                      <p className="mt-1 text-[10px] text-gray-600">{__bsT("Final prompt returned by fal.ai")}</p>
                     </div>
                     <button
                       onClick={() => handleCopyProviderPrompt(selectedMedia.providerExpandedPrompt || '')}
@@ -3307,10 +3299,10 @@ export const Gallery: React.FC<GalleryProps> = ({
                           ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
                           : 'bg-gray-800 hover:bg-gray-700 text-gray-300 hover:text-white border border-gray-700'
                       }`}
-                      title={providerPromptCopied ? 'Copied' : 'Copy provider-expanded prompt'}
+                      title={providerPromptCopied ? __bsT("Copied") : __bsT("Copy provider-expanded prompt")}
                     >
                       {providerPromptCopied ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
-                      {providerPromptCopied ? 'Copied' : 'Copy'}
+                      {providerPromptCopied ? __bsT("Copied") : __bsT("Copy")}
                     </button>
                   </div>
                   <div className="bg-violet-500/5 rounded-xl p-4 border border-violet-500/20">
@@ -3322,7 +3314,7 @@ export const Gallery: React.FC<GalleryProps> = ({
               )}
 
               {selectedMedia.generationProvider && <div className="mb-4 rounded-xl border border-gray-700/50 bg-gray-800/30 p-3">
-                <p className="text-[10px] font-bold uppercase text-gray-500">Provider</p>
+                <p className="text-[10px] font-bold uppercase text-gray-500">{__bsT("Provider")}</p>
                 <p className="mt-1 text-sm text-white">{PROVIDER_LABELS[selectedMedia.generationProvider]}</p>
                 {selectedMedia.providerModel && <p className="mt-1 break-all text-xs text-gray-500">{selectedMedia.providerModel}</p>}
               </div>}
@@ -3332,72 +3324,72 @@ export const Gallery: React.FC<GalleryProps> = ({
                   <div className="bg-gray-800/30 rounded-lg p-3 border border-gray-700/30">
                     <div className="flex items-center gap-2 mb-1">
                       <Ratio className="w-3.5 h-3.5 text-violet-400" />
-                      <span className="text-[10px] font-bold text-gray-500 uppercase">Ratio</span>
+                      <span className="text-[10px] font-bold text-gray-500 uppercase">{__bsT("Ratio")}</span>
                     </div>
                     <span className="text-sm font-semibold text-white">
                       {selectedMedia.videoOperation === 'edit' || selectedMedia.videoOperation === 'extend'
-                        ? 'Source'
+                        ? __bsT("Source")
                         : selectedMedia.videoAspectRatio || selectedMedia.aspectRatio || '—'}
                     </span>
                   </div>
                   <div className="bg-gray-800/30 rounded-lg p-3 border border-gray-700/30">
                     <div className="flex items-center gap-2 mb-1">
                       <Scan className="w-3.5 h-3.5 text-violet-400" />
-                      <span className="text-[10px] font-bold text-gray-500 uppercase">Quality</span>
+                      <span className="text-[10px] font-bold text-gray-500 uppercase">{__bsT("Quality")}</span>
                     </div>
                     <span className="text-sm font-semibold text-white">{selectedMedia.videoQuality || '720p'}</span>
                   </div>
                   <div className="bg-gray-800/30 rounded-lg p-3 border border-gray-700/30">
                     <div className="flex items-center gap-2 mb-1">
                       <Clock className="w-3.5 h-3.5 text-violet-400" />
-                      <span className="text-[10px] font-bold text-gray-500 uppercase">Duration</span>
+                      <span className="text-[10px] font-bold text-gray-500 uppercase">{__bsT("Duration")}</span>
                     </div>
                     <span className="text-sm font-semibold text-white">
                       {selectedMedia.h3MaxMode && H3_MAX_CAPABILITIES[selectedMedia.h3MaxMode]?.duration === null
-                        ? selectedMedia.videoOutputDuration ? `${Number(selectedMedia.videoOutputDuration.toFixed(1))}s` : '—'
-                        : selectedMedia.videoDuration === -1 ? 'Auto' : selectedMedia.videoDuration ? `${selectedMedia.videoDuration}s` : '—'}
+                        ? selectedMedia.videoOutputDuration ? `${Number(selectedMedia.videoOutputDuration.toFixed(1))}s` : __bsT("—")
+                        : selectedMedia.videoDuration === -1 ? __bsT("Auto") : selectedMedia.videoDuration ? `${selectedMedia.videoDuration}s` : __bsT("—")}
                     </span>
                   </div>
                   <div className="bg-gray-800/30 rounded-lg p-3 border border-gray-700/30">
                     <div className="flex items-center gap-2 mb-1">
                       <Video className="w-3.5 h-3.5 text-violet-400" />
-                      <span className="text-[10px] font-bold text-gray-500 uppercase">Model</span>
+                      <span className="text-[10px] font-bold text-gray-500 uppercase">{__bsT("Model")}</span>
                     </div>
                     <span className="text-sm font-semibold text-white">
                       {selectedMedia.videoModel === 'seedance-2.0'
-                        ? 'Seedance 2.0'
+                        ? __bsT("Seedance 2.0")
                         : selectedMedia.videoModel === 'minimax-h3'
                           ? selectedMedia.falEndpoint?.includes('h3-max')
-                            ? 'MiniMax H3 Max'
-                            : 'MiniMax H3'
-                          : selectedMedia.generationProvider && selectedMedia.generationProvider !== 'evolink' ? 'Seedance 2.5' : 'Seedance 2.5 Relaxed'}
+                            ? __bsT("MiniMax H3 Max")
+                            : __bsT("MiniMax H3")
+                          : selectedMedia.generationProvider && selectedMedia.generationProvider !== 'evolink' ? __bsT("Seedance 2.5") : __bsT("Seedance 2.5 Relaxed")}
                     </span>
                   </div>
                   <div className="bg-gray-800/30 rounded-lg p-3 border border-gray-700/30">
                     <div className="flex items-center gap-2 mb-1">
                       <Film className="w-3.5 h-3.5 text-violet-400" />
-                      <span className="text-[10px] font-bold text-gray-500 uppercase">Action</span>
+                      <span className="text-[10px] font-bold text-gray-500 uppercase">{__bsT("Action")}</span>
                     </div>
                     <span className="text-sm font-semibold text-white">
                       {selectedMedia.videoOperation === 'reference_edit'
-                        ? 'Ref Edit'
+                        ? __bsT("Ref Edit")
                         : selectedMedia.videoOperation === 'edit'
-                          ? 'Edit'
+                          ? __bsT("Edit")
                           : selectedMedia.videoOperation === 'extend'
-                            ? 'Extend'
-                            : selectedMedia.h3MaxMode === 'lip_sync' ? 'Lip Sync'
-                              : selectedMedia.h3MaxMode === 'recast' ? 'Recast'
-                                : selectedMedia.h3MaxMode === 'relight' ? 'Relight'
-                                  : selectedMedia.h3MaxMode === 'extend_video' ? 'Extend'
-                                    : selectedMedia.h3MaxMode === 'insert_video' ? 'Insert'
-                                      : 'Generate'}
+                            ? __bsT("Extend")
+                            : selectedMedia.h3MaxMode === 'lip_sync' ? __bsT("Lip Sync")
+                              : selectedMedia.h3MaxMode === 'recast' ? __bsT("Recast")
+                                : selectedMedia.h3MaxMode === 'relight' ? __bsT("Relight")
+                                  : selectedMedia.h3MaxMode === 'extend_video' ? __bsT("Extend")
+                                    : selectedMedia.h3MaxMode === 'insert_video' ? __bsT("Insert")
+                                      : __bsT("Generate")}
                     </span>
                   </div>
                   {selectedMedia.generationCost && (
                     <div className="bg-gray-800/30 rounded-lg p-3 border border-gray-700/30">
                       <div className="flex items-center gap-2 mb-1">
                         <span className="text-[10px] font-bold text-gray-500 uppercase">
-                          {selectedMedia.generationCost.source === 'provider_actual' ? 'Actual Cost' : 'Est. Cost'}
+                          {selectedMedia.generationCost.source === 'provider_actual' ? __bsT("Actual Cost") : __bsT("Est. Cost")}
                         </span>
                       </div>
                       <div className="flex flex-col">
@@ -3409,7 +3401,7 @@ export const Gallery: React.FC<GalleryProps> = ({
                           )}
                         </span>
                         {selectedMedia.generationCost.credits != null && (
-                          <span className="text-xs text-gray-500">{selectedMedia.generationCost.credits.toFixed(1)} credits</span>
+                          <span className="text-xs text-gray-500">{selectedMedia.generationCost.credits.toFixed(1)} {__bsT("credits")}</span>
                         )}
                       </div>
                     </div>
@@ -3418,13 +3410,13 @@ export const Gallery: React.FC<GalleryProps> = ({
                     <div className="bg-gray-800/30 rounded-lg p-3 border border-gray-700/30">
                       <div className="flex items-center gap-2 mb-1">
                         <Clock className="w-3.5 h-3.5 text-violet-400" />
-                        <span className="text-[10px] font-bold text-gray-500 uppercase">Gen Time</span>
+                        <span className="text-[10px] font-bold text-gray-500 uppercase">{__bsT("Gen Time")}</span>
                       </div>
                       <span className="text-sm font-semibold text-white">
                         {selectedMedia.generationStartedAt == null
                           && selectedMedia.generationCompletedAt == null
                           && selectedMedia.generationTime < 10
-                          ? 'Unavailable'
+                          ? __bsT("Unavailable")
                           : selectedMedia.generationTime >= 60
                             ? `${Math.floor(selectedMedia.generationTime / 60)}m ${selectedMedia.generationTime % 60}s`
                             : `${selectedMedia.generationTime}s`}
@@ -3437,27 +3429,27 @@ export const Gallery: React.FC<GalleryProps> = ({
                 <div className="bg-gray-800/30 rounded-lg p-3 border border-gray-700/30">
                   <div className="flex items-center gap-2 mb-1">
                     <Scan className="w-3.5 h-3.5 text-violet-400" />
-                    <span className="text-[10px] font-bold text-gray-500 uppercase">Resolution</span>
+                    <span className="text-[10px] font-bold text-gray-500 uppercase">{__bsT("Resolution")}</span>
                   </div>
                   <span className="text-sm font-semibold text-white">{selectedMedia.imageOutputSize || (selectedMedia.imageModel === SUNBURST_MODEL ? 'Unavailable' : selectedMedia.resolution)}</span>
                   {selectedMedia.imageRequestedSize && (
                     <span className={`block mt-1 text-xs ${hasImageSizeMismatch(selectedMedia) ? 'text-amber-300' : 'text-gray-500'}`}>
-                      Requested: {selectedMedia.imageRequestedSize}
-                      {hasImageSizeMismatch(selectedMedia) && <span className="block">Output size differs</span>}
+                      {__bsT("Requested:") + " "}{selectedMedia.imageRequestedSize}
+                      {hasImageSizeMismatch(selectedMedia) && <span className="block">{__bsT("Output size differs")}</span>}
                     </span>
                   )}
                 </div>
                 <div className="bg-gray-800/30 rounded-lg p-3 border border-gray-700/30">
                   <div className="flex items-center gap-2 mb-1">
                     <Ratio className="w-3.5 h-3.5 text-violet-400" />
-                    <span className="text-[10px] font-bold text-gray-500 uppercase">Aspect Ratio</span>
+                    <span className="text-[10px] font-bold text-gray-500 uppercase">{__bsT("Aspect Ratio")}</span>
                   </div>
                   <span className="text-sm font-semibold text-white">{getImageOutputRatio(selectedMedia.imageOutputSize) || selectedMedia.aspectRatio}</span>
                 </div>
                 <div className="bg-gray-800/30 rounded-lg p-3 border border-gray-700/30 col-span-2">
                   <div className="flex items-center gap-2 mb-1">
                     <ImageIcon className="w-3.5 h-3.5 text-violet-400" />
-                    <span className="text-[10px] font-bold text-gray-500 uppercase">Model</span>
+                    <span className="text-[10px] font-bold text-gray-500 uppercase">{__bsT("Model")}</span>
                   </div>
                   <div className="flex flex-col">
                     <span className="text-sm font-semibold text-white">{getImageModelLabel(selectedMedia.imageModel)}</span>
@@ -3467,10 +3459,10 @@ export const Gallery: React.FC<GalleryProps> = ({
                 </div>
                 <div className="bg-gray-800/30 rounded-lg p-3 border border-gray-700/30">
                   <div className="flex items-center gap-2 mb-1">
-                    <span className="text-[10px] font-bold text-gray-500 uppercase">{selectedMedia.generationCost?.source === 'provider_usage' ? 'Usage Cost' : 'Est. Cost'}</span>
+                    <span className="text-[10px] font-bold text-gray-500 uppercase">{selectedMedia.generationCost?.source === 'provider_usage' ? __bsT("Usage Cost") : __bsT("Est. Cost")}</span>
                   </div>
                   <span className="text-sm font-semibold text-green-400">
-                    {selectedMedia.generationCost ? `$${selectedMedia.generationCost.usd.toFixed(4)}` : ['gpt-image-2.5-sunburst','gemini-nano-banana-2.1'].includes(selectedMedia.imageModel || '') || selectedMedia.generationProvider ? 'Unavailable' : `~$${estimateImageCost(
+                    {selectedMedia.generationCost ? `$${selectedMedia.generationCost.usd.toFixed(4)}` : ['gpt-image-2.5-sunburst','gemini-nano-banana-2.1'].includes(selectedMedia.imageModel || '') || selectedMedia.generationProvider ? __bsT("Unavailable") : `~$${estimateImageCost(
                       (selectedMedia.imageModel as keyof typeof IMAGE_COST_PER_GEN) || DEFAULT_IMAGE_MODEL,
                       selectedMedia.resolution,
                       1,
@@ -3482,7 +3474,7 @@ export const Gallery: React.FC<GalleryProps> = ({
                 {selectedGenerationTime && <div className="bg-gray-800/30 rounded-lg p-3 border border-gray-700/30">
                   <div className="flex items-center gap-2 mb-1">
                     <Clock className="w-3.5 h-3.5 text-violet-400" />
-                    <span className="text-[10px] font-bold text-gray-500 uppercase">Gen Time</span>
+                    <span className="text-[10px] font-bold text-gray-500 uppercase">{__bsT("Gen Time")}</span>
                   </div>
                   <span className="text-sm font-semibold text-white">{selectedGenerationTime}</span>
                 </div>}
@@ -3496,7 +3488,7 @@ export const Gallery: React.FC<GalleryProps> = ({
                 <div>
                   <div className="flex items-center gap-2 mb-3">
                     <Layers className="w-3.5 h-3.5 text-violet-400" />
-                    <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">References ({selectedReferenceImages.length})</span>
+                    <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">{__bsT("References (")}{selectedReferenceImages.length})</span>
                   </div>
                   <div className="grid grid-cols-3 gap-2">
                     {selectedReferenceImages.map((ref, idx) => {
@@ -3517,7 +3509,7 @@ export const Gallery: React.FC<GalleryProps> = ({
                           key={idx}
                           role="button"
                           tabIndex={0}
-                          aria-label={isEditSource ? 'Preview edit source reference' : `Preview reference photo ${idx + 1}`}
+                          aria-label={isEditSource ? __bsT("Preview edit source reference") : `Preview reference photo ${idx + 1}`}
                           className="aspect-square rounded-lg border border-gray-700 overflow-hidden bg-black/50 relative isolate group cursor-pointer"
                           onClick={e => openRefPreview(ref, e.currentTarget)}
                           onKeyDown={e => {
@@ -3526,7 +3518,7 @@ export const Gallery: React.FC<GalleryProps> = ({
                             openRefPreview(ref, e.currentTarget);
                           }}
                         >
-                          <img src={ref.data} alt={isEditSource ? 'Edit source reference' : 'Reference image'} className="w-full h-full object-cover" />
+                          <img src={ref.data} alt={isEditSource ? __bsT("Edit source reference") : __bsT("Reference image")} className="w-full h-full object-cover" />
 
                           <div className="absolute top-1 left-1 right-1 flex flex-col items-start gap-1 z-20 pointer-events-none">
                             {markerBadges.map((badge, badgeIndex) => (
@@ -3554,7 +3546,7 @@ export const Gallery: React.FC<GalleryProps> = ({
                 <div>
                   <div className="flex items-center gap-2 mb-3">
                     <Video className="w-3.5 h-3.5 text-violet-400" />
-                    <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">Video References ({selectedReferenceVideos.length})</span>
+                    <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">{__bsT("Video References (")}{selectedReferenceVideos.length})</span>
                   </div>
                   <div className="space-y-3">
                     {selectedReferenceVideos.map((ref, idx) => (
@@ -3570,7 +3562,7 @@ export const Gallery: React.FC<GalleryProps> = ({
                         </div>
                         <div className="flex items-center justify-between px-3 py-2 bg-gray-900/80">
                           <span className="text-[10px] font-bold text-gray-400 uppercase">
-                            {ref.isContinuation ? 'Continuation' : 'Reference'}
+                            {ref.isContinuation ? __bsT("Continuation") : __bsT("Reference")}
                           </span>
                           <span className="text-[10px] text-gray-500">{ref.mimeType || 'video/mp4'}</span>
                         </div>
@@ -3584,7 +3576,7 @@ export const Gallery: React.FC<GalleryProps> = ({
                 <div>
                   <div className="flex items-center gap-2 mb-3">
                     <Volume2 className="w-3.5 h-3.5 text-violet-400" />
-                    <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">Audio References ({selectedReferenceAudios.length})</span>
+                    <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">{__bsT("Audio References (")}{selectedReferenceAudios.length})</span>
                   </div>
                   <div className="space-y-2">
                     {selectedReferenceAudios.map((ref, idx) => (
@@ -3602,42 +3594,40 @@ export const Gallery: React.FC<GalleryProps> = ({
 
               {/* Creation Info */}
               <div className="pt-4 border-t border-gray-800 flex items-center justify-between text-xs text-gray-500">
-                <span>Created {new Date(selectedMedia.createdAt).toLocaleDateString()}</span>
+                <span>{__bsT("Created") + " "}{new Date(selectedMedia.createdAt).toLocaleDateString()}</span>
                 <span>{new Date(selectedMedia.createdAt).toLocaleTimeString()}</span>
               </div>
             </div>
 
             <div className="p-6 border-t border-gray-800 space-y-3 bg-[#161b22] sticky bottom-0">
               {!isReadOnly && !isLocalWorkspace() && selectedMedia.status === 'completed' && selectedMedia.storagePath && <MetaPublishDialog key={selectedMedia.id} media={selectedMedia} />}
-              {isComparableImage(selectedMedia) && <button type="button" aria-label="Preview thumbnail on YouTube" onClick={() => setIsYouTubePreviewOpen(true)}
+              {isComparableImage(selectedMedia) && <button type="button" aria-label={__bsT("Preview thumbnail on YouTube")} onClick={() => setIsYouTubePreviewOpen(true)}
                 className="w-full py-3 bg-gray-800 text-gray-200 rounded-xl flex items-center justify-center gap-2 hover:bg-gray-700 transition-colors border border-gray-700 font-medium">
-                <Play className="w-4 h-4 text-red-400" /> YouTube Preview
-              </button>}
+                <Play className="w-4 h-4 text-red-400" /> {__bsT("YouTube Preview")}</button>}
               {!isReadOnly && <div className={`grid gap-3 ${onGenerateVariation && canGenerateVariation(selectedMedia) ? 'grid-cols-2' : 'grid-cols-1'}`}>
-                <button onClick={() => { onRecreate(selectedMedia); setSelectedMediaId(null); }} className="py-4 bg-lime-400 hover:bg-lime-300 text-black font-bold rounded-xl flex items-center justify-center gap-2 shadow-lg transition-colors"><RotateCcw className="w-5 h-5" /> Re-create</button>
+                <button onClick={() => { onRecreate(selectedMedia); setSelectedMediaId(null); }} className="py-4 bg-lime-400 hover:bg-lime-300 text-black font-bold rounded-xl flex items-center justify-center gap-2 shadow-lg transition-colors"><RotateCcw className="w-5 h-5" /> {__bsT("Re-create")}</button>
                 {onGenerateVariation && canGenerateVariation(selectedMedia) && (
                   <button
                     onClick={() => { onGenerateVariation(selectedMedia); }}
                     className="py-4 bg-violet-600 hover:bg-violet-500 text-white font-bold rounded-xl flex items-center justify-center gap-2 shadow-lg transition-colors"
-                    title="Generate a variation of this image with a slightly different prompt"
+                    title={__bsT("Generate a variation of this image with a slightly different prompt")}
                   >
-                    <Shuffle className="w-5 h-5" /> Variation
-                  </button>
+                    <Shuffle className="w-5 h-5" /> {__bsT("Variation")}</button>
                 )}
               </div>}
 
               <div className={`grid gap-3 ${isReadOnly ? 'grid-cols-1' : 'grid-cols-2'}`}>
-                {!isReadOnly && <button onClick={() => { onUseAsReference(selectedMedia); setSelectedMediaId(null); }} className="py-3 bg-gray-800 text-gray-200 rounded-xl flex items-center justify-center gap-2 hover:bg-gray-700 transition-colors border border-gray-700 font-medium"><ImagePlus className="w-4 h-4" /> Reference</button>}
+                {!isReadOnly && <button onClick={() => { onUseAsReference(selectedMedia); setSelectedMediaId(null); }} className="py-3 bg-gray-800 text-gray-200 rounded-xl flex items-center justify-center gap-2 hover:bg-gray-700 transition-colors border border-gray-700 font-medium"><ImagePlus className="w-4 h-4" /> {__bsT("Reference")}</button>}
                 {/* Download Button */}
                 {selectedMedia.mediaType === 'video' ? (
-                  <button onClick={() => handleDownloadPNG(selectedMedia)} className="py-3 bg-gray-800 text-gray-200 rounded-xl flex items-center justify-center gap-2 hover:bg-gray-700 transition-colors border border-gray-700 font-medium"><Download className="w-4 h-4" /> Download Video</button>
+                  <button onClick={() => handleDownloadPNG(selectedMedia)} className="py-3 bg-gray-800 text-gray-200 rounded-xl flex items-center justify-center gap-2 hover:bg-gray-700 transition-colors border border-gray-700 font-medium"><Download className="w-4 h-4" /> {__bsT("Download Video")}</button>
                 ) : downloadMenuId === selectedMedia.id ? (
                   <div className="grid grid-cols-2 gap-1.5">
                     <button onClick={() => handleDownloadPNG(selectedMedia)} className="py-3 bg-violet-600 hover:bg-violet-500 text-white rounded-xl flex items-center justify-center gap-1.5 transition-colors font-bold text-sm"><Download className="w-4 h-4" /> {selectedMedia.openaiImageOptions?.outputFormat.toUpperCase() || 'PNG'}</button>
-                    <button onClick={() => handleDownloadJPEG(selectedMedia)} className="py-3 bg-violet-600 hover:bg-violet-500 text-white rounded-xl flex items-center justify-center gap-1.5 transition-colors font-bold text-sm"><Download className="w-4 h-4" /> JPG</button>
+                    <button onClick={() => handleDownloadJPEG(selectedMedia)} className="py-3 bg-violet-600 hover:bg-violet-500 text-white rounded-xl flex items-center justify-center gap-1.5 transition-colors font-bold text-sm"><Download className="w-4 h-4" /> {__bsT("JPG")}</button>
                   </div>
                 ) : (
-                  <button onClick={(e) => handleDownloadClick(e, selectedMedia.id)} className="py-3 bg-gray-800 text-gray-200 rounded-xl flex items-center justify-center gap-2 hover:bg-gray-700 transition-colors border border-gray-700 font-medium"><Download className="w-4 h-4" /> Download</button>
+                  <button onClick={(e) => handleDownloadClick(e, selectedMedia.id)} className="py-3 bg-gray-800 text-gray-200 rounded-xl flex items-center justify-center gap-2 hover:bg-gray-700 transition-colors border border-gray-700 font-medium"><Download className="w-4 h-4" /> {__bsT("Download")}</button>
                 )}
               </div>
               {downloadError?.id === selectedMedia.id && <p role="alert" className="text-xs text-red-300">{downloadError.message}</p>}
@@ -3648,7 +3638,7 @@ export const Gallery: React.FC<GalleryProps> = ({
                     if (onToggleFavorite) onToggleFavorite(selectedMedia);
                   }}
                   className={`py-2 rounded-xl flex items-center justify-center transition-colors border ${selectedMedia.isFavorite ? 'bg-pink-900/30 border-pink-500 text-pink-400' : 'bg-gray-800 border-gray-700 text-gray-400 hover:bg-gray-700'}`}
-                  title="Favorite"
+                  title={__bsT("Favorite")}
                   aria-pressed={Boolean(selectedMedia.isFavorite)}
                 >
                   <Heart className={`w-4 h-4 ${selectedMedia.isFavorite ? 'fill-current' : ''}`} />
@@ -3657,7 +3647,7 @@ export const Gallery: React.FC<GalleryProps> = ({
                 <button
                   onClick={() => { onDelete(selectedMedia); setSelectedMediaId(null); }}
                   className="py-2 bg-gray-800 text-gray-400 hover:text-red-400 hover:bg-gray-700 rounded-xl flex items-center justify-center transition-colors border border-gray-700"
-                  title="Delete"
+                  title={__bsT("Delete")}
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>

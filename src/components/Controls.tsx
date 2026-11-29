@@ -181,6 +181,7 @@ interface RefActionPopoverProps {
 }
 
 const RefActionPopover: React.FC<RefActionPopoverProps> = ({ anchorRect, items, children, compactActions, onClose }) => {
+  const { t: __bsT } = useLocale();
   const panelRef = useRef<HTMLDivElement>(null);
   // Compute an initial anchored position from the anchor rect so the element is rendered
   // at (approximately) the correct place on the very first paint. Using transform(-50%, ...)
@@ -361,6 +362,7 @@ export const Controls: React.FC<ControlsProps> = ({
   onDeleteTemplate,
   onSelectTemplate,
 }) => {
+  const { t: __bsT } = useLocale();
   const { t } = useLocale();
   const refInputRef = useRef<HTMLInputElement>(null);
   const videoInputRef = useRef<HTMLInputElement>(null);
@@ -2047,8 +2049,8 @@ export const Controls: React.FC<ControlsProps> = ({
                       {activeRequests > 0 ? <Loader2 className="h-5 w-5 animate-spin" /> : <Sparkles className="h-5 w-5" />}
                     </div>
                     <div className="min-w-0 text-left">
-                      <span className="block truncate text-sm font-semibold text-white">{activeRequests > 0 ? `${activeRequests} generation${activeRequests === 1 ? '' : 's'} running` : 'Generation bar'}</span>
-                      <span className="block text-xs text-gray-500">Tap to expand controls</span>
+                      <span className="block truncate text-sm font-semibold text-white">{activeRequests > 0 ? `${activeRequests} generation${activeRequests === 1 ? '' : 's'} running` : __bsT("Generation bar")}</span>
+                      <span className="block text-xs text-gray-500">{__bsT("Tap to expand controls")}</span>
                     </div>
                 </div>
                 <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-white/[0.04] text-gray-500 transition-colors group-hover:bg-white/[0.07] group-hover:text-white">
@@ -2180,7 +2182,7 @@ export const Controls: React.FC<ControlsProps> = ({
                 <div className="flex flex-col items-center gap-3 text-white animate-bounce">
                     <ImagePlus className="w-10 h-10 text-violet-400" />
                     <span className="text-lg font-bold">
-                        {isDraggingSavedRef ? 'Drop to Add Saved Reference' : 'Drop Image to Add Reference'}
+                        {isDraggingSavedRef ? __bsT("Drop to Add Saved Reference") : __bsT("Drop Image to Add Reference")}
                     </span>
                 </div>
             </div>
@@ -2191,9 +2193,9 @@ export const Controls: React.FC<ControlsProps> = ({
             <button 
                 onClick={() => setIsMinimized(true)}
                 className="group flex h-7 items-center gap-1.5 rounded-t-xl border border-b-0 border-white/[0.09] bg-[#121821]/95 px-3 text-gray-500 shadow-[0_-8px_22px_rgba(0,0,0,0.2)] backdrop-blur-xl transition-colors hover:text-white"
-                aria-label="Minimize generation bar"
+                aria-label={__bsT("Minimize generation bar")}
             >
-                <span className="text-[9px] font-bold uppercase tracking-[0.14em] transition-colors group-hover:text-violet-300">Hide</span>
+                <span className="text-[9px] font-bold uppercase tracking-[0.14em] transition-colors group-hover:text-violet-300">{__bsT("Hide")}</span>
                 <ChevronDown className="h-3 w-3" />
             </button>
         </div>
@@ -2203,7 +2205,7 @@ export const Controls: React.FC<ControlsProps> = ({
            <button 
                 onClick={handleClearAll}
                 className="absolute right-3 top-3 z-20 grid h-8 w-8 place-items-center rounded-lg border border-transparent text-gray-600 transition-all hover:border-red-400/15 hover:bg-red-500/[0.08] hover:text-red-300"
-                title="Clear Prompt & Images"
+                title={__bsT("Clear Prompt & Images")}
             >
                 <Eraser className="w-4 h-4" />
            </button>
@@ -2227,11 +2229,11 @@ export const Controls: React.FC<ControlsProps> = ({
                                     ? 'border-violet-500 bg-violet-500/20' 
                                     : 'border-dashed border-gray-700 bg-gray-800/30 hover:bg-gray-800 hover:border-gray-500'
                         } text-gray-400 hover:text-white`}
-                        title={isDraggingToGallery ? "Drop to save" : "Reference Gallery"}
+                        title={isDraggingToGallery ? __bsT("Drop to save") : __bsT("Reference Gallery")}
                     >
                         <FolderOpen className={`w-4 h-4 ${isDraggingToGallery ? 'text-green-400' : ''}`} />
                         <span className={`text-[8px] font-bold uppercase ${isDraggingToGallery ? 'text-green-400' : ''}`}>
-                            {refGallery.length > 0 ? refGallery.length : ''}
+                            {refGallery.length > 0 ? refGallery.length : __bsT("")}
                         </span>
                     </button>
 
@@ -2247,12 +2249,12 @@ export const Controls: React.FC<ControlsProps> = ({
                             }}
                         >
                             <div className="p-3 border-b border-gray-700 flex items-center justify-between">
-                                <span className="text-sm font-semibold text-white">Saved References</span>
-                                <button type="button" aria-label="Close saved references" onClick={() => setIsRefGalleryOpen(false)} className="rounded-md p-1 text-gray-500 hover:bg-white/5 hover:text-white"><X className="h-3.5 w-3.5" /></button>
+                                <span className="text-sm font-semibold text-white">{__bsT("Saved References")}</span>
+                                <button type="button" aria-label={__bsT("Close saved references")} onClick={() => setIsRefGalleryOpen(false)} className="rounded-md p-1 text-gray-500 hover:bg-white/5 hover:text-white"><X className="h-3.5 w-3.5" /></button>
                             </div>
-                            <div className="flex gap-1 border-b border-white/10 p-2" role="tablist" aria-label="Saved reference types">
-                              <button type="button" role="tab" aria-selected={refGalleryTab === 'images'} onClick={() => setRefGalleryTab('images')} className={`flex min-h-8 flex-1 items-center justify-center gap-1.5 rounded-lg text-xs ${refGalleryTab === 'images' ? 'bg-violet-500/15 text-violet-300' : 'text-gray-400 hover:bg-white/5'}`}><ImageIcon className="h-3.5 w-3.5" />Images <span className="text-[10px] opacity-60">{refGallery.length}</span></button>
-                              <button type="button" role="tab" aria-selected={refGalleryTab === 'people'} onClick={() => setRefGalleryTab('people')} className={`flex min-h-8 flex-1 items-center justify-center gap-1.5 rounded-lg text-xs ${refGalleryTab === 'people' ? 'bg-violet-500/15 text-violet-300' : 'text-gray-400 hover:bg-white/5'}`}><Users className="h-3.5 w-3.5" />People</button>
+                            <div className="flex gap-1 border-b border-white/10 p-2" role="tablist" aria-label={__bsT("Saved reference types")}>
+                              <button type="button" role="tab" aria-selected={refGalleryTab === 'images'} onClick={() => setRefGalleryTab('images')} className={`flex min-h-8 flex-1 items-center justify-center gap-1.5 rounded-lg text-xs ${refGalleryTab === 'images' ? 'bg-violet-500/15 text-violet-300' : 'text-gray-400 hover:bg-white/5'}`}><ImageIcon className="h-3.5 w-3.5" />{__bsT("Images") + " "}<span className="text-[10px] opacity-60">{refGallery.length}</span></button>
+                              <button type="button" role="tab" aria-selected={refGalleryTab === 'people'} onClick={() => setRefGalleryTab('people')} className={`flex min-h-8 flex-1 items-center justify-center gap-1.5 rounded-lg text-xs ${refGalleryTab === 'people' ? 'bg-violet-500/15 text-violet-300' : 'text-gray-400 hover:bg-white/5'}`}><Users className="h-3.5 w-3.5" />{__bsT("People")}</button>
                             </div>
                             {refGalleryError && <p role="alert" className="px-3 pt-2 text-[11px] text-red-400">{refGalleryError}</p>}
                             {refGalleryTab === 'people' ? <SavedPeople references={config.referenceImages} gallery={refGallery} draft={config}
@@ -2268,23 +2270,23 @@ export const Controls: React.FC<ControlsProps> = ({
                 </div>
 
                 <input ref={refInputRef} type="file" className="hidden" accept="image/*" multiple onChange={handleRefImageUpload} />
-                <button onClick={() => refInputRef.current?.click()} aria-label="Add reference images" disabled={maxReferenceImages === 0} title={maxReferenceImages === 0 ? 'This action does not accept image inputs' : `Add images (max ${maxReferenceImages})`} className="w-12 h-12 rounded-lg border border-dashed border-gray-700 bg-gray-800/30 hover:bg-gray-800 hover:border-gray-500 text-gray-400 hover:text-white disabled:cursor-not-allowed disabled:opacity-30 flex flex-col items-center justify-center gap-0.5 transition-all shrink-0">
+                <button onClick={() => refInputRef.current?.click()} aria-label={__bsT("Add reference images")} disabled={maxReferenceImages === 0} title={maxReferenceImages === 0 ? __bsT("This action does not accept image inputs") : `Add images (max ${maxReferenceImages})`} className="w-12 h-12 rounded-lg border border-dashed border-gray-700 bg-gray-800/30 hover:bg-gray-800 hover:border-gray-500 text-gray-400 hover:text-white disabled:cursor-not-allowed disabled:opacity-30 flex flex-col items-center justify-center gap-0.5 transition-all shrink-0">
                     <ImagePlus className="w-4 h-4" />
-                    <span className="text-[8px] font-bold uppercase">Ref</span>
+                    <span className="text-[8px] font-bold uppercase">{__bsT("Ref")}</span>
                 </button>
 
                 {isVideoMode && maxReferenceVideos > 0 && (<>
                   <input ref={videoInputRef} type="file" className="hidden" accept={isH3VideoConfig ? 'video/mp4,video/quicktime,video/webm,.mp4,.mov,.webm' : 'video/*,.mp4,.mov'} multiple onChange={handleVideoFileUpload} />
-                  <button onClick={() => videoInputRef.current?.click()} aria-label="Add video input" className="w-12 h-12 rounded-lg border border-dashed border-purple-700 bg-purple-900/10 hover:bg-purple-900/30 hover:border-purple-500 text-purple-400 hover:text-purple-200 flex flex-col items-center justify-center gap-0.5 transition-all shrink-0" title={`Add video (max ${maxReferenceVideos}, ${isH3VideoConfig && h3State.mode === 'extend_video' ? 50 : MAX_VIDEO_UPLOAD_MB} MB each)`}>
+                  <button onClick={() => videoInputRef.current?.click()} aria-label={__bsT("Add video input")} className="w-12 h-12 rounded-lg border border-dashed border-purple-700 bg-purple-900/10 hover:bg-purple-900/30 hover:border-purple-500 text-purple-400 hover:text-purple-200 flex flex-col items-center justify-center gap-0.5 transition-all shrink-0" title={`Add video (max ${maxReferenceVideos}, ${isH3VideoConfig && h3State.mode === 'extend_video' ? 50 : MAX_VIDEO_UPLOAD_MB} MB each)`}>
                     <Film className="w-4 h-4" />
-                    <span className="text-[8px] font-bold uppercase">Vid</span>
+                    <span className="text-[8px] font-bold uppercase">{__bsT("Vid")}</span>
                   </button>
                 </>)}
                 {isVideoMode && maxReferenceAudios > 0 && (<>
                   <input ref={audioInputRef} type="file" className="hidden" accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac,.aif,.aiff" multiple onChange={handleAudioFileUpload} />
-                  <button onClick={() => audioInputRef.current?.click()} aria-label="Add audio input" className="w-12 h-12 rounded-lg border border-dashed border-green-700 bg-green-900/10 hover:bg-green-900/30 hover:border-green-500 text-green-400 hover:text-green-200 flex flex-col items-center justify-center gap-0.5 transition-all shrink-0" title={`Add audio (max ${maxReferenceAudios})`}>
+                  <button onClick={() => audioInputRef.current?.click()} aria-label={__bsT("Add audio input")} className="w-12 h-12 rounded-lg border border-dashed border-green-700 bg-green-900/10 hover:bg-green-900/30 hover:border-green-500 text-green-400 hover:text-green-200 flex flex-col items-center justify-center gap-0.5 transition-all shrink-0" title={`Add audio (max ${maxReferenceAudios})`}>
                     <Music className="w-4 h-4" />
-                    <span className="text-[8px] font-bold uppercase">Aud</span>
+                    <span className="text-[8px] font-bold uppercase">{__bsT("Aud")}</span>
                   </button>
                 </>)}
 
@@ -2341,7 +2343,7 @@ export const Controls: React.FC<ControlsProps> = ({
                           <div className="absolute top-0 left-0 bg-cyan-500 text-black px-0.5 py-0.5 rounded-br pointer-events-none"><FastForward className="w-2 h-2" /></div>
                         )}
                         {isVideoMode && !isH3VideoConfig && (img.isFirstFrame || img.isLastFrame) && (
-                          <span className={`pointer-events-none absolute bottom-0 left-0 rounded-tr px-1 text-[8px] font-bold text-black ${img.isFirstFrame ? 'bg-amber-500' : 'bg-cyan-500'}`}>{img.isFirstFrame ? 'FIRST' : 'LAST'}</span>
+                          <span className={`pointer-events-none absolute bottom-0 left-0 rounded-tr px-1 text-[8px] font-bold text-black ${img.isFirstFrame ? 'bg-amber-500' : 'bg-cyan-500'}`}>{img.isFirstFrame ? __bsT("FIRST") : __bsT("LAST")}</span>
                         )}
                         {isH3VideoConfig && <span className="pointer-events-none absolute bottom-0 left-0 rounded-tr bg-violet-500 px-1 text-[8px] font-bold text-white">{getH3MaxImageLabel(config, img.id)}</span>}
                         {!isH3VideoConfig && getPersonId(img) && (
@@ -2349,8 +2351,8 @@ export const Controls: React.FC<ControlsProps> = ({
                             {personGroups.find(group => group.id === getPersonId(img))?.label}
                           </div>
                         )}
-                        {!isVideoMode && img.isVideoContext && !getPersonId(img) && <div className="pointer-events-none absolute left-0 top-0 rounded-br bg-red-600 px-1 py-0.5 text-[7px] font-bold text-white">YT</div>}
-                        {!isVideoMode && img.editRegion && <div className="pointer-events-none absolute right-0 top-0 rounded-bl bg-emerald-500 px-1 py-0.5 text-[7px] font-bold text-black">MASK</div>}
+                        {!isVideoMode && img.isVideoContext && !getPersonId(img) && <div className="pointer-events-none absolute left-0 top-0 rounded-br bg-red-600 px-1 py-0.5 text-[7px] font-bold text-white">{__bsT("YT")}</div>}
+                        {!isVideoMode && img.editRegion && <div className="pointer-events-none absolute right-0 top-0 rounded-bl bg-emerald-500 px-1 py-0.5 text-[7px] font-bold text-black">{__bsT("MASK")}</div>}
                     </div>
                 ))}
 
@@ -2362,15 +2364,15 @@ export const Controls: React.FC<ControlsProps> = ({
                         className={`relative w-12 h-12 rounded-lg bg-gray-800 overflow-hidden group shrink-0 shadow-lg border-2 transition-colors cursor-pointer ${
                           vid.isContinuation ? 'border-lime-500' : 'border-purple-500'
                         } ${activeRefPopover?.kind === 'video' && activeRefPopover.id === vid.id ? 'ring-2 ring-violet-500' : ''}`}
-                        title={isH3VideoConfig ? `${h3State.mode !== 'reference_to_video' && index === 0 ? 'Source video' : `Video ${h3State.mode === 'insert_video' ? index : index + 1}`} — click for actions` : vid.isContinuation ? 'Continue from this video — click for actions' : 'Reference video — click for actions'}
+                        title={isH3VideoConfig ? `${h3State.mode !== 'reference_to_video' && index === 0 ? 'Source video' : `Video ${h3State.mode === 'insert_video' ? index : index + 1}`} — click for actions` : vid.isContinuation ? __bsT("Continue from this video — click for actions") : __bsT("Reference video — click for actions")}
                     >
                         <video src={vid.url} muted preload="metadata" className="w-full h-full object-cover pointer-events-none"
                           onLoadedData={(e) => { (e.target as HTMLVideoElement).currentTime = 0.1; }}
                         />
-                        {isH3VideoConfig ? <div className="absolute top-0 left-0 rounded-br bg-purple-500 px-1 py-0.5 text-[7px] font-bold text-white">{h3State.mode !== 'reference_to_video' && index === 0 ? 'SOURCE' : `Video ${h3State.mode === 'insert_video' ? index : index + 1}`}</div> : vid.isContinuation ? (
+                        {isH3VideoConfig ? <div className="absolute top-0 left-0 rounded-br bg-purple-500 px-1 py-0.5 text-[7px] font-bold text-white">{h3State.mode !== 'reference_to_video' && index === 0 ? __bsT("SOURCE") : `Video ${h3State.mode === 'insert_video' ? index : index + 1}`}</div> : vid.isContinuation ? (
                           <div className="absolute top-0 left-0 bg-lime-500 text-black px-0.5 py-0.5 rounded-br pointer-events-none"><SkipForward className="w-2 h-2" /></div>
                         ) : (
-                          <div className="absolute top-0 left-0 bg-purple-500 text-white px-1 py-0.5 text-[6px] font-bold uppercase rounded-br pointer-events-none">Vid</div>
+                          <div className="absolute top-0 left-0 bg-purple-500 text-white px-1 py-0.5 text-[6px] font-bold uppercase rounded-br pointer-events-none">{__bsT("Vid")}</div>
                         )}
                     </div>
                 ))}
@@ -2385,7 +2387,7 @@ export const Controls: React.FC<ControlsProps> = ({
                     >
                         <Music className="w-5 h-5 text-green-400" />
                         <div className="absolute top-0 left-0 bg-green-500 text-black px-1 py-0.5 text-[6px] font-bold uppercase rounded-br pointer-events-none">
-                          {isH3VideoConfig ? h3State.mode === 'lip_sync' || h3State.mode === 'text_to_video' || h3State.mode === 'image_to_video' ? 'TARGET' : `Audio ${index + 1}` : 'Aud'}
+                          {isH3VideoConfig ? h3State.mode === 'lip_sync' || h3State.mode === 'text_to_video' || h3State.mode === 'image_to_video' ? __bsT("TARGET") : `Audio ${index + 1}` : __bsT("Aud")}
                         </div>
                     </div>
                 ))}
@@ -2531,7 +2533,7 @@ export const Controls: React.FC<ControlsProps> = ({
                     onPointerCancel={handlePromptResizeEnd}
                     onLostPointerCapture={handlePromptResizeEnd}
                     onKeyDown={handlePromptResizeKeyDown}
-                    aria-label="Resize prompt field"
+                    aria-label={__bsT("Resize prompt field")}
                     aria-valuemin={MIN_PROMPT_HEIGHT}
                     aria-valuemax={MAX_PROMPT_HEIGHT}
                     aria-valuenow={Math.round(promptHeight)}
@@ -2553,14 +2555,14 @@ export const Controls: React.FC<ControlsProps> = ({
                     }}
                     placeholder={!h3PromptSupported ? promptDisabledMessage : isVideoMode
                       ? selectedVideoOperation === 'reference_edit'
-                        ? "Describe the requested change while preserving the people, setting, motion, and visual continuity from @VIDEO_1..."
+                        ? __bsT("Describe the requested change while preserving the people, setting, motion, and visual continuity from @VIDEO_1...")
                         : selectedVideoOperation === 'edit'
-                        ? "Describe what to remove, replace, or restyle in the source video..."
+                        ? __bsT("Describe what to remove, replace, or restyle in the source video...")
                         : selectedVideoOperation === 'extend'
-                          ? "Describe how the source video should continue forward or backward..."
+                          ? __bsT("Describe how the source video should continue forward or backward...")
                           : isKeyframeMode
-                            ? "Describe the video... Start/end frames active; mention them naturally"
-                            : "Describe the video you want to generate... Use @ to reference an image"
+                            ? __bsT("Describe the video... Start/end frames active; mention them naturally")
+                            : __bsT("Describe the video you want to generate... Use @ to reference an image")
                       : t('Describe the image you want to generate... Use @ to reference an image')}
                     className={`${PROMPT_TEXTAREA_CLASS} disabled:cursor-not-allowed disabled:text-gray-500 disabled:opacity-60`}
                     style={{ height: `${promptHeight}px`, minHeight: `${MIN_PROMPT_HEIGHT}px`, maxHeight: 'min(600px, calc(100dvh - 17.5rem))', outline: 'none', boxShadow: 'none' }}
@@ -2610,7 +2612,7 @@ export const Controls: React.FC<ControlsProps> = ({
                                     ))}
                                 </div>
                                 <span className={`text-sm font-semibold truncate ${'text-gray-100'}`}>
-                                    {group.label} <span className="text-[10px] font-normal text-gray-400">{group.images.length} {group.images.length === 1 ? 'photo' : 'photos'} · {group.tag}</span>
+                                    {group.label} <span className="text-[10px] font-normal text-gray-400">{group.images.length} {group.images.length === 1 ? __bsT("photo") : __bsT("photos")} · {group.tag}</span>
                                 </span>
                             </button>
                         ))}
@@ -2630,7 +2632,7 @@ export const Controls: React.FC<ControlsProps> = ({
                                     }`}
                                 >
                                     <img src={img.data} className="w-8 h-8 rounded object-cover shrink-0" />
-                                    <span className="text-sm font-medium truncate">REF_IMAGE_{index + 1}</span>
+                                    <span className="text-sm font-medium truncate">{__bsT("REF_IMAGE_")}{index + 1}</span>
                                 </button>
                             ))
                         }
@@ -2652,7 +2654,7 @@ export const Controls: React.FC<ControlsProps> = ({
                                 <div className="w-8 h-8 rounded bg-purple-900/40 flex items-center justify-center shrink-0">
                                     <Video className="w-4 h-4 text-purple-400" />
                                 </div>
-                                <span className="text-sm font-medium truncate text-purple-400">VIDEO_{index + 1}</span>
+                                <span className="text-sm font-medium truncate text-purple-400">{__bsT("VIDEO_")}{index + 1}</span>
                             </button>
                         ))}
                         {/* Audio refs */}
@@ -2673,11 +2675,11 @@ export const Controls: React.FC<ControlsProps> = ({
                                 <div className="w-8 h-8 rounded bg-green-900/40 flex items-center justify-center shrink-0">
                                     <Music className="w-4 h-4 text-green-400" />
                                 </div>
-                                <span className="text-sm font-medium truncate text-green-400">AUDIO_{index + 1}{aud.name ? ` (${aud.name})` : ''}</span>
+                                <span className="text-sm font-medium truncate text-green-400">{__bsT("AUDIO_")}{index + 1}{aud.name ? ` (${aud.name})` : __bsT("")}</span>
                             </button>
                         ))}
                         {totalItems === 0 && (
-                            <div className="p-3 text-center text-xs text-gray-500">No matching references</div>
+                            <div className="p-3 text-center text-xs text-gray-500">{__bsT("No matching references")}</div>
                         )}
                     </div>
                     );
@@ -2685,22 +2687,21 @@ export const Controls: React.FC<ControlsProps> = ({
             </div>
         </div>
 
-        {hasComposerMessages && <div role="region" aria-label="Generation messages" data-testid="generation-messages" className="space-y-2 px-1">
+        {hasComposerMessages && <div role="region" aria-label={__bsT("Generation messages")} data-testid="generation-messages" className="space-y-2 px-1">
           <ProviderRouteControl model={config.mode === 'video' ? selectedVideoModel : config.imageModel} compact showError={false} />
           {modelInputError && <p role={sunburstError ? 'alert' : 'status'} className="px-1 text-xs leading-5 text-amber-300">{modelInputError}</p>}
           {generationError && generationError !== modelInputError && <p role="alert" className="px-1 text-xs leading-5 text-red-400">{generationError}</p>}
-          {attachmentError && <div role="alert" className="flex items-start justify-between gap-3 px-1 text-xs leading-5 text-red-400"><span className="whitespace-pre-line">{attachmentError}</span><button type="button" aria-label="Dismiss attachment message" onClick={() => setAttachmentError(null)} className="shrink-0 rounded p-1 text-gray-400 hover:text-white"><X className="h-3.5 w-3.5" /></button></div>}
+          {attachmentError && <div role="alert" className="flex items-start justify-between gap-3 px-1 text-xs leading-5 text-red-400"><span className="whitespace-pre-line">{attachmentError}</span><button type="button" aria-label={__bsT("Dismiss attachment message")} onClick={() => setAttachmentError(null)} className="shrink-0 rounded p-1 text-gray-400 hover:text-white"><X className="h-3.5 w-3.5" /></button></div>}
         {hasStaleEnhancedPrompt && (
           <div className="flex flex-col gap-3 rounded-xl border border-amber-500/30 bg-amber-500/[0.08] px-3.5 py-3 sm:flex-row sm:items-center sm:justify-between" role="alert">
             <div className="flex min-w-0 items-start gap-2.5">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
               <div className="min-w-0">
-                <p className="text-xs font-semibold text-amber-100">Seçimler değişti — yeniden Enhance gerekli</p>
+                <p className="text-xs font-semibold text-amber-100">{__bsT("Seçimler değişti — yeniden Enhance gerekli")}</p>
                 <p className="mt-1 text-[11px] leading-5 text-amber-100/65">
                   {enhancedPromptTargetLabel !== currentPromptTargetLabel && <><span className="font-medium text-amber-200/80">{enhancedPromptTargetLabel}</span><span className="mx-1.5 text-amber-400/50">→</span></>}
                   <span className="font-medium text-white">{currentPromptTargetLabel}</span>
-                  . Mevcut prompt önceki seçimler için hazırlandı. Revert ile kendi promptuna dön, ardından yeniden Enhance yap.
-                </p>
+                  {__bsT(". Mevcut prompt önceki seçimler için hazırlandı. Revert ile kendi promptuna dön, ardından yeniden Enhance yap.")}</p>
               </div>
             </div>
             <button
@@ -2709,8 +2710,7 @@ export const Controls: React.FC<ControlsProps> = ({
               className="flex h-9 shrink-0 items-center justify-center gap-2 rounded-lg border border-amber-400/30 bg-amber-400/10 px-3 text-xs font-semibold text-amber-200 transition-colors hover:border-amber-300/50 hover:bg-amber-400/15 hover:text-white"
             >
               <RotateCcw className="h-3.5 w-3.5" />
-              Revert first
-            </button>
+              {__bsT("Revert first")}</button>
           </div>
         )}
 
@@ -2723,7 +2723,7 @@ export const Controls: React.FC<ControlsProps> = ({
         {enhanceError && (
           <div className="flex items-start justify-between gap-3 rounded-xl border border-amber-500/30 bg-amber-500/[0.08] px-3.5 py-3 text-xs text-amber-100" role="alert">
             <span>{enhanceError}</span>
-            <button type="button" onClick={() => setEnhanceError(null)} aria-label="Dismiss Enhance message" className="shrink-0 text-amber-200 hover:text-white">
+            <button type="button" onClick={() => setEnhanceError(null)} aria-label={__bsT("Dismiss Enhance message")} className="shrink-0 text-amber-200 hover:text-white">
               <X className="h-4 w-4" />
             </button>
           </div>
@@ -2741,14 +2741,14 @@ export const Controls: React.FC<ControlsProps> = ({
             <div
                 className={PROMPT_SETTINGS_CLASS}
                 role="group"
-                aria-label="Generation settings"
+                aria-label={__bsT("Generation settings")}
             >
                 
                 {/* Template Button - Icon only */}
                 <button
                     ref={templateButtonRef}
                     onClick={handleToggleTemplateMenu}
-                    title="Templates"
+                    title={__bsT("Templates")}
                     aria-haspopup="dialog"
                     aria-expanded={isTemplateMenuOpen}
                     className={`flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-xl border transition-all ${
@@ -2763,7 +2763,7 @@ export const Controls: React.FC<ControlsProps> = ({
                     <div 
                         ref={templateMenuRef}
                         role="dialog"
-                        aria-label="Templates"
+                        aria-label={__bsT("Templates")}
                         tabIndex={-1}
                         style={{
                             position: 'fixed',
@@ -2777,8 +2777,7 @@ export const Controls: React.FC<ControlsProps> = ({
                          <div className="px-4 py-3 bg-gray-900/50 border-b border-gray-800">
                            <h3 className="text-sm font-semibold text-white flex items-center gap-2">
                              <LayoutTemplate className="w-4 h-4 text-violet-400" />
-                             Templates
-                           </h3>
+                             {__bsT("Templates")}</h3>
                          </div>
                          
                          <div className="p-2">
@@ -2791,12 +2790,12 @@ export const Controls: React.FC<ControlsProps> = ({
                                             autoFocus
                                             value={newTemplateName} 
                                             onChange={(e) => setNewTemplateName(e.target.value)}
-                                            placeholder="Template Name..."
-                                            aria-label="Template name"
+                                            placeholder={__bsT("Template Name...")}
+                                            aria-label={__bsT("Template name")}
                                             className="flex-1 bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-violet-500 focus:ring-1 focus:ring-violet-500/50"
                                             onKeyDown={submitOnEnter(handleConfirmSave)}
                                          />
-                                         <button onClick={handleConfirmSave} className="px-3 py-2 bg-violet-600 hover:bg-violet-500 rounded-lg text-white font-medium text-sm transition-colors">Save</button>
+                                         <button onClick={handleConfirmSave} className="px-3 py-2 bg-violet-600 hover:bg-violet-500 rounded-lg text-white font-medium text-sm transition-colors">{__bsT("Save")}</button>
                                      </div>
                                  ) : (
                                      <button 
@@ -2804,8 +2803,7 @@ export const Controls: React.FC<ControlsProps> = ({
                                         className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-violet-600/20 hover:bg-violet-600/30 border border-violet-500/30 rounded-xl text-sm font-medium text-violet-300 hover:text-violet-200 transition-all"
                                      >
                                          <Plus className="w-4 h-4" />
-                                         Save Current Settings
-                                     </button>
+                                         {__bsT("Save Current Settings")}</button>
                                  )}
                              </div>
 
@@ -2814,8 +2812,7 @@ export const Controls: React.FC<ControlsProps> = ({
                                  {templates.length === 0 ? (
                                      <div className="text-center py-6 text-gray-500 text-xs">
                                        <LayoutTemplate className="w-8 h-8 mx-auto mb-2 opacity-30" />
-                                       No templates yet
-                                     </div>
+                                       {__bsT("No templates yet")}</div>
                                  ) : (
                                      templates.map(t => (
                                          <div
@@ -2854,7 +2851,7 @@ export const Controls: React.FC<ControlsProps> = ({
                                                         setIsTemplateMenuOpen(false);
                                                     }}
                                                     className="p-1.5 hover:bg-blue-500/20 rounded-lg text-gray-500 hover:text-blue-400 transition-all"
-                                                    title="Update with current settings"
+                                                    title={__bsT("Update with current settings")}
                                                 >
                                                     <RefreshCw className="w-3.5 h-3.5" />
                                                 </button>
@@ -2864,7 +2861,7 @@ export const Controls: React.FC<ControlsProps> = ({
                                                         onDeleteTemplate(t.id);
                                                     }}
                                                     className="p-1.5 hover:bg-red-500/20 rounded-lg text-gray-500 hover:text-red-400 transition-all"
-                                                    title="Delete"
+                                                    title={__bsT("Delete")}
                                                 >
                                                     <Trash2 className="w-3.5 h-3.5" />
                                                 </button>
@@ -2883,7 +2880,7 @@ export const Controls: React.FC<ControlsProps> = ({
                 <button
                     ref={brainstormButtonRef}
                     onClick={handleToggleBrainstormPanel}
-                    title="Brainstorm Ideas"
+                    title={__bsT("Brainstorm Ideas")}
                     className={`relative flex items-center justify-center w-[42px] h-[42px] rounded-xl border transition-all shrink-0 ${
                         isBrainstormPreparing
                           ? 'bg-amber-900/30 border-amber-500/50 text-amber-300' 
@@ -2917,13 +2914,13 @@ export const Controls: React.FC<ControlsProps> = ({
                           <div className="flex items-center justify-between">
                             <div className="flex items-center gap-2">
                               <Lightbulb className="w-4 h-4 text-amber-400" />
-                              <span className="text-sm font-semibold text-white">Brainstorm Ideas</span>
+                              <span className="text-sm font-semibold text-white">{__bsT("Brainstorm Ideas")}</span>
                             </div>
                             <button 
                               onClick={() => {
                                 setIsBrainstormPanelOpen(false);
                               }}
-                              aria-label="Close Brainstorm"
+                              aria-label={__bsT("Close Brainstorm")}
                               className="p-1 text-gray-500 hover:text-white rounded transition-colors"
                             >
                               <X className="w-4 h-4" />
@@ -2954,7 +2951,7 @@ export const Controls: React.FC<ControlsProps> = ({
 
                           {/* Idea Count Selector */}
                           <div className="mt-3 flex items-center justify-between bg-gray-900/60 border border-gray-800 rounded-lg px-2 py-1.5">
-                            <span className="text-[10px] font-semibold uppercase tracking-wide text-gray-400">Idea Count</span>
+                            <span className="text-[10px] font-semibold uppercase tracking-wide text-gray-400">{__bsT("Idea Count")}</span>
                             <div className="flex items-center bg-gray-900 border border-gray-700 rounded-lg overflow-hidden">
                               <button
                                 onClick={() => setBrainstormIdeaCount(prev => Math.max(MIN_BRAINSTORM_IDEAS, prev - 1))}
@@ -2982,12 +2979,12 @@ export const Controls: React.FC<ControlsProps> = ({
                             const source = config.youtubeSource || config.referenceImages.find(ref => ref.youtubeSource)!.youtubeSource!;
                             return <div className="rounded-lg border border-red-500/20 bg-red-500/5 px-3 py-2 text-xs">
                               <p className="line-clamp-2 text-gray-200">{source.title}</p>
-                              <p className="mt-1 text-[10px] text-gray-500">{config.youtubeSource ? 'Short brief from video analysis · original cover not added automatically' : source.analysisSource === 'video' ? 'Brief from video content + original cover' : 'Limited brief from title, description + cover'}</p>
+                              <p className="mt-1 text-[10px] text-gray-500">{config.youtubeSource ? __bsT("Short brief from video analysis · original cover not added automatically") : source.analysisSource === 'video' ? __bsT("Brief from video content + original cover") : __bsT("Limited brief from title, description + cover")}</p>
                               {source.warning && <p className="mt-1 text-[10px] text-amber-300">{source.warning}</p>}
-                              <p className="mt-1 text-[10px] text-gray-500">Your brief is ready in the prompt field and can be edited.</p>
+                              <p className="mt-1 text-[10px] text-gray-500">{__bsT("Your brief is ready in the prompt field and can be edited.")}</p>
                               <details className="mt-2 text-[10px] text-gray-400">
-                                <summary className="cursor-pointer hover:text-gray-200">Source details</summary>
-                                <a href={`https://www.youtube.com/watch?v=${source.videoId}`} target="_blank" rel="noreferrer" className="mt-2 inline-block text-red-300 hover:text-red-200">Watch on YouTube</a>
+                                <summary className="cursor-pointer hover:text-gray-200">{__bsT("Source details")}</summary>
+                                <a href={`https://www.youtube.com/watch?v=${source.videoId}`} target="_blank" rel="noreferrer" className="mt-2 inline-block text-red-300 hover:text-red-200">{__bsT("Watch on YouTube")}</a>
                                 {source.brief && <p className="mt-2 whitespace-pre-wrap leading-relaxed">{source.brief}</p>}
                                 {!!source.evidence?.length && <ul className="mt-2 space-y-2">
                                   {source.evidence.map((item, index) => <li key={index} className="flex gap-2 leading-relaxed">
@@ -2999,18 +2996,18 @@ export const Controls: React.FC<ControlsProps> = ({
                           })()}
                           <ImageReferenceSummary references={brainstormInputImages} />
                           <p className="text-xs text-gray-400">{brainstormSummary(brainstormIdeaCount, config.count, brainstormImageCount)}</p>
-                          <button onClick={handleBrainstorm} aria-label="Generate brainstorm images"
+                          <button onClick={handleBrainstorm} aria-label={__bsT("Generate brainstorm images")}
                             disabled={!canBrainstormGenerate}
                             title={routeInputError || brainstormCostPreview.description}
                             className="w-full rounded-xl bg-gradient-to-r from-lime-400 to-emerald-400 px-3 py-3 text-sm font-bold text-black transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:from-gray-800 disabled:to-gray-800 disabled:text-gray-500">
-                            <span className="flex items-center justify-center gap-2"><Play className="h-4 w-4 shrink-0" />Brainstorm &amp; generate {brainstormImageCount}</span>
+                            <span className="flex items-center justify-center gap-2"><Play className="h-4 w-4 shrink-0" />{__bsT("Brainstorm & generate") + " "}{brainstormImageCount}</span>
                             <span className="mt-1 block text-xs font-medium">{brainstormCostPreview.label}</span>
                           </button>
-                          <p className="text-xs text-gray-400">Close Brainstorm to generate your prompt directly.</p>
+                          <p className="text-xs text-gray-400">{__bsT("Close Brainstorm to generate your prompt directly.")}</p>
                           {brainstormCostPreview.note && <p className="text-center text-[10px] text-gray-400">{brainstormCostPreview.note}</p>}
-                          <p className="text-[10px] leading-relaxed text-gray-500">{brainstormCostPreview.basis === 'output' ? 'Output estimate. Prompt, references and Brainstorm text are billed separately.' : 'Image estimate. Brainstorm text usage is billed separately.'}</p>
-                          {isBrainstormPreparing && <p role="status" className="text-xs text-amber-300">Preparing in the gallery. Generate again to start another batch.</p>}
-                          {!hasBrainstormInput && <p className="text-xs text-gray-500">{brainstormCategory === 'simple' ? 'Describe your concept or add reference images.' : 'Add reference images first.'}</p>}
+                          <p className="text-[10px] leading-relaxed text-gray-500">{brainstormCostPreview.basis === 'output' ? __bsT("Output estimate. Prompt, references and Brainstorm text are billed separately.") : __bsT("Image estimate. Brainstorm text usage is billed separately.")}</p>
+                          {isBrainstormPreparing && <p role="status" className="text-xs text-amber-300">{__bsT("Preparing in the gallery. Generate again to start another batch.")}</p>}
+                          {!hasBrainstormInput && <p className="text-xs text-gray-500">{brainstormCategory === 'simple' ? __bsT("Describe your concept or add reference images.") : __bsT("Add reference images first.")}</p>}
                           {brainstormError && <p role="alert" className="text-xs text-amber-300">{brainstormError}</p>}
                         </div>
                     </div>,
@@ -3038,8 +3035,8 @@ export const Controls: React.FC<ControlsProps> = ({
                     className={`px-2.5 h-full flex items-center gap-1 text-xs font-semibold transition-colors ${
                       !isVideoMode ? 'rounded-lg bg-violet-600 text-white shadow-sm' : 'rounded-lg text-gray-400 hover:bg-white/[0.05] hover:text-white'
                     }`}
-                    title="Image Generation"
-                    aria-label="Image generation"
+                    title={__bsT("Image Generation")}
+                    aria-label={__bsT("Image generation")}
                     aria-pressed={!isVideoMode}
                   >
                     <ImageIcon className="w-3.5 h-3.5" />
@@ -3050,7 +3047,7 @@ export const Controls: React.FC<ControlsProps> = ({
                       isVideoMode ? 'rounded-lg bg-violet-600 text-white shadow-sm' : 'rounded-lg text-gray-400 hover:bg-white/[0.05] hover:text-white'
                     }`}
                     title={`Video Generation (${selectedVideoModel === 'seedance-2.0' ? 'Seedance 2.0' : selectedVideoModel === 'seedance-2.5' ? providerRoute.provider === 'evolink' ? 'Seedance 2.5 Relaxed' : 'Seedance 2.5' : 'MiniMax H3 Max'})`}
-                    aria-label="Video generation"
+                    aria-label={__bsT("Video generation")}
                     aria-pressed={isVideoMode}
                   >
                     <Video className="w-3.5 h-3.5" />
@@ -3059,23 +3056,23 @@ export const Controls: React.FC<ControlsProps> = ({
 
                 {isVideoMode ? (
                   <>
-                    <Dropdown label="Model" value={selectedVideoModel} options={videoModelOptions} onSelect={(val: VideoModelId) => updateVideoModel(val)} icon={Video} compact />
-                    {isH3VideoConfig && <Dropdown label="H3 Max action" value={h3State.available ? h3State.mode : 'Choose action'} options={H3_MAX_MODE_OPTIONS} onSelect={updateH3Mode} icon={Film} compact />}
+                    <Dropdown label={__bsT("Model")} value={selectedVideoModel} options={videoModelOptions} onSelect={(val: VideoModelId) => updateVideoModel(val)} icon={Video} compact />
+                    {isH3VideoConfig && <Dropdown label={__bsT("H3 Max action")} value={h3State.available ? h3State.mode : 'Choose action'} options={H3_MAX_MODE_OPTIONS} onSelect={updateH3Mode} icon={Film} compact />}
                     {(selectedVideoModel === 'seedance-2.0' || selectedVideoModel === 'seedance-2.5') && (
-                      <Dropdown label="Action" value={selectedVideoIntent} options={videoOperationOptions} onSelect={(val: VideoPromptIntent) => updateVideoOperation(val)} icon={Film} compact />
+                      <Dropdown label={__bsT("Action")} value={selectedVideoIntent} options={videoOperationOptions} onSelect={(val: VideoPromptIntent) => updateVideoOperation(val)} icon={Film} compact />
                     )}
                     {selectedVideoModel === 'seedance-2.5' && selectedVideoOperation === 'generate' && config.referenceImages.length > 0 && (
-                      <Dropdown label="Video input" value={hasSeedanceFrameRoles ? 'frames' : 'references'} options={[
+                      <Dropdown label={__bsT("Video input")} value={hasSeedanceFrameRoles ? 'frames' : 'references'} options={[
                         { label: 'References', value: 'references' },
                         { label: 'First / last frames', value: 'frames', disabled: !canAssignSeedanceFrames },
                       ]} onSelect={updateSeedanceInput} icon={ImageIcon} compact />
                     )}
-                    {(!isH3VideoConfig || videoAspectRatioOptions.length > 0) && <Dropdown label="Ratio" value={usesSourceFrameAspectRatio ? 'adaptive' : config.videoAspectRatio} options={videoAspectRatioOptions} onSelect={(val: VideoAspectRatio) => updateConfig('videoAspectRatio', val)} icon={Ratio} compact />}
-                    <Dropdown label="Quality" value={config.videoQuality} options={videoQualityOptions} onSelect={(val: VideoQuality) => updateConfig('videoQuality', val)} icon={Scan} compact />
+                    {(!isH3VideoConfig || videoAspectRatioOptions.length > 0) && <Dropdown label={__bsT("Ratio")} value={usesSourceFrameAspectRatio ? 'adaptive' : config.videoAspectRatio} options={videoAspectRatioOptions} onSelect={(val: VideoAspectRatio) => updateConfig('videoAspectRatio', val)} icon={Ratio} compact />}
+                    <Dropdown label={__bsT("Quality")} value={config.videoQuality} options={videoQualityOptions} onSelect={(val: VideoQuality) => updateConfig('videoQuality', val)} icon={Scan} compact />
                     {isH3VideoConfig ? <>
                       <H3MaxDuration config={config} onChange={onChange} />
                       <H3MaxSettings config={config} onChange={onChange} />
-                    </> : <Dropdown label="Duration" value={String(config.videoDuration)} options={videoDurationOptions} onSelect={(val: string) => updateConfig('videoDuration', Number(val) as VideoDuration)} icon={Clock} compact />}
+                    </> : <Dropdown label={__bsT("Duration")} value={String(config.videoDuration)} options={videoDurationOptions} onSelect={(val: string) => updateConfig('videoDuration', Number(val) as VideoDuration)} icon={Clock} compact />}
                   </>
                 ) : (
                   <>
@@ -3094,13 +3091,13 @@ export const Controls: React.FC<ControlsProps> = ({
                 {preEnhancePrompt !== null && (
                   <button
                     onClick={handleRevertEnhancedPrompt}
-                    aria-label="Revert to original prompt"
+                    aria-label={__bsT("Revert to original prompt")}
                     disabled={!h3PromptSupported}
                     className={`${PROMPT_REVERT_CLASS} disabled:cursor-not-allowed disabled:opacity-40`}
-                    title="Restore the brief before Enhance or Brainstorm"
+                    title={__bsT("Restore the brief before Enhance or Brainstorm")}
                   >
                     <RotateCcw className="w-4 h-4" />
-                    <span>Revert</span>
+                    <span>{__bsT("Revert")}</span>
                   </button>
                 )}
                 <button
@@ -3109,12 +3106,12 @@ export const Controls: React.FC<ControlsProps> = ({
                     aria-label={t('Enhance prompt')}
                     className={promptEnhanceClass(isEnhancing, hasStaleEnhancedPrompt)}
                     title={isEnhancing
-                      ? 'Enhancing...'
+                      ? __bsT("Enhancing...")
                       : hasStaleEnhancedPrompt
-                        ? 'Revert the old enhanced prompt before enhancing for the new model, action, or references'
+                        ? __bsT("Revert the old enhanced prompt before enhancing for the new model, action, or references")
                       : isH3VideoConfig
-                        ? h3PromptSupported ? 'Improve the prompt for this action' : 'This action uses its attached media without a text prompt'
-                        : 'Enhance prompt'}
+                        ? h3PromptSupported ? __bsT("Improve the prompt for this action") : __bsT("This action uses its attached media without a text prompt")
+                        : __bsT("Enhance prompt")}
                 >
                     {isEnhancing ? <Loader2 className="w-4 h-4 animate-spin" /> : <Wand2 className="w-4 h-4" />}
                 </button>
@@ -3122,16 +3119,16 @@ export const Controls: React.FC<ControlsProps> = ({
                  <button
                     onClick={handleGenerate}
                     disabled={!canGenerate}
-                    title={isDraftLoading ? 'Loading saved references...'
+                    title={isDraftLoading ? __bsT("Loading saved references...")
                       : isBrainstormActive
-                      ? 'Use Brainstorm & generate in the open panel, or close Brainstorm to generate your prompt directly.'
+                      ? __bsT("Use Brainstorm & generate in the open panel, or close Brainstorm to generate your prompt directly.")
                       : uploadingReferenceVideos > 0
                       ? `Uploading ${uploadingReferenceVideos} reference video${uploadingReferenceVideos === 1 ? '' : 's'}...`
                       : hasStaleEnhancedPrompt
-                      ? 'Revert and enhance again for the selected model, action, or references'
+                      ? __bsT("Revert and enhance again for the selected model, action, or references")
                       : modelInputError
                         ? modelInputError
-                        : !isVideoMode ? imageCostPreview.description : isH3VideoConfig ? 'Published estimate including reference processing; final billing depends on the generated output and supplied media.' : undefined}
+                        : !isVideoMode ? imageCostPreview.description : isH3VideoConfig ? __bsT("Published estimate including reference processing; final billing depends on the generated output and supplied media.") : undefined}
                     className={promptGenerateClass(canGenerate)}
                 >
                     {/* Progress Bar Background */}
@@ -3143,11 +3140,10 @@ export const Controls: React.FC<ControlsProps> = ({
                     )}
 
                     <div className="relative z-10 flex flex-col items-center gap-0.5 leading-tight">
-                      {isDraftLoading ? <span className={`flex items-center gap-1.5 text-xs ${busyLabelClass}`}><Loader2 className={`h-3.5 w-3.5 shrink-0 animate-spin ${busySpinnerClass}`} />Loading references...</span> : uploadingReferenceVideos > 0 ? (
+                      {isDraftLoading ? <span className={`flex items-center gap-1.5 text-xs ${busyLabelClass}`}><Loader2 className={`h-3.5 w-3.5 shrink-0 animate-spin ${busySpinnerClass}`} />{__bsT("Loading references...")}</span> : uploadingReferenceVideos > 0 ? (
                           <span className={`flex items-center gap-1.5 text-xs ${busyLabelClass}`}>
                             <Loader2 className={`h-3.5 w-3.5 shrink-0 animate-spin ${busySpinnerClass}`} />
-                            Uploading video...
-                          </span>
+                            {__bsT("Uploading video...")}</span>
                       ) : activeRequests > 0 ? (
                           <>
                             <span className={`flex items-center gap-1.5 whitespace-nowrap text-xs ${busyLabelClass}`}>
@@ -3162,7 +3158,7 @@ export const Controls: React.FC<ControlsProps> = ({
                               <span className="whitespace-nowrap text-[10px] font-medium text-black/70">
                                 +{isVideoMode && videoCost
                                   ? `$${videoCost.usd.toFixed(2)}`
-                                  : isVideoMode ? 'Provider usage-based' : imageCostLabel}
+                                  : isVideoMode ? __bsT("Provider usage-based") : imageCostLabel}
                               </span>
                             )}
                           </>
@@ -3176,7 +3172,7 @@ export const Controls: React.FC<ControlsProps> = ({
                               </span>
                               {!hasStaleEnhancedPrompt && (
                                 <span className="whitespace-nowrap text-[10px] font-medium opacity-80">
-                                  {isVideoMode ? videoCost ? `~$${videoCost.usd.toFixed(2)}` : 'Provider usage-based' : imageCostLabel}
+                                  {isVideoMode ? videoCost ? `~$${videoCost.usd.toFixed(2)}` : __bsT("Provider usage-based") : imageCostLabel}
                                 </span>
                               )}
                           </>

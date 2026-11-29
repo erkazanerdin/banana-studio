@@ -1,3 +1,4 @@
+import { useLocale } from '../i18n/LocaleProvider';
 import React from 'react';
 import { Clock, RotateCcw, X, Image as ImageIcon, Layers } from 'lucide-react';
 import { GeneratedImage } from '../types';
@@ -16,6 +17,7 @@ export const HistoryPanel: React.FC<HistoryPanelProps> = ({
   isOpen,
   onClose,
 }) => {
+  const { t: __bsT } = useLocale();
   React.useEffect(() => {
     if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -37,12 +39,12 @@ export const HistoryPanel: React.FC<HistoryPanelProps> = ({
       <div className="p-5 border-b border-gray-800 flex justify-between items-center bg-gray-900/50 backdrop-blur-sm">
         <div className="flex items-center gap-2 text-white">
           <Clock className="w-5 h-5 text-violet-400" />
-          <h2 className="font-semibold">History</h2>
+          <h2 className="font-semibold">{__bsT("History")}</h2>
         </div>
-        <button 
+        <button
           onClick={onClose}
-          aria-label="Close history"
-          title="Close history"
+          aria-label={__bsT("Close history")}
+          title={__bsT("Close history")}
           className="p-1 hover:bg-gray-800 rounded-lg text-gray-400 hover:text-white transition-colors"
         >
           <X className="w-5 h-5" />
@@ -52,12 +54,12 @@ export const HistoryPanel: React.FC<HistoryPanelProps> = ({
       <div className="flex-1 overflow-y-auto p-4 space-y-4">
         {images.length === 0 ? (
           <div className="text-center py-10 text-gray-500 text-sm">
-            <p>No history yet.</p>
-            <p className="mt-1">Generated images will appear here.</p>
+            <p>{__bsT("No history yet.")}</p>
+            <p className="mt-1">{__bsT("Generated images will appear here.")}</p>
           </div>
         ) : (
           images.map((img) => (
-            <div 
+            <div
               key={img.id}
               className="bg-gray-800/40 rounded-xl p-3 border border-gray-700/50 hover:border-violet-500/30 hover:bg-gray-800 transition-all group"
             >
@@ -69,13 +71,13 @@ export const HistoryPanel: React.FC<HistoryPanelProps> = ({
                       preload="metadata"
                       muted
                       playsInline
-                      aria-label="Video thumbnail"
+                      aria-label={__bsT("Video thumbnail")}
                       className="w-full h-full object-cover"
                     />
                   ) : (
-                    <img 
-                      src={img.thumbnailUrl || img.url} 
-                      alt="Thumbnail" 
+                    <img
+                      src={img.thumbnailUrl || img.url}
+                      alt={__bsT("Thumbnail")}
                       className="w-full h-full object-cover"
                     />
                   )}
@@ -100,13 +102,12 @@ export const HistoryPanel: React.FC<HistoryPanelProps> = ({
                   </div>
                 </div>
               </div>
-              
+
               <button
                 onClick={() => onSelect(img)}
                 className="w-full py-1.5 flex items-center justify-center gap-2 bg-gray-700 hover:bg-violet-600 text-xs font-medium text-white rounded-lg transition-colors opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"
               >
-                <RotateCcw className="w-3 h-3" /> Use Settings
-              </button>
+                <RotateCcw className="w-3 h-3" /> {__bsT("Use Settings")}</button>
             </div>
           ))
         )}

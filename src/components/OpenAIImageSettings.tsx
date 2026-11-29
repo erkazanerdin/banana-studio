@@ -11,6 +11,7 @@ export const OpenAIImageSettings: React.FC<{
   onChange: (config: GenerationConfig) => void;
   onSizeAdjustment?: (notice: { size: string; text: string } | null) => void;
 }> = ({ config, onChange, onSizeAdjustment }) => {
+  const { t: __bsT } = useLocale();
   const { t } = useLocale();
   const options = getOpenAIImageOptions(config.openaiImageOptions);
   const sizeLocked = config.referenceImages.some(ref => ref.isEditSource && ref.editRegion);
@@ -52,7 +53,7 @@ export const OpenAIImageSettings: React.FC<{
   const sizeError = options.size === 'custom' ? validateOpenAIImageSize(getOpenAIImageSize(config)) : null;
   const numberField = (axis: 'width' | 'height') => (
     <label className="flex h-[42px] shrink-0 items-center gap-1 rounded-xl border border-white/[0.07] bg-[#171e28] px-2 text-xs text-gray-500" title={`${axis === 'width' ? 'Width' : 'Height'} (px)`}>
-      <span>{axis === 'width' ? 'W' : 'H'}</span>
+      <span>{axis === 'width' ? __bsT("W") : __bsT("H")}</span>
       <input aria-label={`${axis === 'width' ? 'Width' : 'Height'} (px)`} type="number" inputMode="numeric" min={16} max={3840} step={16} value={draft[axis]}
         onChange={event => {
           setDraft(current => ({ ...current, [axis]: event.target.value }));
@@ -67,19 +68,19 @@ export const OpenAIImageSettings: React.FC<{
     </label>
   );
   return <>
-    {sizeLocked && <span className="whitespace-nowrap rounded-xl border border-lime-400/20 px-3 py-2 text-xs text-lime-300" title="Protected edits preserve the source canvas">{options.width} × {options.height} source</span>}
+    {sizeLocked && <span className="whitespace-nowrap rounded-xl border border-lime-400/20 px-3 py-2 text-xs text-lime-300" title={__bsT("Protected edits preserve the source canvas")}>{options.width} × {options.height} {__bsT("source")}</span>}
     {!sizeLocked && <>
     <Dropdown label={t('Aspect Ratio')} value={options.size === 'preset' ? config.aspectRatio : options.size}
       options={[...IMAGE_ASPECT_RATIO_OPTIONS.map(option => ({ ...option, label: t(option.label) })), { label: t('Custom size'), value: 'custom' }, { label: t('Auto size'), value: 'auto' }]}
       onSelect={(value: string) => value === 'custom' || value === 'auto' ? selectSize(value) : update({ size: 'preset' }, { aspectRatio: value as AspectRatio })} icon={Ratio} compact />
-    {options.size === 'preset' && <Dropdown label="Size" value={config.resolution}
+    {options.size === 'preset' && <Dropdown label={__bsT("Size")} value={config.resolution}
       options={[{ label: 'Auto size', value: 'auto' }, ...(['1K', '2K', '4K'] as Resolution[]).map(value => ({ label: value, value })), { label: 'Custom size', value: 'custom' }]}
       onSelect={selectSize}
       icon={Scan} compact />}
-    {options.size === 'custom' && <div ref={dimensionsRef} role="group" aria-label="Custom image dimensions" className="flex shrink-0 items-center gap-1.5">
+    {options.size === 'custom' && <div ref={dimensionsRef} role="group" aria-label={__bsT("Custom image dimensions")} className="flex shrink-0 items-center gap-1.5">
       {numberField('width')}
       {numberField('height')}
-      <button type="button" aria-label="Swap width and height" title="Swap width and height"
+      <button type="button" aria-label={__bsT("Swap width and height")} title={__bsT("Swap width and height")}
         onClick={() => { onSizeAdjustment?.(null); update({ width: options.height, height: options.width }); }}
         className="flex h-[42px] min-w-[42px] shrink-0 items-center justify-center gap-2 rounded-xl border border-white/[0.07] bg-[#171e28] px-2.5 text-gray-400 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400">
         <ArrowLeftRight className="h-3.5 w-3.5" />
@@ -87,7 +88,7 @@ export const OpenAIImageSettings: React.FC<{
       </button>
     </div>}
     </>}
-    <Dropdown label="Quality" value={options.quality}
+    <Dropdown label={__bsT("Quality")} value={options.quality}
       options={SUNBURST_QUALITY_OPTIONS}
       onSelect={(quality: OpenAIImageOptions['quality']) => update({ quality })} icon={Sparkles} compact />
   </>;

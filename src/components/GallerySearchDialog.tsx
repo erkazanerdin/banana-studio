@@ -1,3 +1,4 @@
+import { useLocale } from '../i18n/LocaleProvider';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Search, X, Folder, Image, Film, UserRound, Cpu, Heart, Clock, SlidersHorizontal, ChevronDown, ArrowLeft, CornerDownLeft, Loader2, Check, AlertTriangle } from 'lucide-react';
@@ -23,17 +24,19 @@ const STATUS_OPTIONS: Option[] = [{ value: 'all', label: 'Any status' }, { value
 const PICKER_LABELS: Record<Picker, string> = { type: 'Type', person: 'Person', model: 'Model', folder: 'Folder', days: 'Date', status: 'Status' };
 
 const SearchPreview: React.FC<{ entry: GallerySearchEntry }> = ({ entry }) => {
+  const { t: __bsT } = useLocale();
   const sources = entry.type === 'image' ? [entry.media?.thumbnailUrl, entry.media?.url].filter(Boolean) : [entry.media?.thumbnailUrl].filter(Boolean);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => setAttempt(0), [entry.media?.thumbnailUrl, entry.media?.url]);
   const Icon = entry.type === 'folder' ? Folder : entry.type === 'video' ? Film : Image;
   return <span className={`gs-preview ${entry.type === 'folder' ? 'gs-folder' : ''}`}>
     <Icon size={20} />
-    {sources[attempt] && <img src={sources[attempt]} alt="" loading="lazy" onError={() => setAttempt(value => value + 1)} />}
+    {sources[attempt] && <img src={sources[attempt]} alt={__bsT("")} loading="lazy" onError={() => setAttempt(value => value + 1)} />}
   </span>;
 };
 
 export const GallerySearchDialog: React.FC<Props> = ({ images, folders, ownerId, isLoading, loadError, onClose, onSelect }) => {
+  const { t: __bsT } = useLocale();
   const [query, setQuery] = useState('');
   const [filters, setFilters] = useState<SearchFilters>({ ...EMPTY_SEARCH_FILTERS });
   const [picker, setPicker] = useState<Picker | null>(null);
@@ -164,39 +167,39 @@ export const GallerySearchDialog: React.FC<Props> = ({ images, folders, ownerId,
   return createPortal(<div ref={root} className="gs-overlay" role="dialog" aria-modal="true" aria-labelledby="gallery-search-title" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
     <style>{SEARCH_STYLES}</style>
     <section className="gs-dialog">
-      <h2 id="gallery-search-title" className="sr-only">Search gallery</h2>
+      <h2 id="gallery-search-title" className="sr-only">{__bsT("Search gallery")}</h2>
       <div className="gs-input-row">
-        {picker ? <button className="gs-icon-button" aria-label="Back to search results" onClick={leavePicker}><ArrowLeft size={20} /></button> : <Search className="gs-search-icon" size={22} />}
-        <input ref={input} role="combobox" aria-label={picker ? `Find ${PICKER_LABELS[picker].toLowerCase()}` : 'Search all folders and generations'} aria-expanded="true" aria-controls="gallery-search-results" aria-autocomplete="list" aria-activedescendant={count ? `gallery-search-option-${activeIndex}` : undefined}
+        {picker ? <button className="gs-icon-button" aria-label={__bsT("Back to search results")} onClick={leavePicker}><ArrowLeft size={20} /></button> : <Search className="gs-search-icon" size={22} />}
+        <input ref={input} role="combobox" aria-label={picker ? `Find ${PICKER_LABELS[picker].toLowerCase()}` : __bsT("Search all folders and generations")} aria-expanded="true" aria-controls="gallery-search-results" aria-autocomplete="list" aria-activedescendant={count ? `gallery-search-option-${activeIndex}` : undefined}
           autoComplete="off" spellCheck={false} value={picker ? pickerQuery : query} onChange={event => picker ? setPickerQuery(event.target.value) : setQuery(event.target.value)}
-          placeholder={picker ? `Find ${PICKER_LABELS[picker].toLowerCase()}…` : 'Search folders, prompts, people…'} />
-        <button className="gs-icon-button" aria-label="Close search" title="Close search (Esc)" onClick={onClose}><X size={18} /></button>
+          placeholder={picker ? `Find ${PICKER_LABELS[picker].toLowerCase()}…` : __bsT("Search folders, prompts, people…")} />
+        <button className="gs-icon-button" aria-label={__bsT("Close search")} title={__bsT("Close search (Esc)")} onClick={onClose}><X size={18} /></button>
       </div>
-      <div className="gs-filters" aria-label="Search filters">
+      <div className="gs-filters" aria-label={__bsT("Search filters")}>
         {chip('type', SlidersHorizontal, 'Type')}{chip('person', UserRound, 'Person')}{chip('model', Cpu, 'Model')}{chip('folder', Folder, 'Folder')}
-        <button className={`gs-chip ${filters.favorites ? 'gs-chip-on' : ''}`} aria-pressed={filters.favorites} onClick={() => { setFilters(previous => ({ ...previous, favorites: !previous.favorites, type: previous.type === 'folder' ? 'all' : previous.type })); leavePicker(); }}><Heart size={14} />Favorites</button>
+        <button className={`gs-chip ${filters.favorites ? 'gs-chip-on' : ''}`} aria-pressed={filters.favorites} onClick={() => { setFilters(previous => ({ ...previous, favorites: !previous.favorites, type: previous.type === 'folder' ? 'all' : previous.type })); leavePicker(); }}><Heart size={14} />{__bsT("Favorites")}</button>
         {chip('days', Clock, 'Date')}{chip('status', SlidersHorizontal, 'Status')}
-        {hasFilters && <button className="gs-clear" onClick={() => { setFilters({ ...EMPTY_SEARCH_FILTERS }); leavePicker(); }}>Clear filters</button>}
+        {hasFilters && <button className="gs-clear" onClick={() => { setFilters({ ...EMPTY_SEARCH_FILTERS }); leavePicker(); }}>{__bsT("Clear filters")}</button>}
       </div>
-      {(loadError || peopleError) && <div className="gs-notice" role="status"><AlertTriangle size={15} /><span>{loadError || peopleError} {peopleError && 'Other search results are still available.'}</span>{peopleError && <button onClick={() => { setRetry(value => value + 1); input.current?.focus(); }}>Retry</button>}</div>}
+      {(loadError || peopleError) && <div className="gs-notice" role="status"><AlertTriangle size={15} /><span>{loadError || peopleError} {peopleError && 'Other search results are still available.'}</span>{peopleError && <button onClick={() => { setRetry(value => value + 1); input.current?.focus(); }}>{__bsT("Retry")}</button>}</div>}
       <div className="gs-section-label">
-        <span>{picker ? `${PICKER_LABELS[picker]}${picker === 'folder' ? ' · includes subfolders' : picker === 'person' ? ' · saved reference labels' : ''}` : query || hasFilters ? 'Results across your gallery' : 'Folders & recent generations'}</span>
-        {(isLoading || peopleLoading) && <span className="gs-loading"><Loader2 size={12} />{isLoading ? 'Loading gallery…' : 'Loading people…'}</span>}
+        <span>{picker ? `${PICKER_LABELS[picker]}${picker === 'folder' ? ' · includes subfolders' : picker === 'person' ? ' · saved reference labels' : ''}` : query || hasFilters ? __bsT("Results across your gallery") : __bsT("Folders & recent generations")}</span>
+        {(isLoading || peopleLoading) && <span className="gs-loading"><Loader2 size={12} />{isLoading ? __bsT("Loading gallery…") : __bsT("Loading people…")}</span>}
       </div>
-      <div ref={resultsList} id="gallery-search-results" className="gs-results" role="listbox" aria-label={picker ? `${PICKER_LABELS[picker]} options` : 'Search results'} aria-busy={!!isLoading || (!!picker && picker === 'person' && peopleLoading)}>
+      <div ref={resultsList} id="gallery-search-results" className="gs-results" role="listbox" aria-label={picker ? `${PICKER_LABELS[picker]} options` : __bsT("Search results")} aria-busy={!!isLoading || (!!picker && picker === 'person' && peopleLoading)}>
         {picker ? options.slice(0, visibleCount).map((option, i) => <div key={option.value} id={`gallery-search-option-${i}`} role="option" aria-selected={i === activeIndex} data-search-index={i} className={`gs-option gs-filter-option ${i === activeIndex ? 'gs-active' : ''}`} onMouseMove={() => setActive(i)} onMouseDown={event => event.preventDefault()} onClick={() => choose(i)}>
           <span>{option.label}</span>{String(filters[picker]) === option.value && <Check size={16} />}
         </div>) : results.slice(0, visibleCount).map((entry, i) => <div key={entry.key} id={`gallery-search-option-${i}`} role="option" aria-selected={i === activeIndex} data-search-index={i} className={`gs-option ${i === activeIndex ? 'gs-active' : ''}`} onMouseMove={() => setActive(i)} onMouseDown={event => event.preventDefault()} onClick={() => choose(i)}>
           <SearchPreview entry={entry} />
-          <div className="gs-result-copy"><div className="gs-result-title">{entry.title}</div><div className="gs-result-path">{entry.type === 'folder' ? 'Folder · ' : ''}{entry.path}</div>
-            {entry.type !== 'folder' && <div className="gs-meta"><span>{entry.type === 'video' ? 'Video' : 'Image'}</span>{entry.modelLabel && <span>{entry.modelLabel}</span>}{entry.people.length > 0 && <span>{entry.people.join(', ')}</span>}{entry.createdAt > 0 && <span>{new Date(entry.createdAt).toLocaleDateString()}</span>}{entry.status !== 'completed' && <span className={entry.status === 'failed' ? 'gs-failed' : ''}>{entry.status === 'running' ? 'Generating' : 'Failed'}</span>}</div>}
+          <div className="gs-result-copy"><div className="gs-result-title">{entry.title}</div><div className="gs-result-path">{entry.type === 'folder' ? __bsT("Folder · ") : __bsT("")}{entry.path}</div>
+            {entry.type !== 'folder' && <div className="gs-meta"><span>{entry.type === 'video' ? __bsT("Video") : __bsT("Image")}</span>{entry.modelLabel && <span>{entry.modelLabel}</span>}{entry.people.length > 0 && <span>{entry.people.join(', ')}</span>}{entry.createdAt > 0 && <span>{new Date(entry.createdAt).toLocaleDateString()}</span>}{entry.status !== 'completed' && <span className={entry.status === 'failed' ? 'gs-failed' : ''}>{entry.status === 'running' ? __bsT("Generating") : __bsT("Failed")}</span>}</div>}
           </div>
           {entry.favorite && <Heart size={14} className="gs-favorite" />}<CornerDownLeft size={15} className="gs-enter" />
         </div>)}
-        {!count && <div className="gs-empty"><Search size={28} /><strong>{personFilterUnavailable && peopleError ? 'Person filter unavailable' : isLoading || personFilterUnavailable || picker === 'person' && peopleLoading ? 'Still loading…' : 'No matches found'}</strong><span>{personFilterUnavailable && peopleError ? 'Retry loading people or clear this filter.' : picker ? 'Try another name.' : 'Try fewer words or clear a filter.'}</span></div>}
+        {!count && <div className="gs-empty"><Search size={28} /><strong>{personFilterUnavailable && peopleError ? __bsT("Person filter unavailable") : isLoading || personFilterUnavailable || picker === 'person' && peopleLoading ? __bsT("Still loading…") : __bsT("No matches found")}</strong><span>{personFilterUnavailable && peopleError ? __bsT("Retry loading people or clear this filter.") : picker ? __bsT("Try another name.") : __bsT("Try fewer words or clear a filter.")}</span></div>}
       </div>
-      {count > visibleCount && <button className="gs-more" onClick={() => { setLimit(value => Math.max(value, visibleCount) + PAGE_SIZE); setActive(visibleCount); input.current?.focus(); }}>Show more ({count - visibleCount})</button>}
-      <footer className="gs-footer"><span aria-live="polite">{count.toLocaleString()} {picker ? 'options' : 'results'}</span><span className="gs-key-hints"><kbd>↑</kbd><kbd>↓</kbd> navigate <kbd>↵</kbd> open <kbd>esc</kbd> {picker ? 'back' : 'close'}</span></footer>
+      {count > visibleCount && <button className="gs-more" onClick={() => { setLimit(value => Math.max(value, visibleCount) + PAGE_SIZE); setActive(visibleCount); input.current?.focus(); }}>{__bsT("Show more (")}{count - visibleCount})</button>}
+      <footer className="gs-footer"><span aria-live="polite">{count.toLocaleString()} {picker ? __bsT("options") : __bsT("results")}</span><span className="gs-key-hints"><kbd>↑</kbd><kbd>↓</kbd> {__bsT("navigate") + " "}<kbd>↵</kbd> {__bsT("open") + " "}<kbd>{__bsT("esc")}</kbd> {picker ? __bsT("back") : __bsT("close")}</span></footer>
     </section>
   </div>, document.body);
 };

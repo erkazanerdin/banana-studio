@@ -1,3 +1,4 @@
+import { useLocale } from '../i18n/LocaleProvider';
 import { getSavedPersonDraftGroup } from '../lib/references/personReferences';
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Check, Globe2, ImagePlus, Loader2, Pencil, Plus, Trash2, Users, X } from 'lucide-react';
@@ -19,6 +20,7 @@ export const SavedPeople: React.FC<{
   onAdd: (person: SavedPerson) => void;
   onSaved: (person: SavedPerson, groupId?: number) => void;
 }> = ({ references, draft, gallery, seed, addDisabled, onAdd, onSaved }) => {
+  const { t: __bsT } = useLocale();
   const [people, setPeople] = useState<SavedPersonSummary[]>([]);
   const [covers, setCovers] = useState<Record<string, string>>({});
   const [coverState, setCoverState] = useState<'loading' | 'ready' | 'failed'>('loading');
@@ -170,42 +172,41 @@ export const SavedPeople: React.FC<{
   };
 
   const button = 'flex min-h-8 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 disabled:opacity-40 disabled:cursor-not-allowed';
-  return <div className={editor ? 'p-3' : 'p-2'} aria-label="Saved people">
-    {loading ? <div className="flex items-center justify-center gap-2 py-7 text-xs text-gray-400"><Loader2 className="h-4 w-4 animate-spin" />Loading people…</div> : <>
+  return <div className={editor ? 'p-3' : 'p-2'} aria-label={__bsT("Saved people")}>
+    {loading ? <div className="flex items-center justify-center gap-2 py-7 text-xs text-gray-400"><Loader2 className="h-4 w-4 animate-spin" />{__bsT("Loading people…")}</div> : <>
       {editor ? <div className="space-y-3">
         <div className="flex items-center gap-2">
-          <button type="button" disabled={busy} aria-label="Back to saved people" className={`${button} px-1.5 text-gray-400 hover:bg-white/5`} onClick={() => { setEditor(null); setError(''); }}><ArrowLeft className="h-4 w-4" /></button>
-          <h3 className="text-xs font-semibold text-gray-200">{editor.isNew ? 'New saved person' : 'Edit saved person'}</h3>
+          <button type="button" disabled={busy} aria-label={__bsT("Back to saved people")} className={`${button} px-1.5 text-gray-400 hover:bg-white/5`} onClick={() => { setEditor(null); setError(''); }}><ArrowLeft className="h-4 w-4" /></button>
+          <h3 className="text-xs font-semibold text-gray-200">{editor.isNew ? __bsT("New saved person") : __bsT("Edit saved person")}</h3>
         </div>
-        <label className="block text-[11px] text-gray-400">Person name
-          <input aria-label="Saved person name" value={editor.person.name} maxLength={40} disabled={busy} onChange={event => update({ name: event.target.value })}
-            className="mt-1 h-9 w-full rounded-lg border border-white/10 bg-[#121821] px-2.5 text-xs text-gray-100 outline-none focus:border-violet-400/60" placeholder="e.g. Alex" />
+        <label className="block text-[11px] text-gray-400">{__bsT("Person name")}<input aria-label={__bsT("Saved person name")} value={editor.person.name} maxLength={40} disabled={busy} onChange={event => update({ name: event.target.value })}
+            className="mt-1 h-9 w-full rounded-lg border border-white/10 bg-[#121821] px-2.5 text-xs text-gray-100 outline-none focus:border-violet-400/60" placeholder={__bsT("e.g. Alex")} />
         </label>
-        <label className="flex items-center gap-2 text-[11px] text-gray-300"><input type="checkbox" checked={editor.person.isMe} disabled={busy} onChange={event => update({ isMe: event.target.checked })} className="accent-violet-500" />This is me <span className="ml-auto text-[10px] text-gray-500">Use Me when available</span></label>
+        <label className="flex items-center gap-2 text-[11px] text-gray-300"><input type="checkbox" checked={editor.person.isMe} disabled={busy} onChange={event => update({ isMe: event.target.checked })} className="accent-violet-500" />{__bsT("This is me") + " "}<span className="ml-auto text-[10px] text-gray-500">{__bsT("Use Me when available")}</span></label>
         <SavedVisibilityControl isShared={editor.person.isShared === true} disabled={busy} onChange={isShared => update({ isShared })} />
         <div>
-          <div className="mb-2 flex items-center justify-between text-[11px]"><span className="text-gray-400">Select photos of this person</span><span className="text-violet-300">{editor.person.photos.length}/16</span></div>
-          <div className="grid max-h-44 grid-cols-4 gap-1.5 overflow-y-auto p-0.5" aria-label="Person photo choices">
+          <div className="mb-2 flex items-center justify-between text-[11px]"><span className="text-gray-400">{__bsT("Select photos of this person")}</span><span className="text-violet-300">{editor.person.photos.length}/16</span></div>
+          <div className="grid max-h-44 grid-cols-4 gap-1.5 overflow-y-auto p-0.5" aria-label={__bsT("Person photo choices")}>
             {selectablePhotos.map((photo, index) => {
               const selected = editor.person.photos.some(item => item.data === photo.data);
               return <button key={`${photo.id}:${index}`} type="button" disabled={busy} aria-label={`Photo ${index + 1}`} aria-pressed={selected} onClick={() => togglePhoto(photo)} className={`relative aspect-square overflow-hidden rounded-lg border-2 ${selected ? 'border-violet-400' : 'border-transparent hover:border-gray-500'}`}>
-                <img src={photo.data} alt="" className="h-full w-full object-cover" />
+                <img src={photo.data} alt={__bsT("")} className="h-full w-full object-cover" />
                 {selected && <span className="absolute right-1 top-1 rounded-full bg-violet-500 p-0.5"><Check className="h-3 w-3 text-white" /></span>}
               </button>;
             })}
-            <button type="button" disabled={busy} onClick={() => fileInput.current?.click()} className="flex aspect-square flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-gray-600 text-gray-400 hover:border-violet-400 hover:text-violet-300"><ImagePlus className="h-4 w-4" /><span className="text-[10px]">Upload</span></button>
+            <button type="button" disabled={busy} onClick={() => fileInput.current?.click()} className="flex aspect-square flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-gray-600 text-gray-400 hover:border-violet-400 hover:text-violet-300"><ImagePlus className="h-4 w-4" /><span className="text-[10px]">{__bsT("Upload")}</span></button>
           </div>
           <input type="file" ref={fileInput} accept="image/*" multiple className="hidden" onChange={(event: React.ChangeEvent<HTMLInputElement>) => { const files = Array.from(event.target.files || []) as File[]; event.target.value = ''; void upload(files); }} />
-          <p className="mt-2 text-[10px] leading-4 text-gray-500">Save your changes, then choose Update photos to apply them to this draft. The scene prompt stays the same.</p>
+          <p className="mt-2 text-[10px] leading-4 text-gray-500">{__bsT("Save your changes, then choose Update photos to apply them to this draft. The scene prompt stays the same.")}</p>
         </div>
         <div className="flex items-center justify-between gap-2 border-t border-white/10 pt-3">
-          {!editor.isNew ? <button type="button" disabled={busy} onClick={remove} className={`${button} text-red-400 hover:bg-red-500/10`}><Trash2 className="h-3.5 w-3.5" />Remove saved person</button> : <span />}
-          <button type="button" disabled={busy || !editor.person.name.trim() || !editor.person.photos.length} onClick={save} className={`${button} bg-violet-500 text-white hover:bg-violet-400`}>{busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}Save person</button>
+          {!editor.isNew ? <button type="button" disabled={busy} onClick={remove} className={`${button} text-red-400 hover:bg-red-500/10`}><Trash2 className="h-3.5 w-3.5" />{__bsT("Remove saved person")}</button> : <span />}
+          <button type="button" disabled={busy || !editor.person.name.trim() || !editor.person.photos.length} onClick={save} className={`${button} bg-violet-500 text-white hover:bg-violet-400`}>{busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}{__bsT("Save person")}</button>
         </div>
       </div> : <>
-        {(people.length > 0 || !error) && <div className="mb-2 flex items-center justify-between"><p className="text-[11px] text-gray-500">{people.length} saved {people.length === 1 ? 'person' : 'people'}</p><button type="button" disabled={busy || !!error} onClick={() => { setExtraPhotos([]); setEditor({ person: emptyPerson(), isNew: true }); setError(''); setNotice(''); setRemoved(null); }} className={`${button} text-violet-300 hover:bg-violet-500/10`}><Plus className="h-3.5 w-3.5" />New person</button></div>}
-        {!people.length && !error && <div className="py-6 text-center"><Users className="mx-auto mb-2 h-6 w-6 text-gray-600" /><p className="text-xs text-gray-300">Save a person once</p><p className="mt-1 text-[11px] leading-4 text-gray-500">Add all their reference photos to any generation with one click.</p></div>}
-        <div className="grid max-h-64 grid-cols-4 gap-x-1.5 gap-y-3 overflow-y-auto p-0.5 custom-scrollbar" aria-label="Saved person cards" aria-busy={coverState === 'loading'}>
+        {(people.length > 0 || !error) && <div className="mb-2 flex items-center justify-between"><p className="text-[11px] text-gray-500">{people.length} {__bsT("saved") + " "}{people.length === 1 ? __bsT("person") : __bsT("people")}</p><button type="button" disabled={busy || !!error} onClick={() => { setExtraPhotos([]); setEditor({ person: emptyPerson(), isNew: true }); setError(''); setNotice(''); setRemoved(null); }} className={`${button} text-violet-300 hover:bg-violet-500/10`}><Plus className="h-3.5 w-3.5" />{__bsT("New person")}</button></div>}
+        {!people.length && !error && <div className="py-6 text-center"><Users className="mx-auto mb-2 h-6 w-6 text-gray-600" /><p className="text-xs text-gray-300">{__bsT("Save a person once")}</p><p className="mt-1 text-[11px] leading-4 text-gray-500">{__bsT("Add all their reference photos to any generation with one click.")}</p></div>}
+        <div className="grid max-h-64 grid-cols-4 gap-x-1.5 gap-y-3 overflow-y-auto p-0.5 custom-scrollbar" aria-label={__bsT("Saved person cards")} aria-busy={coverState === 'loading'}>
           {people.map(person => {
             let linked = false, linkError = '';
             try { linked = !!(draft && getSavedPersonDraftGroup(draft, person)); }
@@ -216,23 +217,23 @@ export const SavedPeople: React.FC<{
             return <div key={person.id} className="group relative min-w-0">
             <button type="button" disabled={busy || !!addDisabled} aria-busy={isOpening} title={addDisabled || linkError || action} aria-label={action} onClick={() => { if (linkError) setError(linkError); else void add(person); }} className={`block w-full min-w-0 rounded-lg text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 disabled:cursor-not-allowed ${isOpening ? '' : 'disabled:opacity-40'}`}>
               <span className="relative block aspect-square overflow-hidden rounded-lg bg-gray-800 transition-shadow group-hover:ring-2 group-hover:ring-violet-500">
-                {cover ? <img src={cover} alt="" className="h-full w-full object-cover" /> : coverState === 'loading' ? <span className="absolute inset-0 animate-pulse bg-white/5" /> : <Users className="absolute inset-0 m-auto h-6 w-6 text-gray-500" />}
+                {cover ? <img src={cover} alt={__bsT("")} className="h-full w-full object-cover" /> : coverState === 'loading' ? <span className="absolute inset-0 animate-pulse bg-white/5" /> : <Users className="absolute inset-0 m-auto h-6 w-6 text-gray-500" />}
                 {isOpening
                   ? <span className="absolute inset-0 flex items-center justify-center bg-black/55"><Loader2 className="h-5 w-5 animate-spin text-white" /></span>
                   : <span className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 transition-opacity group-hover:opacity-100"><Plus className="h-4 w-4 text-white" /></span>}
               </span>
               <span className="mt-1.5 block truncate px-0.5 text-[11px] font-medium text-gray-200" title={person.name}>{person.name}</span>
-              {person.isShared && <span className="mt-0.5 flex items-center justify-center gap-1 text-[9px] text-gray-400"><Globe2 className="h-2.5 w-2.5" />All users</span>}
-              <span className="mt-0.5 block text-[10px] text-violet-300">{isOpening ? 'Loading…' : linked ? 'Update photos' : 'Add person'}</span>
+              {person.isShared && <span className="mt-0.5 flex items-center justify-center gap-1 text-[9px] text-gray-400"><Globe2 className="h-2.5 w-2.5" />{__bsT("All users")}</span>}
+              <span className="mt-0.5 block text-[10px] text-violet-300">{isOpening ? __bsT("Loading…") : linked ? __bsT("Update photos") : __bsT("Add person")}</span>
             </button>
             {person.canEdit !== false && <button type="button" disabled={busy} title={`Edit ${person.name}`} aria-label={`Edit saved ${person.name}`} onClick={() => void edit(person)} className="absolute right-0.5 top-0.5 grid h-8 w-8 place-items-center rounded-lg bg-black/65 text-white transition-colors hover:bg-violet-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 disabled:opacity-40"><Pencil className="h-3.5 w-3.5" /></button>}
           </div>; })}
         </div>
-        {coverState === 'failed' && <p className="mt-2 text-[10px] text-gray-500">Photos didn’t load. <button type="button" className="text-violet-300 underline" onClick={() => setReload(value => value + 1)}>Retry</button></p>}
+        {coverState === 'failed' && <p className="mt-2 text-[10px] text-gray-500">{__bsT("Photos didn’t load.") + " "}<button type="button" className="text-violet-300 underline" onClick={() => setReload(value => value + 1)}>{__bsT("Retry")}</button></p>}
         {addDisabled && <p className="mt-2 text-[10px] text-amber-300">{addDisabled}</p>}
       </>}
     </>}
-    {error && <div role="alert" className="mt-3 rounded-lg bg-red-500/10 p-2 text-[11px] leading-4 text-red-300">{error}{!editor && <button type="button" className="ml-2 underline" onClick={() => setReload(value => value + 1)}>Retry</button>}</div>}
-    {notice && !editor && <div role="status" className="mt-2 flex items-center gap-2 text-[10px] text-gray-400"><span className="flex-1">{notice}</span>{removed && <button type="button" disabled={busy} className="text-violet-300 underline" onClick={undo}>Undo</button>}<button type="button" aria-label="Dismiss saved people message" onClick={() => { setNotice(''); setRemoved(null); }}><X className="h-3 w-3" /></button></div>}
+    {error && <div role="alert" className="mt-3 rounded-lg bg-red-500/10 p-2 text-[11px] leading-4 text-red-300">{error}{!editor && <button type="button" className="ml-2 underline" onClick={() => setReload(value => value + 1)}>{__bsT("Retry")}</button>}</div>}
+    {notice && !editor && <div role="status" className="mt-2 flex items-center gap-2 text-[10px] text-gray-400"><span className="flex-1">{notice}</span>{removed && <button type="button" disabled={busy} className="text-violet-300 underline" onClick={undo}>{__bsT("Undo")}</button>}<button type="button" aria-label={__bsT("Dismiss saved people message")} onClick={() => { setNotice(''); setRemoved(null); }}><X className="h-3 w-3" /></button></div>}
   </div>;
 };

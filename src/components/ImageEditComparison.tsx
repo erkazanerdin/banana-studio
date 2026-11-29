@@ -1,3 +1,4 @@
+import { useLocale } from '../i18n/LocaleProvider';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Maximize, Minus, Plus, SlidersHorizontal } from 'lucide-react';
 import type { GeneratedMedia } from '../types';
@@ -20,6 +21,7 @@ const zoomButton = 'grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-white
 
 /** Use the gallery's slider stage with a fixed before/after pair, in place. */
 export const ImageEditComparison: React.FC<ImageEditComparisonProps> = ({ source, result, refreshSource = currentSource, expanded = false, fill = false, normalResult }) => {
+  const { t: __bsT } = useLocale();
   const [comparing, setComparing] = useState(false);
   const [split, setSplit] = useState(50);
   const [viewport, setViewport] = useState<CompareViewport>(FIT_VIEWPORT);
@@ -42,17 +44,16 @@ export const ImageEditComparison: React.FC<ImageEditComparisonProps> = ({ source
     onTouchMove={comparing ? event => event.stopPropagation() : undefined}
     onTouchEnd={comparing ? event => event.stopPropagation() : undefined}>
     <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
-      {comparing && <div role="group" aria-label="Edit comparison zoom" className="mr-auto flex items-center gap-1">
-        <button type="button" aria-label="Zoom edit comparison out" className={zoomButton} disabled={viewport.zoom <= 1} onClick={() => setViewport(value => zoomViewport(value, value.zoom / 1.25))}><Minus className="h-3.5 w-3.5" /></button>
+      {comparing && <div role="group" aria-label={__bsT("Edit comparison zoom")} className="mr-auto flex items-center gap-1">
+        <button type="button" aria-label={__bsT("Zoom edit comparison out")} className={zoomButton} disabled={viewport.zoom <= 1} onClick={() => setViewport(value => zoomViewport(value, value.zoom / 1.25))}><Minus className="h-3.5 w-3.5" /></button>
         <span className="w-10 text-center text-[11px] tabular-nums text-gray-400">{Math.round(viewport.zoom * 100)}%</span>
-        <button type="button" aria-label="Zoom edit comparison in" className={zoomButton} disabled={viewport.zoom >= 8} onClick={() => setViewport(value => zoomViewport(value, value.zoom * 1.25))}><Plus className="h-3.5 w-3.5" /></button>
-        <button type="button" aria-label="Fit edit comparison" title="Fit both images" className={zoomButton} onClick={() => setViewport(FIT_VIEWPORT)}><Maximize className="h-3.5 w-3.5" /></button>
+        <button type="button" aria-label={__bsT("Zoom edit comparison in")} className={zoomButton} disabled={viewport.zoom >= 8} onClick={() => setViewport(value => zoomViewport(value, value.zoom * 1.25))}><Plus className="h-3.5 w-3.5" /></button>
+        <button type="button" aria-label={__bsT("Fit edit comparison")} title={__bsT("Fit both images")} className={zoomButton} onClick={() => setViewport(FIT_VIEWPORT)}><Maximize className="h-3.5 w-3.5" /></button>
       </div>}
-      <button type="button" role="switch" aria-label="Compare with source" aria-checked={comparing}
+      <button type="button" role="switch" aria-label={__bsT("Compare with source")} aria-checked={comparing}
         onClick={() => { setComparing(value => !value); setSplit(50); setViewport(FIT_VIEWPORT); }}
         className={`flex h-9 items-center gap-2 rounded-lg border px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-400/50 ${comparing ? 'border-lime-400/25 bg-lime-400/10 text-lime-300' : 'border-white/10 bg-white/[0.04] text-gray-300 hover:bg-white/[0.08] hover:text-white'}`}>
-        <SlidersHorizontal className="h-3.5 w-3.5" />Comparison
-        <span aria-hidden="true" className={`relative ml-1 h-4 w-7 rounded-full ${comparing ? 'bg-lime-400' : 'bg-gray-700'}`}><span className={`absolute left-0.5 top-0.5 h-3 w-3 rounded-full transition-transform ${comparing ? 'translate-x-3 bg-gray-950' : 'translate-x-0 bg-gray-300'}`} /></span>
+        <SlidersHorizontal className="h-3.5 w-3.5" />{__bsT("Comparison")}<span aria-hidden="true" className={`relative ml-1 h-4 w-7 rounded-full ${comparing ? 'bg-lime-400' : 'bg-gray-700'}`}><span className={`absolute left-0.5 top-0.5 h-3 w-3 rounded-full transition-transform ${comparing ? 'translate-x-3 bg-gray-950' : 'translate-x-0 bg-gray-300'}`} /></span>
       </button>
     </div>
     {comparing ? <>
@@ -63,11 +64,11 @@ export const ImageEditComparison: React.FC<ImageEditComparisonProps> = ({ source
           canvasLabel="Source and edited image comparison" revealLabel="Compare source and edited image"
           revealValueText={value => `${Math.round(value)}% source, ${100 - Math.round(value)}% edited image`} />
         <div className="pointer-events-none absolute inset-x-3 top-3 flex justify-between gap-2 text-[10px] font-semibold text-white">
-          <span className="rounded-md border border-white/10 bg-black/65 px-2 py-1 backdrop-blur-sm">Source</span>
-          <span className="rounded-md border border-lime-400/20 bg-black/65 px-2 py-1 text-lime-300 backdrop-blur-sm">Edited</span>
+          <span className="rounded-md border border-white/10 bg-black/65 px-2 py-1 backdrop-blur-sm">{__bsT("Source")}</span>
+          <span className="rounded-md border border-lime-400/20 bg-black/65 px-2 py-1 text-lime-300 backdrop-blur-sm">{__bsT("Edited")}</span>
         </div>
       </div>
-      <p className="shrink-0 px-1 text-[11px] text-gray-500">Drag the divider to compare. Scroll or pinch to zoom both images.</p>
+      <p className="shrink-0 px-1 text-[11px] text-gray-500">{__bsT("Drag the divider to compare. Scroll or pinch to zoom both images.")}</p>
     </> : <div className={fill ? 'flex min-h-0 w-full items-center justify-center md:flex-1' : undefined}>{normalResult || <div className="flex items-center justify-center"><img src={result.url} alt={result.prompt || 'Edited image'} className={`h-auto ${heightClass} max-w-full rounded-2xl object-contain`} /></div>}</div>}
   </div>;
 };

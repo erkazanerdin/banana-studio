@@ -1,3 +1,4 @@
+import { useLocale } from './i18n/LocaleProvider';
 import { isLocalWorkspace } from './lib/config/runtimeConfig';
 import { WorkspaceBar } from './components/WorkspaceBar';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
@@ -98,6 +99,7 @@ export const AuthorizedWorkspace: React.FC<{
   onSignOut: () => Promise<void>;
   key?: string;
 }> = ({ userId, userProfile, onSignOut }) => {
+  const { t: __bsT } = useLocale();
   useEffect(() => startTextPreferencesSync(userId), [userId]);
   const isAuthenticated = true;
   const workspaceActive = useRef(true);
@@ -1888,7 +1890,7 @@ export const AuthorizedWorkspace: React.FC<{
 
       <WorkspaceBar profile={userProfile} onOpenAdmin={() => { setHasOpenedAdminPanel(true); setIsAdminPanelOpen(true); }} onSignOut={handleSignOut} />
       {/* Admin Panel */}
-      {!isLocalWorkspace() && userProfile?.role === 'admin' && hasOpenedAdminPanel && <React.Suspense fallback={isAdminPanelOpen ? <div role="status" className="fixed inset-0 z-[150] grid place-items-center bg-black/70 text-sm text-gray-300">Loading admin panel…</div> : null}><AdminPanel
+      {!isLocalWorkspace() && userProfile?.role === 'admin' && hasOpenedAdminPanel && <React.Suspense fallback={isAdminPanelOpen ? <div role="status" className="fixed inset-0 z-[150] grid place-items-center bg-black/70 text-sm text-gray-300">{__bsT("Loading admin panel…")}</div> : null}><AdminPanel
         isOpen={isAdminPanelOpen}
         onClose={() => setIsAdminPanelOpen(false)}
         onViewUserGallery={handleViewUserGallery}

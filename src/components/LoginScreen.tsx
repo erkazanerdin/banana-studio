@@ -11,6 +11,7 @@ interface LoginScreenProps {
 }
 
 export const LoginScreen: React.FC<LoginScreenProps> = ({ notice = null, onRetry }) => {
+  const { t: __bsT } = useLocale();
   const { t } = useLocale();
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -30,7 +31,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ notice = null, onRetry
     <div className="fixed inset-0 z-[200] flex items-center justify-center bg-[#0d1117]">
       {/* Subtle gradient background */}
       <div className="absolute inset-0 bg-gradient-to-br from-violet-950/20 via-[#0d1117] to-indigo-950/20" />
-      
+
       {/* Floating orbs for visual interest */}
       <div className="absolute top-1/4 left-1/4 w-64 h-64 bg-violet-600/5 rounded-full blur-3xl animate-pulse" />
       <div className="absolute bottom-1/3 right-1/4 w-96 h-96 bg-indigo-600/5 rounded-full blur-3xl animate-pulse" style={{ animationDelay: '1s' }} />
@@ -38,14 +39,14 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ notice = null, onRetry
       <div className="relative z-10 flex flex-col items-center gap-8 max-w-md w-full px-6">
         {/* Logo / Brand */}
         <div className="flex flex-col items-center gap-4">
-          <img 
-            src="/favicon.png" 
-            alt="Banana Studio" 
+          <img
+            src="/favicon.png"
+            alt={__bsT("Banana Studio")}
             className="w-20 h-20 rounded-2xl shadow-2xl shadow-violet-500/20 rotate-3 hover:rotate-0 transition-transform duration-500"
           />
           <div className="text-center">
             <h1 className="text-4xl font-bold text-white tracking-tight">
-              Banana<span className="text-yellow-400"> Studio</span>
+              {__bsT("Banana")}<span className="text-yellow-400"> {__bsT("Studio")}</span>
             </h1>
             <p className="text-gray-500 mt-2 text-sm">
               {t('AI-powered image generation studio')}

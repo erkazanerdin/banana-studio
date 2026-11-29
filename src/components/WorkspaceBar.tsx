@@ -12,6 +12,7 @@ const ProviderKeysSettings = React.lazy(() => import('./ProviderKeysSettings').t
 const MetaAccountsSettings = React.lazy(() => import('./MetaAccountsSettings').then(module => ({ default: module.MetaAccountsSettings })));
 
 export function WorkspaceBar({ profile, onOpenAdmin, onSignOut }: { profile: UserProfile | null; onOpenAdmin: () => void; onSignOut: () => Promise<void> }) {
+  const { t: __bsT } = useLocale();
   const local = isLocalWorkspace();
   const { language, setLanguage, t } = useLocale();
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -51,10 +52,10 @@ export function WorkspaceBar({ profile, onOpenAdmin, onSignOut }: { profile: Use
   }, [settingsOpen, settingsTarget]);
   return <>
     <header className="flex shrink-0 items-center justify-between gap-4 border-b border-white/[0.07] bg-[#0d1117] px-5 py-2.5 text-xs">
-      <div><span className="font-semibold text-white">Banana Studio</span><span className="ml-3 text-gray-500">{local ? `${t('Local workspace')} · ${t('This computer')}` : profile?.display_name || t('Your workspace')}</span></div>
+      <div><span className="font-semibold text-white">{__bsT("Banana Studio")}</span><span className="ml-3 text-gray-500">{local ? `${t('Local workspace')} · ${t('This computer')}` : profile?.display_name || t('Your workspace')}</span></div>
       <div className="flex items-center gap-2">
         <label className="sr-only" htmlFor="interface-language">{t('Interface language')}</label>
-        <select id="interface-language" aria-label={t('Interface language')} value={language} onChange={event => setLanguage(event.target.value as 'tr' | 'en')} className="rounded-lg border border-white/[0.08] bg-[#161b22] px-2.5 py-2 text-gray-300 outline-none focus:border-violet-400/50"><option value="tr">TR</option><option value="en">EN</option></select>
+        <select id="interface-language" aria-label={t('Interface language')} value={language} onChange={event => setLanguage(event.target.value as 'tr' | 'en')} className="rounded-lg border border-white/[0.08] bg-[#161b22] px-2.5 py-2 text-gray-300 outline-none focus:border-violet-400/50"><option value="tr">{__bsT("TR")}</option><option value="en">{__bsT("EN")}</option></select>
         <button type="button" onClick={() => { setSettingsTarget(null); setSettingsOpen(true); }} className="flex items-center gap-2 rounded-lg px-3 py-2 text-gray-300 hover:bg-white/5"><Settings size={14} />{t('AI settings')}</button>
         {!local && <button type="button" onClick={() => { setSettingsTarget('provider-keys'); setSettingsOpen(true); }} className="flex items-center gap-2 rounded-lg border border-violet-400/20 bg-violet-500/10 px-3 py-2 text-violet-300 hover:bg-violet-500/20"><KeyRound size={14} />{t('Provider keys')}</button>}
         {!local && profile?.role === 'admin' && <button type="button" onClick={onOpenAdmin} className="rounded-lg px-3 py-2 text-violet-300 hover:bg-white/5">{t('Workspace admin')}</button>}
