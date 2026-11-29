@@ -296,17 +296,20 @@ export const refreshMediaAccessUrl = async (url: string, forProvider = true): Pr
   return signedUrl;
 };
 
-const hydrateMediaRows = async (rows: any[]): Promise<void> => {
+const hydrateMediaRows = async (rows: any[], options: { includeReferences?: boolean } = {}): Promise<void> => {
+  const includeReferences = options.includeReferences !== false;
   const paths: Array<string | undefined> = [];
   for (const row of rows) {
     paths.push(row.storage_path || extractStoragePathFromUrl(row.url));
     paths.push(row.thumbnail_path || extractStoragePathFromUrl(row.thumbnail_url)
       || (row.type !== 'video' ? deriveLegacyThumbnailPath(row.url, row.storage_path) : undefined));
-    for (const ref of row.reference_images || []) {
-      paths.push(extractStoragePathFromUrl(ref.data));
-    }
-    for (const ref of [...(row.metadata?.referenceVideos || []), ...(row.metadata?.referenceAudios || [])]) {
-      paths.push(extractStoragePathFromUrl(ref.url));
+    if (includeReferences) {
+      for (const ref of row.reference_images || []) {
+        paths.push(extractStoragePathFromUrl(ref.data));
+      }
+      for (const ref of [...(row.metadata?.referenceVideos || []), ...(row.metadata?.referenceAudios || [])]) {
+        paths.push(extractStoragePathFromUrl(ref.url));
+      }
     }
   }
   await signMediaPaths(paths);
@@ -764,63 +767,60 @@ const mapRowToMedia = (row: any): GeneratedMedia => {
 const readImagesFromIndexedDb = async (): Promise<GeneratedMedia[]> => {
   try {
     const db = await openDB();
-    const keys = await new Promise<string[]>((resolve, reject) => {
+    const images = await new Promise<GeneratedMedia[]>((resolve, reject) => {
       const tx = db.transaction(STORE_NAME, 'readonly');
-      const req = tx.objectStore(STORE_NAME).getAllKeys();
-      req.onsuccess = () => resolve(req.result as string[]);
+      const req = tx.objectStore(STORE_NAME).getAll();
+      req.onsuccess = () => resolve(req.result as GeneratedMedia[]);
       req.onerror = () => reject(req.error);
     });
 
-    const images: GeneratedMedia[] = [];
-    for (const key of keys) {
-      const media = await new Promise<GeneratedMedia | null>((resolve, reject) => {
-        const tx = db.transaction(STORE_NAME, 'readonly');
-        const req = tx.objectStore(STORE_NAME).get(key);
-        req.onsuccess = () => resolve(req.result as GeneratedMedia);
-        req.onerror = () => reject(req.error);
-      });
-      
-      if (media) {
-        await hydrateMediaRows([{
-          url: media.url, thumbnail_url: media.thumbnailUrl, type: media.mediaType,
-          reference_images: media.referenceImages, metadata: { referenceVideos: media.referenceVideos, referenceAudios: media.referenceAudios },
-        }]);
-        media.url = resolveMediaReference(media.url) || '';
-        media.thumbnailUrl = resolveMediaReference(media.thumbnailUrl);
-        media.referenceImages = media.referenceImages?.map(ref => withoutLegacyMask({ ...ref, data: resolveMediaReference(ref.data) }));
-        media.referenceVideos = media.referenceVideos?.map(ref => ({ ...ref, url: resolveMediaReference(ref.url) || '' }));
-        media.referenceAudios = media.referenceAudios?.map(ref => ({ ...ref, url: resolveMediaReference(ref.url) || '' }));
-        // Convert large base64 URLs to Blob URLs to save massive amounts of JS heap memory
-        if (media.url && media.url.startsWith('data:')) {
-          try {
-            const res = await fetch(media.url);
-            const blob = await res.blob();
-            media.url = createLocalMediaObjectUrl(blob);
-          } catch (e) {
-            console.error("Failed to convert base64 to blob url", e);
-          }
+    // Sign every cached record in batches. Signing inside the per-row loop
+    // serialized storage requests (often one network round trip per asset).
+    await hydrateMediaRows(images.map(media => ({
+      url: media.url,
+      thumbnail_url: media.thumbnailUrl,
+      type: media.mediaType,
+      reference_images: media.referenceImages,
+      metadata: { referenceVideos: media.referenceVideos, referenceAudios: media.referenceAudios },
+    })));
+
+    for (const media of images) {
+      media.url = resolveMediaReference(media.url) || '';
+      media.thumbnailUrl = resolveMediaReference(media.thumbnailUrl);
+      media.referenceImages = media.referenceImages?.map(ref => withoutLegacyMask({ ...ref, data: resolveMediaReference(ref.data) }));
+      media.referenceVideos = media.referenceVideos?.map(ref => ({ ...ref, url: resolveMediaReference(ref.url) || '' }));
+      media.referenceAudios = media.referenceAudios?.map(ref => ({ ...ref, url: resolveMediaReference(ref.url) || '' }));
+      // Convert large base64 URLs to Blob URLs to save massive amounts of JS heap memory.
+      if (media.url && media.url.startsWith('data:')) {
+        try {
+          const res = await fetch(media.url);
+          const blob = await res.blob();
+          media.url = createLocalMediaObjectUrl(blob);
+        } catch (e) {
+          console.error("Failed to convert base64 to blob url", e);
         }
-        if (media.thumbnailUrl && media.thumbnailUrl.startsWith('data:')) {
-          try {
-            const res = await fetch(media.thumbnailUrl);
-            const blob = await res.blob();
-            media.thumbnailUrl = createLocalMediaObjectUrl(blob);
-          } catch (e) {
-            console.error("Failed to convert base64 to blob url", e);
-          }
+      }
+      if (media.thumbnailUrl && media.thumbnailUrl.startsWith('data:')) {
+        try {
+          const res = await fetch(media.thumbnailUrl);
+          const blob = await res.blob();
+          media.thumbnailUrl = createLocalMediaObjectUrl(blob);
+        } catch (e) {
+          // Keep the original data URL if a local Blob conversion fails.
         }
-        if (media.referenceImages) {
-          for (const ref of media.referenceImages) {
-            if (ref.data && ref.data.startsWith('data:')) {
-               try {
-                 const res = await fetch(ref.data);
-                 const blob = await res.blob();
-                 ref.data = createLocalMediaObjectUrl(blob);
-               } catch (e) {}
+      }
+      if (media.referenceImages) {
+        for (const ref of media.referenceImages) {
+          if (ref.data && ref.data.startsWith('data:')) {
+            try {
+              const res = await fetch(ref.data);
+              const blob = await res.blob();
+              ref.data = createLocalMediaObjectUrl(blob);
+            } catch {
+              // Keep the original data URL if a local Blob conversion fails.
             }
           }
         }
-        images.push(media);
       }
     }
     return images;
@@ -1981,7 +1981,9 @@ export const getImages = async (
         .filter(img => !pendingDeletions.has(img.id));
 
       const data = await selectGenerationRowsForUser(userId, async (rows) => {
-        await hydrateMediaRows(rows);
+        // Gallery cards need only their original and thumbnail URLs. Reference
+        // assets are signed when a user opens a record's details or edits it.
+        await hydrateMediaRows(rows, { includeReferences: false });
         if (await bindMediaSession() !== operationUserId) throw new Error('Media session changed');
         latestRemoteImages = mapVisibleRemoteRows(rows);
         onProgress?.(mergeMediaCollections(latestRemoteImages, pendingLocalImages));
@@ -2013,7 +2015,7 @@ export const getImagesForUser = async (userId: string): Promise<GeneratedMedia[]
   const operationUserId = await bindMediaSession();
   if (!operationUserId) throw new Error('Not authenticated');
   const data = await selectGenerationRowsForUser(userId);
-  await hydrateMediaRows(data);
+  await hydrateMediaRows(data, { includeReferences: false });
   if (await bindMediaSession() !== operationUserId) return [];
   return data
     .map(mapRowToMedia)
