@@ -27,7 +27,7 @@ async function graphGet<T>(path: string, token?: string): Promise<T> {
 
 type FbToken = { access_token?: string; token_type?: string; expires_in?: number };
 type DebugToken = { data?: { is_valid?: boolean; expires_at?: number; data_access_expires_at?: number } };
-type InstagramRef = { id?: string | number; username?: string; account_type?: string };
+type InstagramRef = { id?: string | number; username?: string };
 type FacebookPage = {
   id?: string | number;
   access_token?: string;
@@ -38,8 +38,6 @@ type Permission = { permission?: string; status?: string };
 type PermissionResponse = { data?: Permission[] };
 
 const hasGranted = (permissions: Set<string>, aliases: string[]) => aliases.some(permission => permissions.has(permission));
-const normalizedAccountType = (value?: string) => /creator/i.test(value || '') ? 'Creator' : 'Business';
-
 export const config = { maxDuration: 60 };
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   applyCors(res); res.setHeader('Cache-Control', 'no-store');
@@ -102,19 +100,22 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
 
     const pageResponse = await graphGet<{ data?: FacebookPage[] }>(
-      // `account_type` is not selectable on the Page edge's nested IG field.
-      // Read it from the Instagram user node below instead.
-      'me/accounts?fields=id,access_token,instagram_business_account{id,username}&limit=100',
+      'me/accounts?fields=id,access_token,instagram_business_account{id,username},connected_instagram_account{id,username}&limit=100',
       long.access_token,
     );
     const pages = Array.isArray(pageResponse.data) ? pageResponse.data : [];
-    const instagramById = new Map<string, { account: InstagramRef; pageId: string; pageToken: string }>();
+    const instagramById = new Map<string, { account: InstagramRef; pageId: string; pageToken: string; accountType: 'Business' | 'Creator' }>();
     for (const page of pages) {
       const pageId = page.id ? String(page.id) : '';
       const pageToken = page.access_token || '';
-      const account = page.instagram_business_account;
-      if (!pageId || !pageToken || !account?.id) continue;
-      instagramById.set(String(account.id), { account, pageId, pageToken });
+      if (!pageId || !pageToken) continue;
+      for (const [account, accountType] of [
+        [page.instagram_business_account, 'Business'],
+        [page.connected_instagram_account, 'Creator'],
+      ] as const) {
+        if (!account?.id) continue;
+        instagramById.set(String(account.id), { account, pageId, pageToken, accountType });
+      }
     }
     if (!instagramById.size) return redirectWith(res, 'no_accounts');
 
@@ -128,9 +129,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     ])];
 
     for (const [instagramUserId, linked] of instagramById) {
-      const profile = linked.account.username && linked.account.account_type
+      const profile = linked.account.username
         ? linked.account
-        : await graphGet<InstagramRef>(`${encodeURIComponent(instagramUserId)}?fields=id,username,account_type`, linked.pageToken);
+        : await graphGet<InstagramRef>(`${encodeURIComponent(instagramUserId)}?fields=id,username`, linked.pageToken);
       const username = profile.username;
       if (!username) throw new Error('Instagram account details could not be read.');
       const encrypted = encryptServerSecret(`meta-instagram:${userId}:${instagramUserId}:v1`, JSON.stringify({
@@ -141,7 +142,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }));
       const { error } = await db.rpc('save_meta_instagram_account', {
         p_user_id: userId, p_instagram_user_id: instagramUserId, p_username: username,
-        p_account_type: normalizedAccountType(profile.account_type), p_ciphertext: encrypted.ciphertext,
+        p_account_type: linked.accountType, p_ciphertext: encrypted.ciphertext,
         p_nonce: encrypted.nonce, p_auth_tag: encrypted.auth_tag,
         p_token_expires_at: expiresAt, p_permissions: permissions,
       });
