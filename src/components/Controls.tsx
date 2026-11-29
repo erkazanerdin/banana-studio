@@ -546,7 +546,7 @@ export const Controls: React.FC<ControlsProps> = ({
   const h3State = getH3MaxUIState(config);
   const h3UsesImageFrames = isH3VideoConfig && h3State.mode === 'image_to_video';
   const h3PromptSupported = !isH3VideoConfig || (h3State.available && h3State.capabilities.prompt !== 'unsupported');
-  const promptDisabledMessage = h3PromptSupported ? undefined : 'This action uses the attached media. Text prompts are not used.';
+  const promptDisabledMessage = h3PromptSupported ? undefined : __bsT('This action uses the attached media. Text prompts are not used.');
   useEffect(() => {
     if (!h3PromptSupported) setMentionState(current => current.active ? { ...current, active: false } : current);
   }, [h3PromptSupported]);
@@ -2064,10 +2064,10 @@ export const Controls: React.FC<ControlsProps> = ({
   const modelInputError = routeInputError || h3InputError || sunburstError || (
     isH3VideoConfig ? null : isVideoMode
       ? requiresSourceVideo && !(config.referenceVideos?.length)
-        ? 'Add a source video for this action.'
-        : !config.prompt.trim() ? 'Enter a prompt to generate a video.' : null
+        ? __bsT('Add a source video for this action.')
+        : !config.prompt.trim() ? __bsT('Enter a prompt to generate a video.') : null
       : !isBrainstormActive && !config.prompt.trim() && (isSunburst || !config.referenceImages.length)
-        ? isSunburst ? 'Enter a prompt to generate an image.' : 'Enter a prompt or add a reference image.'
+        ? isSunburst ? __bsT('Enter a prompt to generate an image.') : __bsT('Enter a prompt or add a reference image.')
         : null
   );
   const modelInputHint = isH3VideoConfig ? ({
@@ -2088,7 +2088,7 @@ export const Controls: React.FC<ControlsProps> = ({
     : undefined;
   const hasComposerMessages = true; // Provider selection remains visible even when there are no validation messages.
   const imageCostPreview = getImageCostPreview({ ...config, imageProvider: providerRoute.provider }, config.count, imageCostHistory);
-  const imageCostLabel = imageCostPreview.label;
+  const imageCostLabel = __bsT(imageCostPreview.label);
   const brainstormImageCount = brainstormIdeaCount * config.count;
   const brainstormCostPreview = getImageCostPreview({ ...config, imageProvider: providerRoute.provider }, brainstormImageCount, imageCostHistory);
   // While jobs run the button keeps its lime surface so another generation can be
@@ -3046,7 +3046,7 @@ export const Controls: React.FC<ControlsProps> = ({
                     className={`px-2.5 h-full flex items-center gap-1 text-xs font-semibold transition-colors ${
                       isVideoMode ? 'rounded-lg bg-violet-600 text-white shadow-sm' : 'rounded-lg text-gray-400 hover:bg-white/[0.05] hover:text-white'
                     }`}
-                    title={`Video Generation (${selectedVideoModel === 'seedance-2.0' ? 'Seedance 2.0' : selectedVideoModel === 'seedance-2.5' ? providerRoute.provider === 'evolink' ? 'Seedance 2.5 Relaxed' : 'Seedance 2.5' : 'MiniMax H3 Max'})`}
+                    title={`${__bsT('Video generation')} (${selectedVideoModel === 'seedance-2.0' ? 'Seedance 2.0' : selectedVideoModel === 'seedance-2.5' ? providerRoute.provider === 'evolink' ? 'Seedance 2.5 Relaxed' : 'Seedance 2.5' : 'MiniMax H3 Max'})`}
                     aria-label={__bsT("Video generation")}
                     aria-pressed={isVideoMode}
                   >
