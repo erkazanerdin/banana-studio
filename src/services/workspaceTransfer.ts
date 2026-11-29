@@ -164,7 +164,7 @@ const uploadArchivedRefs = async (refs: any[], prefix: string): Promise<any[]> =
 export async function importWorkspaceArchive(file: File, onProgress?: (progress: TransferProgress) => void): Promise<TransferSummary> {
   if (isLocalWorkspace()) throw new Error('Open the web workspace to import an export archive.');
   if (file.size > MAX_ARCHIVE_BYTES) throw new Error('The workspace archive exceeds 1.5 GB.');
-  if (!file.name.toLowerCase().endsWith('.banana.zip') && !file.name.toLowerCase().endsWith('.zip')) throw new Error('Choose a Banana Studio .zip archive.');
+  if (!file.name.toLowerCase().endsWith('.banana.zip') && !file.name.toLowerCase().endsWith('.zip')) throw new Error('Choose an Atomic Studio .zip archive.');
   const zip = await JSZip.loadAsync(file);
   const archiveEntries = Object.values(zip.files).filter(entry => !entry.dir);
   if (archiveEntries.length > MAX_ARCHIVE_ASSETS + 1
@@ -172,11 +172,11 @@ export async function importWorkspaceArchive(file: File, onProgress?: (progress:
     throw new Error('This archive contains unsupported files or too many entries.');
   }
   const manifestFile = zip.file(ARCHIVE_FILE);
-  if (!manifestFile) throw new Error('This file does not contain a Banana Studio workspace archive.');
+  if (!manifestFile) throw new Error('This file does not contain an Atomic Studio workspace archive.');
   const manifestSize = (manifestFile as any)._data?.uncompressedSize;
   if (!Number.isSafeInteger(manifestSize) || manifestSize > 100_000_000) throw new Error('The workspace archive manifest is too large or invalid.');
   const manifest = JSON.parse(await manifestFile.async('string'));
-  if (!requireArchive(manifest)) throw new Error('This Banana Studio archive version is not supported.');
+  if (!requireArchive(manifest)) throw new Error('This Atomic Studio archive version is not supported.');
   if ([manifest.folders, manifest.generations, manifest.templates, manifest.referenceGallery, manifest.savedPeople]
     .some((records: unknown[]) => records.length > MAX_ARCHIVE_ASSETS)) throw new Error('The archive contains too many workspace records.');
   const assets = Object.values(zip.files).filter(entry => !entry.dir && entry.name.startsWith(`${ASSETS_DIR}/`));

@@ -52,7 +52,7 @@ export function WorkspaceBar({ profile, onOpenAdmin, onSignOut }: { profile: Use
   }, [settingsOpen, settingsTarget]);
   return <>
     <header className="flex shrink-0 items-center justify-between gap-4 border-b border-white/[0.07] bg-[#0d1117] px-5 py-2.5 text-xs">
-      <div><span className="font-semibold text-white">{__bsT("Banana Studio")}</span><span className="ml-3 text-gray-500">{local ? `${t('Local workspace')} · ${t('This computer')}` : profile?.display_name || t('Your workspace')}</span></div>
+      <div className="flex min-w-0 items-center"><img src="/atomic-studio-icon-192.png" alt="" className="mr-2 h-6 w-6 rounded-md" /><span className="font-semibold text-white">Atomic Studio</span><span className="ml-3 truncate text-gray-500">{local ? `${t('Local workspace')} · ${t('This computer')}` : profile?.display_name || t('Your workspace')}</span></div>
       <div className="flex items-center gap-2">
         <label className="sr-only" htmlFor="interface-language">{t('Interface language')}</label>
         <select data-tour="language" id="interface-language" aria-label={t('Interface language')} value={language} onChange={event => setLanguage(event.target.value as 'tr' | 'en')} className="rounded-lg border border-white/[0.08] bg-[#161b22] px-2.5 py-2 text-gray-300 outline-none focus:border-violet-400/50"><option value="tr">{__bsT("TR")}</option><option value="en">{__bsT("EN")}</option></select>

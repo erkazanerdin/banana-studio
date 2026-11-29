@@ -29,7 +29,7 @@ const tr: Record<string, string> = {
   'Video generation': 'Video üretimi', 'Choosing a model': 'Model seçimi', 'Prompt tips': 'Prompt ipuçları',
   'Troubleshooting': 'Sorun giderme', 'Loading dialog…': 'Pencere yükleniyor…',
   'Your workspace': 'Çalışma alanınız', 'This computer': 'Bu bilgisayar', 'Local workspace': 'Yerel çalışma alanı',
-  'Welcome to Banana Studio': 'Banana Studio’ya hoş geldiniz',
+  'Welcome to Atomic Studio': 'Atomic Studio’ya hoş geldiniz',
   'Retry workspace connection': 'Çalışma alanı bağlantısını yeniden dene',
   'AI-powered image generation studio': 'Yapay zekâ destekli görsel üretim stüdyosu', 'Welcome back': 'Tekrar hoş geldiniz',
   'Sign in to access your personal gallery and start creating': 'Kişisel galeriniz ve içerik üretimi için giriş yapın',
@@ -230,7 +230,7 @@ const tr: Record<string, string> = {
   'Saved edit layers': 'Kaydedilmiş düzenleme katmanları', 'View edit source image': 'Düzenleme kaynak görselini görüntüle', 'View source image': 'Kaynak görseli görüntüle',
   'Source image is unavailable in this gallery': 'Kaynak görsel bu galeride kullanılamıyor', 'Original edit request': 'Özgün düzenleme isteği', 'Output duration': 'Çıktı süresi',
   'This part of the gallery could not load. Reload to get the latest version.': 'Galerinin bu bölümü yüklenemedi. En güncel sürümü almak için yeniden yükleyin.',
-  'Opening Banana Studio…': 'Banana Studio açılıyor…',
+  'Opening Atomic Studio…': 'Atomic Studio açılıyor…',
   'This deployment needs its own workspace configuration. Follow the self-hosting guide to connect your Supabase project and server API keys.': 'Bu dağıtım için ayrı bir çalışma alanı yapılandırması gerekir. Supabase projenizi ve sunucu API anahtarlarınızı bağlamak için kendi sunucunuzda barındırma kılavuzunu izleyin.',
   'Provider keys belong on your server. Never paste them into a browser console or a public configuration field.': 'Sağlayıcı anahtarları sunucunuzda tutulmalıdır. Bunları tarayıcı konsoluna veya herkese açık bir yapılandırma alanına yapıştırmayın.',
   'Open the setup guide': 'Kurulum kılavuzunu aç',
@@ -301,7 +301,7 @@ const en: Record<string, string> = {
 
 // Labels that appear in conditional controls and dynamic status branches.
 Object.assign(tr, {
-  'Interactive tour': 'Etkileşimli tur', 'Take a tour': 'Turu başlat', 'First steps': 'İlk adımlar', 'Step': 'Adım', 'Welcome to Banana Studio': 'Banana Studio’ya hoş geldiniz',
+  'Interactive tour': 'Etkileşimli tur', 'Take a tour': 'Turu başlat', 'First steps': 'İlk adımlar', 'Step': 'Adım', 'Welcome to Atomic Studio': 'Atomic Studio’ya hoş geldiniz',
   'Take a quick interactive tour of the main controls. You can restart it any time from the Help Center.': 'Temel kontrolleri tanıtan kısa bir tura katılın. Turu Yardım Merkezi’nden istediğiniz zaman yeniden başlatabilirsiniz.',
   'Maybe later': 'Daha sonra', 'Start tour': 'Turu başlat', 'Back': 'Geri', 'Next': 'İleri', 'Finish tour': 'Turu bitir',
   'Choose your language': 'Arayüz dilini seçin', 'Switch the interface between Turkish and English. Your choice is saved on this device.': 'Arayüzü Türkçe ve İngilizce arasında değiştirebilirsiniz. Seçiminiz bu cihazda kaydedilir.',

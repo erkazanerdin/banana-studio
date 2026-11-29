@@ -1,6 +1,6 @@
 {
-  "name": "Banana Studio",
-  "short_name": "Banana Studio",
+  "name": "Atomic Studio",
+  "short_name": "Atomic Studio",
   "description": "AI-powered image generation studio",
   "start_url": "/",
   "scope": "/",
@@ -9,13 +9,13 @@
   "theme_color": "#0d1117",
   "icons": [
     {
-      "src": "/icon-192.png",
+      "src": "/atomic-studio-icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/icon-512.png",
+      "src": "/atomic-studio-icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"

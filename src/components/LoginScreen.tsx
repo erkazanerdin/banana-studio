@@ -40,13 +40,13 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ notice = null, onRetry
         {/* Logo / Brand */}
         <div className="flex flex-col items-center gap-4">
           <img
-            src="/favicon.png"
-            alt={__bsT("Banana Studio")}
+            src="/atomic-studio-logo.png"
+            alt={__bsT("Atomic Studio")}
             className="w-20 h-20 rounded-2xl shadow-2xl shadow-violet-500/20 rotate-3 hover:rotate-0 transition-transform duration-500"
           />
           <div className="text-center">
             <h1 className="text-4xl font-bold text-white tracking-tight">
-              {__bsT("Banana")}<span className="text-yellow-400"> {__bsT("Studio")}</span>
+              Atomic<span className="text-yellow-400"> Studio</span>
             </h1>
             <p className="text-gray-500 mt-2 text-sm">
               {t('AI-powered image generation studio')}

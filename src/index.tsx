@@ -13,7 +13,7 @@ const root = ReactDOM.createRoot(rootElement);
 const language = getStoredLanguage();
 document.documentElement.lang = language;
 const t = (text: string) => translateText(text, language);
-root.render(<div role="status" style={{ color: '#d1d5db', padding: 48 }}>{t('Opening Banana Studio…')}</div>);
+root.render(<div role="status" style={{ color: '#d1d5db', padding: 48 }}>{t('Opening Atomic Studio…')}</div>);
 const start = async () => {
   try {
     const response = await fetch('/api/workspace-config', { cache: 'no-store', credentials: 'same-origin' });
@@ -23,7 +23,7 @@ const start = async () => {
     root.render(<React.StrictMode><App /></React.StrictMode>);
   } catch {
     root.render(<main style={{ maxWidth: 560, margin: '12vh auto', padding: 32, color: '#e5e7eb', fontFamily: 'system-ui' }}>
-      <h1>{t('Welcome to Banana Studio')}</h1>
+      <h1>{t('Welcome to Atomic Studio')}</h1>
       <p>{t('This deployment needs its own workspace configuration. Follow the self-hosting guide to connect your Supabase project and server API keys.')}</p>
       <p>{t('Provider keys belong on your server. Never paste them into a browser console or a public configuration field.')}</p>
       <a href="https://github.com/orkunisitmak/banana-studio#self-hosting" style={{ color: '#b5e92a' }}>{t('Open the setup guide')}</a>
