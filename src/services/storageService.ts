@@ -4,7 +4,7 @@ import { normalizePromptPreparation } from '../lib/prompts/promptPreparation';
 import { createTaskDeadline, waitForTask } from '../lib/shared/asyncTask';
 import { GeneratedMedia, Template, Folder, SavedReferenceImage, SavedPerson, SavedPersonSummary, ReferenceVideo, ReferenceAudio, DEFAULT_IMAGE_MODEL, DEFAULT_VIDEO_MODEL, VideoModelId, VideoOperation, VideoQuality, estimateVideoCost, normalizeYouTubeSource } from '../types';
 import { isAuthSessionMissingError } from '@supabase/supabase-js';
-import { supabase, getCurrentUserId, SUPABASE_URL } from './authService';
+import { supabase, getCurrentUserId, getSession, SUPABASE_URL } from './authService';
 import { retryTransientRead } from '../lib/shared/transientRead';
 import { signMediaUrl } from '../lib/references/mediaAccess';
 import { Upload } from 'tus-js-client';
@@ -59,7 +59,12 @@ const getSignedMediaUrl = (path: string | null | undefined): string | undefined 
 };
 
 const bindMediaSession = async (): Promise<string | null> => {
-  const userId = supabase ? await getCurrentUserId() : null;
+  // Gallery hydration calls this repeatedly while signing media. getCurrentUserId()
+  // performs an auth /user round trip; using the already-verified local session
+  // avoids serializing every storage operation behind several hundred ms of auth
+  // latency. Storage still enforces ownership with the session access token.
+  const session = supabase ? await getSession() : null;
+  const userId = session?.user?.id || null;
   if (mediaSessionUserId !== userId) signedMediaUrls.clear();
   mediaSessionUserId = userId;
   return userId;
@@ -299,17 +304,21 @@ export const refreshMediaAccessUrl = async (url: string, forProvider = true): Pr
   return signedUrl;
 };
 
-const hydrateMediaRows = async (rows: any[], options: { includeReferences?: boolean } = {}): Promise<void> => {
+const hydrateMediaRows = async (rows: any[], options: { includeReferences?: boolean; includeDerivedThumbnails?: boolean } = {}): Promise<void> => {
   const includeReferences = options.includeReferences !== false;
   const paths: Array<string | undefined> = [];
   for (const row of rows) {
     paths.push(row.storage_path || extractStoragePathFromUrl(row.url));
     if (row.type !== 'video') {
-      // Support both historical PNG previews and WebP previews created by
-      // browser-side optimization when an older row has no thumbnail_path.
-      paths.push(row.thumbnail_path || extractStoragePathFromUrl(row.thumbnail_url));
-      paths.push(deriveOptimizedThumbnailPath(row.url, row.storage_path));
-      paths.push(deriveLegacyThumbnailPath(row.url, row.storage_path));
+      const declaredThumbnailPath = row.thumbnail_path || extractStoragePathFromUrl(row.thumbnail_url);
+      paths.push(declaredThumbnailPath);
+      // Guessed object names are often absent for legacy rows. Signing those
+      // paths in the gallery's critical request can delay every card. Resolve
+      // candidates separately after the originals are ready.
+      if (!declaredThumbnailPath && options.includeDerivedThumbnails !== false) {
+        paths.push(deriveOptimizedThumbnailPath(row.url, row.storage_path));
+        paths.push(deriveLegacyThumbnailPath(row.url, row.storage_path));
+      }
     } else {
       paths.push(row.thumbnail_path || extractStoragePathFromUrl(row.thumbnail_url));
     }
@@ -2077,7 +2086,10 @@ export const getImages = async (
       const data = await selectGenerationRowsForUser(userId, async (rows) => {
         // Gallery cards need only their original and thumbnail URLs. Reference
         // assets are signed when a user opens a record's details or edits it.
-        await hydrateMediaRows(rows, { includeReferences: false });
+        // Only sign object paths explicitly persisted with a row in the critical
+        // path. Guessed legacy thumbnail keys may not exist and used to hold up
+        // the entire gallery while Storage checked them.
+        await hydrateMediaRows(rows, { includeReferences: false, includeDerivedThumbnails: false });
         if (await bindMediaSession() !== operationUserId) throw new Error('Media session changed');
         latestRemoteImages = mapVisibleRemoteRows(rows);
         onProgress?.(mergeMediaCollections(latestRemoteImages, pendingLocalImages));
@@ -2085,6 +2097,22 @@ export const getImages = async (
 
       if (await bindMediaSession() !== operationUserId) return [];
       const remoteImages = mapVisibleRemoteRows(data);
+
+      // Recover previews for older rows in the background. The original URL is
+      // already signed, so the gallery can render while optional thumbnail
+      // candidates are checked; when they exist, refresh the cards in place.
+      const legacyThumbnailCandidates = data
+        .filter(row => row.type !== 'video' && !(row.thumbnail_path || extractStoragePathFromUrl(row.thumbnail_url)))
+        .flatMap(row => [deriveOptimizedThumbnailPath(row.url, row.storage_path), deriveLegacyThumbnailPath(row.url, row.storage_path)])
+        .filter((path): path is string => !!path);
+      if (legacyThumbnailCandidates.length > 0) {
+        void signMediaPaths(legacyThumbnailCandidates).then(async () => {
+          if (await bindMediaSession() !== operationUserId) return;
+          latestRemoteImages = mapVisibleRemoteRows(data);
+          onProgress?.(mergeMediaCollections(latestRemoteImages, pendingLocalImages));
+        }).catch(error => console.warn('Legacy gallery previews could not be signed:', error));
+      }
+
       return mergeMediaCollections(remoteImages, pendingLocalImages);
     } catch (e: any) {
       console.warn("Supabase fetch failed, falling back to IndexedDB merge", e);

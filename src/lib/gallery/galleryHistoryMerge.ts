@@ -14,9 +14,15 @@ export const mergeLoadedGalleryHistory = (current: GeneratedMedia[], loaded: Gen
     .map(item => {
       const visible = shown.get(item.id);
       if (!visible) return item;
-      // Later pages re-sign the same stored file (15-minute URLs) or fill a URL that was
-      // missing. Take that URL; keep the user's edits and any row whose file changed.
+      // Later pages re-sign the same stored file (15-minute URLs), or fill in
+      // a URL/preview that was missing. Keep the user's edits and any row whose
+      // original file changed.
       const sameFile = !visible.url || (!!visible.storagePath && visible.storagePath === item.storagePath);
-      return item.url && item.url !== visible.url && sameFile ? { ...visible, url: item.url } : visible;
+      return sameFile ? {
+        ...visible,
+        ...(item.url && item.url !== visible.url ? { url: item.url } : {}),
+        ...(item.thumbnailUrl && item.thumbnailUrl !== visible.thumbnailUrl ? { thumbnailUrl: item.thumbnailUrl } : {}),
+        ...(item.thumbnailPath && item.thumbnailPath !== visible.thumbnailPath ? { thumbnailPath: item.thumbnailPath } : {}),
+      } : visible;
     })];
 };
