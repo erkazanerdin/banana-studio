@@ -2,7 +2,7 @@ import sharp from 'sharp';
 import { decryptServerSecret, encryptServerSecret } from './secretEncryption.js';
 
 const graphVersion = () => process.env.META_GRAPH_API_VERSION?.trim() || 'v27.0';
-const graphUrl = (path: string) => `https://graph.instagram.com/${graphVersion()}/${path}`;
+const graphUrl = (path: string) => `https://graph.facebook.com/${graphVersion()}/${path}`;
 export const META_PUBLISH_QUOTA_WAIT_MESSAGE = 'Instagram publishing quota reached. This post will retry automatically.';
 const request = async (url: string, init?: RequestInit) => {
   const response = await fetch(url, { ...init, signal: AbortSignal.timeout(12_000) });
@@ -16,21 +16,42 @@ export class MetaPublishError extends Error {
 }
 
 export async function resolveMetaToken(db: any, job: any): Promise<string> {
-  let token = decryptServerSecret(`meta-instagram:${job.user_id}:${job.instagram_user_id}:v1`, {
+  const decrypted = decryptServerSecret(`meta-instagram:${job.user_id}:${job.instagram_user_id}:v1`, {
     ciphertext: job.token_ciphertext, nonce: job.token_nonce, auth_tag: job.token_auth_tag,
   });
+  let credentials: { version?: number; userAccessToken?: string; pageAccessToken?: string; pageId?: string };
+  try { credentials = JSON.parse(decrypted); }
+  catch { throw new MetaPublishError('Instagram account must be reconnected with Facebook Login.', 401, false); }
+  if (credentials.version !== 2 || !credentials.userAccessToken || !credentials.pageAccessToken || !credentials.pageId) {
+    throw new MetaPublishError('Instagram account must be reconnected with Facebook Login.', 401, false);
+  }
   const expiresAt = Date.parse(job.token_expires_at);
   if (!Number.isFinite(expiresAt) || expiresAt <= Date.now()) throw new MetaPublishError('Instagram access expired. Reconnect the account.', 401, false);
-  // Long-lived tokens are refreshable after 24 hours. Refresh well before the
-  // 60-day expiry so scheduled posts do not depend on a job happening to run.
-  const issuedAt = expiresAt - 60 * 24 * 60 * 60_000;
-  if (expiresAt - Date.now() < 7 * 24 * 60 * 60_000 && Date.now() - issuedAt >= 24 * 60 * 60_000) {
-    const url = new URL('https://graph.instagram.com/refresh_access_token');
-    url.search = new URLSearchParams({ grant_type: 'ig_refresh_token', access_token: token }).toString();
-    const refreshed = await request(url.toString()) as { access_token?: string; expires_in?: number };
-    if (!refreshed.access_token || !refreshed.expires_in) throw new MetaPublishError('Instagram token refresh response was incomplete.', 502, false);
-    token = refreshed.access_token;
-    const encrypted = encryptServerSecret(`meta-instagram:${job.user_id}:${job.instagram_user_id}:v1`, token);
+  // Facebook user tokens are refreshed before expiry, then Meta returns a new
+  // Page access token for this account. Publishing calls must use that Page token.
+  if (expiresAt - Date.now() < 7 * 24 * 60 * 60_000) {
+    const appId = process.env.META_INSTAGRAM_APP_ID?.trim();
+    const appSecret = process.env.META_INSTAGRAM_APP_SECRET?.trim();
+    if (!appId || !appSecret) throw new MetaPublishError('Facebook Login token refresh is not configured.', 503, false);
+    const refreshUrl = new URL(graphUrl('oauth/access_token'));
+    refreshUrl.search = new URLSearchParams({
+      grant_type: 'fb_exchange_token', client_id: appId, client_secret: appSecret,
+      fb_exchange_token: credentials.userAccessToken,
+    }).toString();
+    const refreshed = await request(refreshUrl.toString()) as { access_token?: string; expires_in?: number };
+    if (!refreshed.access_token || !refreshed.expires_in) throw new MetaPublishError('Facebook token refresh response was incomplete.', 502, false);
+    const pageListUrl = new URL(graphUrl('me/accounts'));
+    pageListUrl.search = new URLSearchParams({
+      fields: 'id,access_token,instagram_business_account{id}', limit: '100',
+    }).toString();
+    const pageList = await request(pageListUrl.toString(), { headers: { Authorization: `Bearer ${refreshed.access_token}` } }) as {
+      data?: Array<{ id?: string | number; access_token?: string; instagram_business_account?: { id?: string | number } }>;
+    };
+    const page = pageList.data?.find(item => String(item.id || '') === credentials.pageId
+      && String(item.instagram_business_account?.id || '') === String(job.instagram_user_id));
+    if (!page?.access_token) throw new MetaPublishError('The Instagram account is no longer connected to its Facebook Page. Reconnect it.', 401, false);
+    credentials = { ...credentials, userAccessToken: refreshed.access_token, pageAccessToken: page.access_token };
+    const encrypted = encryptServerSecret(`meta-instagram:${job.user_id}:${job.instagram_user_id}:v1`, JSON.stringify(credentials));
     const { error } = await db.rpc('refresh_meta_instagram_token', {
       p_user_id: job.user_id, p_account_id: job.account_id, p_ciphertext: encrypted.ciphertext,
       p_nonce: encrypted.nonce, p_auth_tag: encrypted.auth_tag,
@@ -38,7 +59,7 @@ export async function resolveMetaToken(db: any, job: any): Promise<string> {
     });
     if (error) throw new MetaPublishError('Refreshed Instagram token could not be saved.', 503);
   }
-  return token;
+  return credentials.pageAccessToken;
 }
 
 export async function ensurePublishContainer(db: any, job: any, token: string): Promise<string> {

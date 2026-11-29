@@ -34,16 +34,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const user = await requireUser(req, res); if (!user) return;
   const appId = process.env.META_INSTAGRAM_APP_ID?.trim();
   const redirectUri = process.env.META_INSTAGRAM_REDIRECT_URI?.trim();
-  if (!appId || !redirectUri) return res.status(503).json({ error: 'Meta Instagram Login is not configured on the server.' });
+  if (!appId || !redirectUri) return res.status(503).json({ error: 'Meta Instagram publishing is not configured on the server.' });
   try {
-    const url = new URL('https://www.instagram.com/oauth/authorize');
+    const version = process.env.META_GRAPH_API_VERSION?.trim() || 'v27.0';
+    const url = new URL(`https://www.facebook.com/${version}/dialog/oauth`);
     url.searchParams.set('client_id', appId);
     url.searchParams.set('redirect_uri', redirectUri);
     url.searchParams.set('response_type', 'code');
-    // Instagram Login uses the current `...content_publishing` permission.
-    // The older `...content_publish` value belongs to legacy/Facebook Login
-    // integrations and can make Instagram reject the authorization URL.
-    url.searchParams.set('scope', 'instagram_business_basic,instagram_business_content_publishing');
+    url.searchParams.set('scope', 'instagram_basic,instagram_content_publish,pages_read_engagement,pages_show_list,business_management');
+    url.searchParams.set('auth_type', 'rerequest');
     url.searchParams.set('state', createMetaState(user.id));
     return res.status(200).json({ url: url.toString() });
   } catch (error) { return res.status(503).json({ error: (error as Error).message }); }
