@@ -419,6 +419,7 @@ Object.assign(tr, {
   'Choose a person. Edit details in People.': 'Bir kişi seçin. Ayrıntıları Kişiler bölümünde düzenleyin.', 'Remove frame roles to assign people.': 'Kişi atamak için kare rollerini kaldırın.',
   'Personal key saved': 'Kişisel anahtar kaydedildi', 'Workspace key available': 'Çalışma alanı anahtarı kullanılabilir', 'Disabled by workspace': 'Çalışma alanı tarafından devre dışı bırakıldı',
   'Hermes image provider': 'Hermes görsel sağlayıcısı',
+  'Hermes model · set by admin': 'Hermes modeli · yönetici ayarı',
   'Not configured': 'Yapılandırılmadı', 'Provider routing': 'Sağlayıcı yönlendirme',
   'New saved person': 'Yeni kişi kaydı', 'Edit saved person': 'Kayıtlı kişiyi düzenle', 'e.g. Alex': 'Örn. Deniz', 'Use Me when available': 'Varsa “Ben” rolünü kullan',
   'Select photos of this person': 'Bu kişinin fotoğraflarını seçin', 'Person photo choices': 'Kişi fotoğrafı seçenekleri',

@@ -1950,9 +1950,11 @@ export const Controls: React.FC<ControlsProps> = ({
 
   // --- Render Helpers ---
 
-  const imageModelOptions = IMAGE_MODEL_OPTIONS;
   const selectedVideoModel = config.videoModel || DEFAULT_VIDEO_MODEL;
   const providerRoute = useProviderRoute(config.mode === 'video' ? selectedVideoModel : config.imageModel);
+  const imageModelOptions = providerRoute.provider === 'hermes' && providerRoute.available.hermesModel
+    ? [{ label: providerRoute.available.hermesModel, value: config.imageModel }]
+    : IMAGE_MODEL_OPTIONS;
   const selectedVideoOperation = config.videoOperation || 'generate';
   const selectedVideoIntent = getVideoPromptIntent(config);
   const videoModelOptions = VIDEO_MODEL_OPTIONS.map(option => option.value === 'seedance-2.5' && providerRoute.provider !== 'evolink' ? { ...option, label: 'Seedance 2.5' } : option);
@@ -3079,7 +3081,7 @@ export const Controls: React.FC<ControlsProps> = ({
                   </>
                 ) : (
                   <>
-                    <div data-tour="model"><Dropdown label={t('Model')} value={config.imageModel} options={imageModelOptions} onSelect={(val) => updateConfig('imageModel', val)} icon={ImageIcon} compact /></div>
+                    <div data-tour="model"><Dropdown label={providerRoute.provider === 'hermes' ? __bsT('Hermes model · set by admin') : t('Model')} value={config.imageModel} options={imageModelOptions} onSelect={(val) => updateConfig('imageModel', val)} icon={ImageIcon} compact disabled={providerRoute.provider === 'hermes'} /></div>
                     {isSunburst ? <OpenAIImageSettings config={config} onChange={onChange} onSizeAdjustment={setSizeAdjustment} /> : <>
                       <Dropdown label={t('Aspect Ratio')} value={config.aspectRatio} options={aspectRatioOptions} onSelect={(val) => updateConfig('aspectRatio', val)} icon={Ratio} compact />
                       <Dropdown label={t('Resolution')} value={config.resolution} options={resolutionOptions} onSelect={(val) => updateConfig('resolution', val)} icon={Scan} compact />

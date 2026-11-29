@@ -26,7 +26,7 @@ export const MODEL_ROUTES: Record<string, readonly AIProvider[]> = {
   'seedance-2.5': ['evolink', 'fal', 'openrouter'],
   'minimax-h3': ['fal'],
 };
-export type ProviderAvailability = Partial<Record<AIProvider, boolean>>;
+export type ProviderAvailability = Partial<Record<AIProvider, boolean>> & { hermesModel?: string };
 export function resolveProvider(model: string, choice: unknown, available: ProviderAvailability, excludedProviders: readonly AIProvider[] = []): AIProvider {
   const allRoutes = MODEL_ROUTES[model];
   if (!Array.isArray(allRoutes)) throw new Error('Unsupported model.');
