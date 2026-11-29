@@ -17,6 +17,7 @@ import { getSeedanceFrameError, normalizeSeedanceFrameTags } from '../lib/video/
 import { resolveH3MaxMode } from '../lib/video/h3Max';
 import { buildH3MaxPromptGuide, getH3MaxPromptImages, h3MaxAcceptsPrompt, normalizeH3MaxPromptLanguage, type H3MaxEnhancementContext } from '../lib/video/h3MaxPromptGuide';
 import { OPENAI_TEXT_MODEL, OPENROUTER_TEXT_MODEL, getTextModel, getOpenAIReasoningEffort, getGeminiThinkingLevel, resolveTextModelPreferences } from "../lib/prompts/textModels";
+import { getStoredLanguage } from '../i18n/LocaleProvider';
 export { getTextModel, setTextModel } from "../lib/prompts/textModels";
 
 type GeminiClient = ReturnType<typeof getGeminiClient>;
@@ -41,13 +42,16 @@ const captureTextSettings = async (options: TextTaskOptions = {}): Promise<TextT
 // payload comfortably below that — brainstorm can attach several references.
 const TEXT_REQUEST_IMAGE_BUDGET_BYTES = 3_800_000;
 
-// One output-language contract for every text provider and image/video target.
-// Google lists English among its best-performing image prompt languages:
-// https://ai.google.dev/gemini-api/docs/image-generation#limitations
-const PRODUCTION_PROMPT_LANGUAGE = `OUTPUT LANGUAGE
-Write the production instructions in English, even when the user's draft or creative direction is in Turkish or another language. Translate the scene, action, composition, edit and outfit descriptions faithfully; preserve the user's meaning, quantities, exclusions, reference roles and approved edit boundaries. For Brainstorm JSON, use English in every scene prompt and outfit description; keep the required schema and canonical garment names unchanged.
-This language rule applies to production instructions only. Preserve exact visible text, titles, labels, captions and quoted dialogue in their original language, spelling, punctuation and characters, including Turkish characters. Keep an explicitly requested language for newly proposed on-image copy or spoken dialogue; for unspecified thumbnail copy, follow the existing episode-language rules. Do not translate proper names, brands, reference labels or any @ tokens. Do not interpret every quoted draft sentence as visible text: only text the user wants displayed or spoken is literal copy.
-Return only the requested prompt or JSON, without a translation explanation or a second copy in the input language. Do not add new scene content or expand an edit beyond the selected area to translate it.`;
+// The generated prompt follows the app's selected interface language. Image
+// models can still interpret English terms well, but user-facing prompt output
+// must not silently switch languages against the user's setting.
+const getProductionPromptLanguage = () => getStoredLanguage() === 'tr' ? `ÇIKTI DİLİ
+Üretim talimatlarını Türkçe yaz. Kullanıcının taslağındaki sahneyi, eylemi, kompozisyonu, düzenlemeyi ve kıyafet açıklamalarını anlamını, miktarları, hariç tutulanları, referans rollerini ve onaylanmış düzenleme sınırlarını koruyarak Türkçede açık ve doğal biçimde ifade et. Brainstorm JSON yanıtlarında şemayı ve sabit teknik/giysi adlarını değiştirme; açıklama ve prompt alanlarının içeriğini Türkçe yaz.
+Bu kural yalnızca üretim talimatlarının dilini belirler. Görselde aynen yer alması istenen metinleri, başlıkları, etiketleri, altyazıları ve alıntılanmış diyalogları özgün dilinde, yazımını, noktalamasını ve karakterlerini koruyarak bırak. Görselde kullanılacak yeni metin veya konuşma için açıkça istenen dili uygula; belirtilmemiş küçük resim metinlerinde mevcut bölüm dili kurallarını izle. Özel adları, markaları, referans etiketlerini ve @ ifadelerini çevirme. Taslaktaki her alıntıyı görselde kullanılacak metin sayma; yalnızca kullanıcının görünür ya da söylenir olmasını istediği metinleri aynen koru.
+İstenen promptu veya JSON'u yalnızca bir kez döndür; çeviri açıklaması ya da giriş dilinde ikinci bir kopya ekleme. Çeviri bahanesiyle yeni sahne içeriği ekleme veya düzenlemeyi seçili alanın dışına genişletme.` : `OUTPUT LANGUAGE
+Write the production instructions in English. Faithfully express the user's requested scene, action, composition, edit and outfit while preserving meaning, quantities, exclusions, reference roles and approved edit boundaries. For Brainstorm JSON, preserve the required schema and canonical technical or garment names while writing descriptive values in English.
+This rule applies only to production instructions. Preserve exact visible text, titles, labels, captions and quoted dialogue in their original language, spelling, punctuation and characters. Keep an explicitly requested language for new on-image copy or spoken dialogue; follow the existing episode-language rules for unspecified thumbnail copy. Do not translate proper names, brands, reference labels or @ tokens. Do not interpret every quoted draft sentence as visible text; preserve only text the user wants displayed or spoken.
+Return only the requested prompt or JSON, without a translation explanation or a second copy in the input language. Do not add scene content or expand an edit beyond the selected area.`;
 
 const isSupportedImageModel = (model: unknown): model is ImageModelId => {
   return model === 'gemini-3-pro-image-preview'
@@ -199,7 +203,7 @@ const generateTextContent = async (
   options.signal?.throwIfAborted();
   // Place this after the draft and model-specific guidance so mirroring the
   // draft language cannot override the shared production-language policy.
-  const productionParts = [...parts, { text: PRODUCTION_PROMPT_LANGUAGE }];
+  const productionParts = [...parts, { text: getProductionPromptLanguage() }];
   options.onStage?.('connecting');
   if (model === OPENAI_TEXT_MODEL || model === OPENROUTER_TEXT_MODEL) {
     const response = await getOpenAITextClient().models.generateContent({ model, reasoningEffort, contents: { parts: productionParts }, usageContext: { action, prompt }, ...(brainstormFormat ? { brainstormFormat } : {}), ...(brainstormCount != null ? { brainstormCount } : {}) }, options);
