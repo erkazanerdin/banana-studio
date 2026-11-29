@@ -42,8 +42,8 @@ export function ProviderRouteControl({ model, compact = false, showError = true 
     catch (error) { setError((error as Error).message); }
     finally { setSaving(false); }
   };
-  const options = [{value:'auto',label:`Auto${route.provider && route.choice === 'auto' ? ` · ${PROVIDER_LABELS[route.provider]}` : ''}`},
-    ...(MODEL_ROUTES[model] || []).filter(provider => provider !== 'codex' && provider !== 'hermes' || provider === 'codex' && isLocalWorkspace() || provider === 'hermes' && !isLocalWorkspace()).map(provider => ({value:provider,label:`${PROVIDER_LABELS[provider]}${route.available[provider] ? '' : provider === 'codex' ? ' · sign-in needed' : provider === 'hermes' ? ' · admin setup needed' : ' · key needed'}`}))];
+  const options = [{value:'auto',label:`${__bsT("Auto")}${route.provider && route.choice === 'auto' ? ` · ${PROVIDER_LABELS[route.provider]}` : ''}`},
+    ...(MODEL_ROUTES[model] || []).filter(provider => provider !== 'codex' && provider !== 'hermes' || provider === 'codex' && isLocalWorkspace() || provider === 'hermes' && !isLocalWorkspace()).map(provider => ({value:provider,label:`${PROVIDER_LABELS[provider]}${route.available[provider] ? '' : ` ${__bsT(provider === 'codex' ? '· sign-in needed' : provider === 'hermes' ? '· admin setup needed' : '· key needed')}`}`}))];
   return <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
     {compact ? <><span className="text-gray-500">{__bsT("Provider")}</span><Dropdown label={__bsT("Provider")} value={route.choice} options={options} onSelect={value => void save(value)} disabled={saving} compact /></> : <label className="flex items-center gap-2 text-gray-400">{__bsT("Provider")}<select aria-label={`${MODELS[model] || model} provider`} value={route.choice} disabled={saving}
         className="max-w-full rounded-lg border border-gray-700 bg-gray-900 px-2 py-1.5 text-gray-200 focus:border-violet-400"

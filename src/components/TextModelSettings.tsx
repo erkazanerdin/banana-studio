@@ -69,7 +69,7 @@ export const TextModelSettings: React.FC = () => {
             />
             <span className="min-w-0">
               <span className="block text-sm font-medium">{option.label}</span>
-              <span className="mt-1 block text-xs leading-relaxed text-gray-400">{option.description}</span>
+              <span className="mt-1 block text-xs leading-relaxed text-gray-400">{__bsT(option.description)}</span>
             </span>
           </label>
         ))}
@@ -95,7 +95,7 @@ export const TextModelSettings: React.FC = () => {
           <span className="mt-2 block text-xs leading-relaxed text-gray-500">{__bsT("High gives briefs more reasoning time. Lower levels respond faster; higher levels may take longer. Applies to new requests.")}</span>
         </label>
       )}
-      {saved && <p className="mt-4 text-xs text-gray-400">{isLocalWorkspace() ? __bsT("Settings are saved on this computer.") : `Currently using ${saved.source === 'personal' ? 'your personal settings' : 'settings saved for all users'}.`}</p>}
+      {saved && <p className="mt-4 text-xs text-gray-400">{isLocalWorkspace() ? __bsT("Settings are saved on this computer.") : saved.source === 'personal' ? __bsT("Currently using your personal settings.") : __bsT("Currently using settings saved for all users.")}</p>}
       <div className="mt-4 flex flex-wrap gap-2">
         <button type="button" disabled={!saved || !!busy} onClick={() => void save('me')}
           className="flex items-center justify-center gap-2 rounded-xl bg-violet-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-violet-500 disabled:opacity-50">

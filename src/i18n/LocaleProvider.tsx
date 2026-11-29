@@ -53,7 +53,7 @@ const tr: Record<string, string> = {
   'YouTube / Landscape (16:9)': 'YouTube / Yatay (16:9)',
   'Custom size': 'Özel boyut', 'Auto size': 'Otomatik boyut',
   'Loading references...': 'Referanslar yükleniyor…', 'Uploading video...': 'Video yükleniyor…',
-  'Re-enhance required': 'Yeniden geliştirme gerekli', 'Brainstorm Ideas': 'Brainstorm fikirleri',
+  'Re-enhance required': 'Yeniden geliştirme gerekli', 'Brainstorm Ideas': 'Fikir üret', 'Auto': 'Otomatik',
   'Close Brainstorm': 'Brainstorm’u kapat', 'Simple': 'Basit', 'Brainstorm & generate': 'Fikir üret ve görsel oluştur',
   'Selected': 'Seçildi', 'Select': 'Seç', 'New Folder': 'Yeni klasör', 'Search gallery': 'Galeride ara',
   'Search': 'Ara', 'Open Help Center': 'Yardım merkezini aç', 'Help Center': 'Yardım merkezi',
@@ -301,6 +301,18 @@ const en: Record<string, string> = {
 
 // Labels that appear in conditional controls and dynamic status branches.
 Object.assign(tr, {
+  'Direct via Anthropic, OpenRouter, or the administrator-configured Hermes gateway (choose the route below). Adjustable thinking. Enhance, brainstorm, variations and evidence-based video briefs with image references.': 'Anthropic, OpenRouter veya yönetici tarafından yapılandırılan Hermes ağ geçidi üzerinden doğrudan çalışır (aşağıdan yönlendirme seçin). Düşünme düzeyi ayarlanabilir. Referans görsellerle Enhance, fikir üretimi, varyasyonlar ve kanıta dayalı video brief’leri oluşturur.',
+  'Adjustable thinking · Medium by default. Enhance, brainstorm, and variations. Video brief extraction uses Low.': 'Düşünme düzeyi ayarlanabilir · Varsayılan: Orta. Enhance, fikir üretimi ve varyasyonlar için kullanılır. Video brief’i çıkarırken Düşük düzeyi kullanır.',
+  'Adjustable reasoning · High by default. Enhance, brainstorm, variations and evidence-based video briefs with image references.': 'Akıl yürütme düzeyi ayarlanabilir · Varsayılan: Yüksek. Referans görsellerle Enhance, fikir üretimi, varyasyonlar ve kanıta dayalı video brief’leri oluşturur.',
+  'Uses the administrator-configured Hermes model for text tasks. Requires Hermes access; Gemini still reads the source footage for YouTube analysis.': 'Metin görevleri için yönetici tarafından yapılandırılan Hermes modelini kullanır. Hermes erişimi gerekir; YouTube analizi için kaynak videoyu yine Gemini inceler.',
+  'Add only the keys you need. Auto uses the first configured provider shown for each model. Claude Opus 5.5 can also use Hermes when your administrator has enabled it; select Hermes here or leave Auto to use any configured route. A running request keeps its provider and is never resubmitted to a different service. Route preferences are saved': 'Yalnızca ihtiyaç duyduğunuz anahtarları ekleyin. Otomatik, her model için listelenen yapılandırılmış ilk sağlayıcıyı kullanır. Yöneticiniz etkinleştirdiyse Claude Opus 5.5 Hermes ile de çalışabilir; burada Hermes’i seçin veya yapılandırılmış herhangi bir rotayı kullanmak için Otomatik’i bırakın. Devam eden istek aynı sağlayıcıda kalır ve başka bir hizmete yeniden gönderilmez. Sağlayıcı tercihleri kaydedilir',
+  'fal.ai covers image/video models; Enhance and Brainstorm require OpenRouter, Anthropic, OpenAI or Gemini. YouTube lookup uses a separate YouTube Data API key. H3 Max requires fal.ai. Seedance 2.5 Relaxed is an EvoLink option; other routes use standard Seedance 2.5. In the desktop app, GPT Image 2.5 can also use your ChatGPT plan through the Codex CLI after': 'fal.ai görsel/video modellerini destekler; Enhance ve fikir üretimi için OpenRouter, Anthropic, OpenAI veya Gemini gerekir. YouTube araması ayrı bir YouTube Data API anahtarı kullanır. H3 Max için fal.ai gerekir. Seedance 2.5 Relaxed, EvoLink seçeneğidir; diğer rotalar standart Seedance 2.5 kullanır. Masaüstü uygulamasında GPT Image 2.5, Codex CLI ile ChatGPT planınızı da kullanabilir; önce',
+  'Keys are encrypted before storage and used only for your account. A saved key takes priority over a workspace key. Blank fields keep the saved key.': 'Anahtarlar saklanmadan önce şifrelenir ve yalnızca hesabınızda kullanılır. Kişisel anahtar, çalışma alanı anahtarına önceliklidir. Alanı boş bırakırsanız kayıtlı anahtar korunur.',
+  'Brainstorm fikirleri': 'Brainstorm Ideas',
+  'Currently using your personal settings.': 'Kişisel ayarlarınız kullanılıyor.',
+  'Currently using settings saved for all users.': 'Tüm kullanıcılar için kaydedilen ayarlar kullanılıyor.',
+  '· key needed': '· anahtar gerekli', '· sign-in needed': '· oturum açılmalı', '· admin setup needed': '· yönetici kurulumu gerekli',
+  'key saved securely.': 'anahtarı güvenli biçimde kaydedildi.', 'saved key removed.': 'kayıtlı anahtarı kaldırıldı.',
   'Provider reporting period': 'Sağlayıcı raporlama dönemi', 'Quantity unavailable': 'Miktar kullanılamıyor', 'Includes every project in the organization.': 'Kuruluştaki tüm projeleri içerir.',
   'Unknown': 'Bilinmiyor', 'Used credits unavailable': 'Kullanılan krediler alınamıyor', 'App logged cost': 'Uygulamada kaydedilen maliyet',
   'enabled': 'etkin', 'not allowed': 'izin verilmiyor', 'Disable Hermes for this user': 'Bu kullanıcı için Hermes’i kapat', 'Allow Hermes for this user': 'Bu kullanıcı için Hermes’e izin ver',

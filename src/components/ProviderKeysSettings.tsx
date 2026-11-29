@@ -14,13 +14,13 @@ export function ProviderKeysSettings() {
   useEffect(() => { void getProviderKeyStatuses().then(setStatuses).catch(error => setMessage((error as Error).message)); }, []);
   const save = async (provider: ProviderKeyName) => {
     setBusy(provider); setMessage('');
-    try { setStatuses(await saveProviderKey(provider, values[provider] || '')); setValues(current => ({ ...current, [provider]: '' })); window.dispatchEvent(new Event('banana-provider-routes-changed')); setMessage(`${PROVIDER_KEY_LABELS[provider]} key saved securely.`); }
+    try { setStatuses(await saveProviderKey(provider, values[provider] || '')); setValues(current => ({ ...current, [provider]: '' })); window.dispatchEvent(new Event('banana-provider-routes-changed')); setMessage(`${PROVIDER_KEY_LABELS[provider]} ${__bsT('key saved securely.')}`); }
     catch (error) { setMessage((error as Error).message); }
     finally { setBusy(null); }
   };
   const remove = async (provider: ProviderKeyName) => {
     setBusy(provider); setMessage('');
-    try { setStatuses(await removeProviderKey(provider)); window.dispatchEvent(new Event('banana-provider-routes-changed')); setMessage(`${PROVIDER_KEY_LABELS[provider]} saved key removed.`); }
+    try { setStatuses(await removeProviderKey(provider)); window.dispatchEvent(new Event('banana-provider-routes-changed')); setMessage(`${PROVIDER_KEY_LABELS[provider]} ${__bsT('saved key removed.')}`); }
     catch (error) { setMessage((error as Error).message); }
     finally { setBusy(null); }
   };
