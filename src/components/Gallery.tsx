@@ -11,7 +11,7 @@ import JSZip from 'jszip';
 import { isMobilePhotoDevice, preparePhotosForSharing, sharePreparedPhotos } from '../services/photoShareService';
 import { Link as ShareLink, Download, X, ZoomIn, ImagePlus, Grid3X3, Sparkles, Info, Copy, Check, Trash2, Image as ImageIcon, ChevronLeft, ChevronRight, ChevronDown, RotateCcw, RefreshCw, FolderPlus, Folder as FolderIcon, FolderOpen, ArrowLeft, MoreVertical, MousePointer2, Scan, Ratio, Layers, Pencil, Heart, MoreHorizontal, AlertCircle, Shuffle, Bell, CheckCircle, AlertTriangle, Loader2, Play, Pause, Video, Film, Clock, Volume2, VolumeX, CircleQuestionMark, ShieldCheck, Maximize2, Rewind, FastForward, Minus, Plus, Search, PanelRightClose, PanelRightOpen } from 'lucide-react';
 import { AdminUserSummary, GeneratedMedia, Folder, ReferenceImage, UserProfile, DEFAULT_IMAGE_MODEL, getImageModelLabel, IMAGE_COST_PER_GEN, estimateImageCost, type GenerationConfig, type TextModelId } from '../types';
-import { getImageById, saveFolder, getFolders, renameFolder, refreshMediaAccessUrl, type DeleteFolderResult } from '../services/storageService';
+import { getImageById, saveFolder, getFolders, renameFolder, refreshMediaAccessUrl, optimizeGalleryThumbnail, type DeleteFolderResult } from '../services/storageService';
 import { GallerySearchDialog } from './GallerySearchDialog';
 import { ImageEditComparison } from './ImageEditComparison';
 import { useSavedImageEditSource } from './useSavedImageEditSource';
@@ -118,9 +118,10 @@ interface LazyImageProps {
   className?: string;
   onError?: () => void;
   onLoadedDimensions?: (width: number, height: number) => void;
+  onOriginalLoaded?: (image: HTMLImageElement) => Promise<string | undefined>;
 }
 
-const LazyImage: React.FC<LazyImageProps> = ({ src, thumbSrc, alt, className, onError, onLoadedDimensions }) => {
+const LazyImage: React.FC<LazyImageProps> = ({ src, thumbSrc, alt, className, onError, onLoadedDimensions, onOriginalLoaded }) => {
   const { t: __bsT } = useLocale();
   const [isLoaded, setIsLoaded] = useState(false);
   const [hasError, setHasError] = useState(false);
@@ -183,6 +184,7 @@ const LazyImage: React.FC<LazyImageProps> = ({ src, thumbSrc, alt, className, on
       {isVisible && (
         <img
           src={currentSrc}
+          crossOrigin="anonymous"
           alt={alt}
           draggable={false}
           className={`w-full h-full object-contain transition-opacity duration-300 ${isLoaded ? 'opacity-100' : 'opacity-0'
@@ -190,6 +192,11 @@ const LazyImage: React.FC<LazyImageProps> = ({ src, thumbSrc, alt, className, on
           onLoad={(event) => {
             setIsLoaded(true);
             onLoadedDimensions?.(event.currentTarget.naturalWidth, event.currentTarget.naturalHeight);
+            if (currentSrc === src && onOriginalLoaded) {
+              void onOriginalLoaded(event.currentTarget).then(optimizedUrl => {
+                if (optimizedUrl) setCurrentSrc(previous => previous === src ? optimizedUrl : previous);
+              });
+            }
           }}
           onError={handleError}
           loading="lazy"
@@ -3032,6 +3039,7 @@ export const Gallery: React.FC<GalleryProps> = ({
                     alt={media.prompt}
                     className="absolute inset-0 bg-gray-900"
                     onLoadedDimensions={(width, height) => handleImageDimensions(media.id, width, height)}
+                    onOriginalLoaded={image => optimizeGalleryThumbnail(media, image)}
                     onError={() => handleImageBroken(media.id)}
                   />
                 )}

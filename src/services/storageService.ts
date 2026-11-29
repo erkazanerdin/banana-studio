@@ -21,16 +21,19 @@ const DB_VERSION = 5;
 const MEDIA_BUCKET_NAME = 'media';
 const ORIGINAL_EXTENSION = 'png';
 const THUMBNAIL_EXTENSION = 'png';
+const OPTIMIZED_THUMBNAIL_EXTENSION = 'webp';
 const INITIAL_GENERATIONS_PAGE_SIZE = 48;
 const BACKGROUND_GENERATIONS_PAGE_SIZE = 250;
 const PENDING_DELETIONS_KEY = 'nanogen_pending_deletions';
 
 const getOriginalStoragePath = (id: string): string => `${id}.${ORIGINAL_EXTENSION}`;
 const getThumbnailStoragePath = (id: string): string => `${id}_thumb.${THUMBNAIL_EXTENSION}`;
+const getOptimizedThumbnailStoragePath = (id: string): string => `${id}_thumb.${OPTIMIZED_THUMBNAIL_EXTENSION}`;
 
 const MEDIA_URL_TTL_SECONDS = 15 * 60;
 const PROVIDER_URL_TTL_SECONDS = 60 * 60;
 const signedMediaUrls = new Map<string, { url: string; expiresAt: number }>();
+const optimizedThumbnailJobs = new Map<string, Promise<string | undefined>>();
 // Keyed by the verified owner and reused only while the saved version matches.
 const savedPersonCovers = new Map<string, { updatedAt: number; cover: string }>();
 let mediaSessionUserId: string | null = null;
@@ -439,20 +442,31 @@ const retryPendingDeletions = async (): Promise<void> => {
 };
 
 // --- Helper: Create Thumbnail ---
-const createThumbnail = (dataUrl: string, maxWidth = 400, quality = 0.8): Promise<Blob> => {
+const createThumbnail = (source: string | Blob | HTMLImageElement, maxWidth = 400, quality = 0.8, mimeType = 'image/png'): Promise<Blob> => {
   return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.onload = () => {
+    const img = source instanceof HTMLImageElement ? source : new Image();
+    if (!(source instanceof HTMLImageElement)) img.crossOrigin = 'anonymous';
+    const objectUrl = source instanceof Blob ? URL.createObjectURL(source) : undefined;
+    const imageSource = objectUrl || (typeof source === 'string' ? source : undefined);
+    const releaseSource = () => { if (objectUrl) URL.revokeObjectURL(objectUrl); };
+    const renderThumbnail = () => {
+      const sourceWidth = img.naturalWidth;
+      const sourceHeight = img.naturalHeight;
+      if (!sourceWidth || !sourceHeight) {
+        releaseSource();
+        reject(new Error('Thumbnail source has no dimensions.'));
+        return;
+      }
       const canvas = document.createElement('canvas');
-      const ratio = maxWidth / img.width;
+      const ratio = maxWidth / sourceWidth;
       const scale = ratio < 1 ? ratio : 1;
 
-      canvas.width = Math.floor(img.width * scale);
-      canvas.height = Math.floor(img.height * scale);
+      canvas.width = Math.floor(sourceWidth * scale);
+      canvas.height = Math.floor(sourceHeight * scale);
 
       const ctx = canvas.getContext('2d');
       if (!ctx) {
+        releaseSource();
         reject(new Error("Canvas context failed"));
         return;
       }
@@ -462,15 +476,77 @@ const createThumbnail = (dataUrl: string, maxWidth = 400, quality = 0.8): Promis
       ctx.imageSmoothingQuality = 'high';
       ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
 
-      // Use PNG so the filename, mime type, and storage metadata stay in sync.
       canvas.toBlob((blob) => {
+        releaseSource();
         if (blob) resolve(blob);
         else reject(new Error("Thumbnail creation failed"));
-      }, 'image/png', quality);
+      }, mimeType, quality);
     };
-    img.onerror = (e) => reject(e);
-    img.src = dataUrl;
+    if (imageSource) {
+      img.onload = renderThumbnail;
+      img.onerror = (e) => { releaseSource(); reject(e); };
+      img.src = imageSource;
+    } else if (img.complete && img.naturalWidth > 0) {
+      renderThumbnail();
+    } else {
+      img.onload = renderThumbnail;
+      img.onerror = reject;
+    }
   });
+};
+
+/**
+ * Upgrade a gallery image from its full-size source to a compact WebP preview.
+ * This runs only after the browser already decoded the original, so it does
+ * not download the multi-megabyte source a second time. Future gallery loads
+ * use the persisted preview path instead of the original image.
+ */
+export const optimizeGalleryThumbnail = async (media: GeneratedMedia, image: HTMLImageElement): Promise<string | undefined> => {
+  if (!supabase || media.mediaType === 'video' || !image.complete || !image.naturalWidth) return undefined;
+  const existingJob = optimizedThumbnailJobs.get(media.id);
+  if (existingJob) return existingJob;
+
+  const job = (async () => {
+    const userId = await bindMediaSession();
+    if (!userId) return undefined;
+    const originalPath = media.storagePath || extractStoragePathFromUrl(media.url);
+    if (!originalPath || !(originalPath.startsWith(`${userId}/`) || originalPath.startsWith(`openai/${userId}/`))) return undefined;
+
+    const thumbnailPath = originalPath.replace(/\.[^.]+$/, `_thumb.${OPTIMIZED_THUMBNAIL_EXTENSION}`);
+    const thumbnailBlob = await createThumbnail(image, 360, 0.76, 'image/webp');
+    if (thumbnailBlob.type !== 'image/webp') return undefined;
+    if (await bindMediaSession() !== userId) return undefined;
+
+    const bucket = supabase.storage.from(MEDIA_BUCKET_NAME);
+    const { error: uploadError } = await bucket.upload(thumbnailPath, thumbnailBlob, {
+      contentType: 'image/webp',
+      cacheControl: '86400',
+      upsert: true,
+    });
+    if (uploadError) throw uploadError;
+
+    const { error: updateError } = await supabase.from('generations')
+      .update({ thumbnail_path: thumbnailPath, thumbnail_url: getStorageReferenceUrl(thumbnailPath) })
+      .eq('id', media.id)
+      .eq('user_id', userId);
+    if (updateError) {
+      await bucket.remove([thumbnailPath]).catch(() => {});
+      throw updateError;
+    }
+
+    const signedUrl = await createMediaAccessUrl(thumbnailPath);
+    return signedUrl;
+  })();
+
+  optimizedThumbnailJobs.set(media.id, job);
+  try {
+    return await job;
+  } catch (error) {
+    console.warn('Gallery thumbnail optimization failed:', error);
+    return undefined;
+  } finally {
+    if (optimizedThumbnailJobs.get(media.id) === job) optimizedThumbnailJobs.delete(media.id);
+  }
 };
 
 const createVideoThumbnail = (videoBlob: Blob, maxWidth = 640): Promise<Blob> => {
@@ -1011,7 +1087,8 @@ export const saveImage = async (media: GeneratedMedia, expectedUserId?: string, 
       const storagePath = media.storagePath?.startsWith(`${userId}/`) || media.storagePath?.startsWith(`openai/${userId}/`)
         ? media.storagePath : `${userId}/${getOriginalStoragePath(media.id)}`;
       const thumbnailPath = media.thumbnailPath?.startsWith(`${userId}/`)
-        ? media.thumbnailPath : `${userId}/${getThumbnailStoragePath(media.id)}`;
+        && media.thumbnailPath.toLowerCase().endsWith(`.${OPTIMIZED_THUMBNAIL_EXTENSION}`)
+        ? media.thumbnailPath : `${userId}/${getOptimizedThumbnailStoragePath(media.id)}`;
 
       const downloadUrl = await refreshMediaAccessUrl(media.url, false);
       const res = await fetch(downloadUrl);
@@ -1020,7 +1097,7 @@ export const saveImage = async (media: GeneratedMedia, expectedUserId?: string, 
 
       let thumbBlob: Blob | null = null;
       try {
-        thumbBlob = await createThumbnail(downloadUrl);
+        thumbBlob = await createThumbnail(originalBlob, 400, 0.76, 'image/webp');
       } catch (err) {
         console.warn("Thumbnail generation failed, skipping", err);
       }
@@ -1087,8 +1164,8 @@ export const saveImage = async (media: GeneratedMedia, expectedUserId?: string, 
         await supabase.storage
           .from(MEDIA_BUCKET_NAME)
           .upload(thumbnailPath, thumbBlob, {
-            contentType: 'image/png',
-            cacheControl: '0',
+            contentType: thumbBlob.type || 'image/webp',
+            cacheControl: '86400',
             upsert: true
           });
       }
