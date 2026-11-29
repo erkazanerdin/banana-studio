@@ -125,16 +125,21 @@ const LazyImage: React.FC<LazyImageProps> = ({ src, thumbSrc, alt, className, on
   const { t: __bsT } = useLocale();
   const [isLoaded, setIsLoaded] = useState(false);
   const [hasError, setHasError] = useState(false);
-  const [currentSrc, setCurrentSrc] = useState(thumbSrc || src);
+  // Never start a remote original in the gallery grid while a legacy WebP
+  // thumbnail is still being resolved. Those originals can be several MB and
+  // a late thumbnail URL cannot undo an already-started download. Local
+  // object/data URLs are already on-device, so they remain a useful fallback.
+  const localSource = /^(blob:|data:)/i.test(src);
+  const [currentSrc, setCurrentSrc] = useState(thumbSrc || (localSource ? src : ''));
   const imgRef = useRef<HTMLDivElement>(null);
   const observerRef = useRef<IntersectionObserver | null>(null);
   const [isVisible, setIsVisible] = useState(false);
 
   useEffect(() => {
-    setCurrentSrc(thumbSrc || src);
+    setCurrentSrc(thumbSrc || (localSource ? src : ''));
     setIsLoaded(false);
     setHasError(false);
-  }, [src, thumbSrc]);
+  }, [src, thumbSrc, localSource]);
 
   useEffect(() => {
     if (!imgRef.current) return;
@@ -162,13 +167,10 @@ const LazyImage: React.FC<LazyImageProps> = ({ src, thumbSrc, alt, className, on
   }, []);
 
   const handleError = () => {
-    if (currentSrc !== src && thumbSrc) {
-      // If thumbnail failed, try original
-      setCurrentSrc(src);
-    } else {
-      setHasError(true);
-      onError?.();
-    }
+    // A failed thumbnail must not silently trigger a multi-megabyte original
+    // download for every card. Opening the card loads the original on demand.
+    setHasError(true);
+    onError?.();
   };
 
   if (hasError) {
@@ -184,7 +186,7 @@ const LazyImage: React.FC<LazyImageProps> = ({ src, thumbSrc, alt, className, on
       {!isLoaded && isVisible && (
         <div className="absolute inset-0 bg-gray-800 animate-pulse" />
       )}
-      {isVisible && (
+      {isVisible && currentSrc && (
         <img
           src={currentSrc}
           crossOrigin="anonymous"
