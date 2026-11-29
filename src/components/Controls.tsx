@@ -1220,7 +1220,8 @@ export const Controls: React.FC<ControlsProps> = ({
       const pendingPreferences = resolveTextModelPreferences();
       const preferences = pendingPreferences instanceof Promise ? await pendingPreferences : pendingPreferences;
       onBrainstormGenerate({ settings: config, category: brainstormCategory, ideaCount: brainstormIdeaCount,
-        textModel: preferences.model, reasoningEffort: preferences.reasoningEffort, thinkingLevel: preferences.thinkingLevel });
+        textModel: preferences.model, reasoningEffort: preferences.reasoningEffort, thinkingLevel: preferences.thinkingLevel,
+        imageProvider: providerRoute.provider });
     } catch (error) {
       setBrainstormError(error instanceof Error ? error.message : 'Could not start Brainstorm.');
     } finally {

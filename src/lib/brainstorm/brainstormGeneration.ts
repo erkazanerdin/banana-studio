@@ -5,6 +5,7 @@ import { getOpenAIImageOptions, getOpenAIImageSize, SUNBURST_MODEL, validateOpen
 import { createTaskDeadline, waitForTask } from '../shared/asyncTask';
 import { validateImageGenerationReferences } from '../images/imagePrompting';
 import { createPromptPreparation } from '../prompts/promptPreparation';
+import type { AIProvider } from '../providers';
 
 export interface BrainstormGenerationRequest {
   settings: GenerationConfig;
@@ -13,6 +14,7 @@ export interface BrainstormGenerationRequest {
   textModel: TextModelId;
   reasoningEffort: OpenAIReasoningEffort;
   thinkingLevel?: TextTaskOptions['thinkingLevel'];
+  imageProvider?: AIProvider;
 }
 
 interface Dependencies {
@@ -69,7 +71,7 @@ export const createBrainstormBatch = (request: BrainstormGenerationRequest, fold
       preparing = false;
       task.dispose();
       deps.onPrepared?.();
-      await Promise.all(placeholders.map(async (placeholder, index) => {
+      const generateOne = async (placeholder: GeneratedMedia, index: number) => {
         const prompt = ideas[Math.floor(index / settings.count)].text;
         const patch = { prompt, originalPrompt: settings.prompt, promptPreparation, imageStage: 'generating' as const, brainstormBatchId: undefined, status: 'processing' as const };
         deps.patch([placeholder.id], patch);
@@ -82,7 +84,15 @@ export const createBrainstormBatch = (request: BrainstormGenerationRequest, fold
           deps.patch([placeholder.id], { isLoading: false, status: 'failed', imageStage: undefined, imageProgress: undefined, error: error instanceof Error ? error.message : 'Image generation failed.' });
         }
         deps.onSettled?.(completed, failed);
-      }));
+      };
+      // Hermes runs image generation and terminal-based file transfer on the
+      // same gateway. Concurrent calls can race its temporary output files.
+      // Keep other providers' existing parallel batch behavior unchanged.
+      if (request.imageProvider === 'hermes') {
+        for (const [index, placeholder] of placeholders.entries()) await generateOne(placeholder, index);
+      } else {
+        await Promise.all(placeholders.map(generateOne));
+      }
     } catch (error) {
       failed = placeholders.length;
       deps.patch(placeholders.map(item => item.id), { isLoading: false, status: 'failed', imageStage: 'preparing', brainstormBatchId: undefined, promptPreparation: undefined, error: error instanceof Error ? error.message : 'Brainstorm failed.' });
