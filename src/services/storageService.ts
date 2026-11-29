@@ -304,8 +304,15 @@ const hydrateMediaRows = async (rows: any[], options: { includeReferences?: bool
   const paths: Array<string | undefined> = [];
   for (const row of rows) {
     paths.push(row.storage_path || extractStoragePathFromUrl(row.url));
-    paths.push(row.thumbnail_path || extractStoragePathFromUrl(row.thumbnail_url)
-      || (row.type !== 'video' ? deriveLegacyThumbnailPath(row.url, row.storage_path) : undefined));
+    if (row.type !== 'video') {
+      // Support both historical PNG previews and WebP previews created by
+      // browser-side optimization when an older row has no thumbnail_path.
+      paths.push(row.thumbnail_path || extractStoragePathFromUrl(row.thumbnail_url));
+      paths.push(deriveOptimizedThumbnailPath(row.url, row.storage_path));
+      paths.push(deriveLegacyThumbnailPath(row.url, row.storage_path));
+    } else {
+      paths.push(row.thumbnail_path || extractStoragePathFromUrl(row.thumbnail_url));
+    }
     if (includeReferences) {
       for (const ref of row.reference_images || []) {
         paths.push(extractStoragePathFromUrl(ref.data));
@@ -350,6 +357,12 @@ const deriveLegacyThumbnailPath = (url: string | null | undefined, storagePath?:
   return candidatePath.replace(/\.[^.]+$/, `._legacy_placeholder`).replace('._legacy_placeholder', `_thumb.${THUMBNAIL_EXTENSION}`);
 };
 
+const deriveOptimizedThumbnailPath = (url: string | null | undefined, storagePath?: string | null): string | undefined => {
+  const candidatePath = storagePath || extractStoragePathFromUrl(url);
+  if (!candidatePath || candidatePath.includes('_thumb.')) return undefined;
+  return candidatePath.replace(/\.[^.]+$/, `_thumb.${OPTIMIZED_THUMBNAIL_EXTENSION}`);
+};
+
 const deriveLegacyThumbnailUrl = (url: string | null | undefined, storagePath?: string | null): string | undefined => {
   const legacyThumbPath = deriveLegacyThumbnailPath(url, storagePath);
   return getSignedMediaUrl(legacyThumbPath);
@@ -361,12 +374,16 @@ const resolveOriginalUrl = (row: any): string => {
 };
 
 const resolveThumbnailPath = (row: any): string | undefined => {
-  return row.thumbnail_path || deriveLegacyThumbnailPath(row.url, row.storage_path);
+  const optimizedPath = deriveOptimizedThumbnailPath(row.url, row.storage_path);
+  return row.thumbnail_path || (getSignedMediaUrl(optimizedPath) ? optimizedPath : undefined)
+    || deriveLegacyThumbnailPath(row.url, row.storage_path);
 };
 
 const resolveThumbnailUrl = (row: any): string | undefined => {
   const path = row.thumbnail_path || extractStoragePathFromUrl(row.thumbnail_url);
   if (path) return getSignedMediaUrl(path);
+  const optimizedPath = deriveOptimizedThumbnailPath(row.url, row.storage_path);
+  if (getSignedMediaUrl(optimizedPath)) return getSignedMediaUrl(optimizedPath);
   if (row.thumbnail_url) return row.thumbnail_url;
   return deriveLegacyThumbnailUrl(row.url, row.storage_path);
 };

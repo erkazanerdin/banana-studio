@@ -148,7 +148,10 @@ const LazyImage: React.FC<LazyImageProps> = ({ src, thumbSrc, alt, className, on
           // and we want it to show up without a fade delay if possible.
         });
       },
-      { rootMargin: '600px' } // Keep images loaded within 600px of viewport
+      // Keep the current viewport and a short scroll ahead warm. A larger
+      // margin made dense galleries fetch many multi-megabyte originals at
+      // once before their one-time WebP previews existed, delaying first paint.
+      { rootMargin: '180px' }
     );
 
     observerRef.current.observe(imgRef.current);
@@ -191,11 +194,13 @@ const LazyImage: React.FC<LazyImageProps> = ({ src, thumbSrc, alt, className, on
             }`}
           onLoad={(event) => {
             setIsLoaded(true);
-            onLoadedDimensions?.(event.currentTarget.naturalWidth, event.currentTarget.naturalHeight);
             if (currentSrc === src && onOriginalLoaded) {
+              onLoadedDimensions?.(event.currentTarget.naturalWidth, event.currentTarget.naturalHeight);
               void onOriginalLoaded(event.currentTarget).then(optimizedUrl => {
                 if (optimizedUrl) setCurrentSrc(previous => previous === src ? optimizedUrl : previous);
               });
+            } else if (currentSrc === src) {
+              onLoadedDimensions?.(event.currentTarget.naturalWidth, event.currentTarget.naturalHeight);
             }
           }}
           onError={handleError}
