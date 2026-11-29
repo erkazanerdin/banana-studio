@@ -2298,11 +2298,11 @@ export const Gallery: React.FC<GalleryProps> = ({
           </div>
 
           <div className="order-2 ml-auto flex shrink-0 items-center gap-1.5 md:order-3 sm:gap-2">
-            <button ref={searchButtonRef} onClick={openSearch} aria-label={t('Search gallery')} aria-haspopup="dialog" aria-expanded={isSearchOpen} aria-keyshortcuts="Meta+K Control+K /" title={`${t('Search gallery')} (⌘K / Ctrl+K or /)`}
+            <button data-tour="gallery-search" ref={searchButtonRef} onClick={openSearch} aria-label={t('Search gallery')} aria-haspopup="dialog" aria-expanded={isSearchOpen} aria-keyshortcuts="Meta+K Control+K /" title={`${t('Search gallery')} (⌘K / Ctrl+K or /)`}
               className="flex h-10 min-w-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-white/[0.08] bg-[#161b22] px-3 text-gray-400 transition-colors hover:border-violet-400/40 hover:text-white">
               <Search className="h-4 w-4" /><span className="hidden xl:inline text-sm">{t('Search')}</span><kbd className="hidden 2xl:inline text-[10px] text-gray-500">{__bsT("⌘ / Ctrl K")}</kbd>
             </button>
-            <button
+            <button data-tour="help"
               onClick={() => {
                 setIsHelpCenterOpen(true);
                 setIsNotificationPanelOpen(false);

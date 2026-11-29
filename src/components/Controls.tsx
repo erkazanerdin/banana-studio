@@ -2270,7 +2270,7 @@ export const Controls: React.FC<ControlsProps> = ({
                 </div>
 
                 <input ref={refInputRef} type="file" className="hidden" accept="image/*" multiple onChange={handleRefImageUpload} />
-                <button onClick={() => refInputRef.current?.click()} aria-label={__bsT("Add reference images")} disabled={maxReferenceImages === 0} title={maxReferenceImages === 0 ? __bsT("This action does not accept image inputs") : `Add images (max ${maxReferenceImages})`} className="w-12 h-12 rounded-lg border border-dashed border-gray-700 bg-gray-800/30 hover:bg-gray-800 hover:border-gray-500 text-gray-400 hover:text-white disabled:cursor-not-allowed disabled:opacity-30 flex flex-col items-center justify-center gap-0.5 transition-all shrink-0">
+                <button data-tour="references" onClick={() => refInputRef.current?.click()} aria-label={__bsT("Add reference images")} disabled={maxReferenceImages === 0} title={maxReferenceImages === 0 ? __bsT("This action does not accept image inputs") : `Add images (max ${maxReferenceImages})`} className="w-12 h-12 rounded-lg border border-dashed border-gray-700 bg-gray-800/30 hover:bg-gray-800 hover:border-gray-500 text-gray-400 hover:text-white disabled:cursor-not-allowed disabled:opacity-30 flex flex-col items-center justify-center gap-0.5 transition-all shrink-0">
                     <ImagePlus className="w-4 h-4" />
                     <span className="text-[8px] font-bold uppercase">{__bsT("Ref")}</span>
                 </button>
@@ -2542,6 +2542,7 @@ export const Controls: React.FC<ControlsProps> = ({
                     <span className="h-1 w-12 rounded-full bg-current shadow-sm transition-colors" />
                 </button>
                 <textarea
+                    data-tour="prompt"
                     ref={textareaRef}
                     aria-label={t('Generation prompt')}
                     disabled={!h3PromptSupported}
@@ -2878,6 +2879,7 @@ export const Controls: React.FC<ControlsProps> = ({
                 {/* Brainstorm Button - Icon only with badge, hidden in video mode */}
                 {!isVideoMode && (<>
                 <button
+                    data-tour="brainstorm"
                     ref={brainstormButtonRef}
                     onClick={handleToggleBrainstormPanel}
                     title={__bsT("Brainstorm Ideas")}
@@ -3015,6 +3017,7 @@ export const Controls: React.FC<ControlsProps> = ({
                 )}
 
                 <button
+                  data-tour="campaign"
                   onClick={() => { setIsBrainstormPanelOpen(false); setIsCampaignPlannerOpen(true); }}
                   title={t('Content campaign')}
                   aria-label={t('Content campaign')}
@@ -3029,7 +3032,7 @@ export const Controls: React.FC<ControlsProps> = ({
                 <div className="mx-1 h-7 w-px shrink-0 bg-white/[0.06]" />
 
                 {/* Image/Video Mode Toggle */}
-                <div className="flex h-[42px] shrink-0 items-center overflow-hidden rounded-xl border border-white/[0.07] bg-[#171e28] p-1">
+                <div data-tour="mode" className="flex h-[42px] shrink-0 items-center overflow-hidden rounded-xl border border-white/[0.07] bg-[#171e28] p-1">
                   <button
                     onClick={() => updateConfig('mode', 'image')}
                     className={`px-2.5 h-full flex items-center gap-1 text-xs font-semibold transition-colors ${
@@ -3056,7 +3059,7 @@ export const Controls: React.FC<ControlsProps> = ({
 
                 {isVideoMode ? (
                   <>
-                    <Dropdown label={__bsT("Model")} value={selectedVideoModel} options={videoModelOptions} onSelect={(val: VideoModelId) => updateVideoModel(val)} icon={Video} compact />
+                    <div data-tour="model"><Dropdown label={__bsT("Model")} value={selectedVideoModel} options={videoModelOptions} onSelect={(val: VideoModelId) => updateVideoModel(val)} icon={Video} compact /></div>
                     {isH3VideoConfig && <Dropdown label={__bsT("H3 Max action")} value={h3State.available ? h3State.mode : 'Choose action'} options={H3_MAX_MODE_OPTIONS} onSelect={updateH3Mode} icon={Film} compact />}
                     {(selectedVideoModel === 'seedance-2.0' || selectedVideoModel === 'seedance-2.5') && (
                       <Dropdown label={__bsT("Action")} value={selectedVideoIntent} options={videoOperationOptions} onSelect={(val: VideoPromptIntent) => updateVideoOperation(val)} icon={Film} compact />
@@ -3076,7 +3079,7 @@ export const Controls: React.FC<ControlsProps> = ({
                   </>
                 ) : (
                   <>
-                    <Dropdown label={t('Model')} value={config.imageModel} options={imageModelOptions} onSelect={(val) => updateConfig('imageModel', val)} icon={ImageIcon} compact />
+                    <div data-tour="model"><Dropdown label={t('Model')} value={config.imageModel} options={imageModelOptions} onSelect={(val) => updateConfig('imageModel', val)} icon={ImageIcon} compact /></div>
                     {isSunburst ? <OpenAIImageSettings config={config} onChange={onChange} onSizeAdjustment={setSizeAdjustment} /> : <>
                       <Dropdown label={t('Aspect Ratio')} value={config.aspectRatio} options={aspectRatioOptions} onSelect={(val) => updateConfig('aspectRatio', val)} icon={Ratio} compact />
                       <Dropdown label={t('Resolution')} value={config.resolution} options={resolutionOptions} onSelect={(val) => updateConfig('resolution', val)} icon={Scan} compact />
@@ -3101,6 +3104,7 @@ export const Controls: React.FC<ControlsProps> = ({
                   </button>
                 )}
                 <button
+                    data-tour="enhance"
                     onClick={handleEnhance}
                     disabled={isDraftLoading || isEnhancing || !hasEnhanceInput || hasStaleEnhancedPrompt}
                     aria-label={t('Enhance prompt')}
@@ -3117,6 +3121,7 @@ export const Controls: React.FC<ControlsProps> = ({
                 </button>
 
                  <button
+                    data-tour="generate"
                     onClick={handleGenerate}
                     disabled={!canGenerate}
                     title={isDraftLoading ? __bsT("Loading saved references...")

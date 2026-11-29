@@ -186,6 +186,7 @@ export const HelpCenter: React.FC<HelpCenterProps> = ({ open, onClose, onUseProm
           <div className="flex items-center gap-3">
             <div className="hidden items-center gap-2 rounded-full border border-emerald-500/20 bg-emerald-500/[0.07] px-3 py-1.5 text-[11px] font-medium text-emerald-300 md:flex">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />{__bsT("7 konu · Görsel + Video")}</div>
+            <button type="button" onClick={() => { onClose(); window.setTimeout(() => window.dispatchEvent(new Event('banana-start-guide-tour')), 250); }} className="inline-flex items-center gap-2 rounded-xl border border-violet-400/25 bg-violet-500/10 px-3 py-2 text-xs font-semibold text-violet-200 hover:bg-violet-500/20"><Play size={14} />{__bsT("Take a tour")}</button>
             <button ref={closeButtonRef} onClick={onClose} className="grid h-10 w-10 place-items-center rounded-xl border border-white/[0.08] bg-white/[0.03] text-gray-400 transition-colors hover:border-white/15 hover:bg-white/[0.06] hover:text-white focus:outline-none focus:ring-2 focus:ring-violet-500" aria-label={__bsT("Yardım merkezini kapat")} title={__bsT("Kapat (Esc)")}>
               <X className="h-5 w-5" />
             </button>

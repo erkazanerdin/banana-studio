@@ -1,6 +1,7 @@
 import { useLocale } from './i18n/LocaleProvider';
 import { isLocalWorkspace } from './lib/config/runtimeConfig';
 import { WorkspaceBar } from './components/WorkspaceBar';
+import { GuideTour } from './components/GuideTour';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { flushSync } from 'react-dom';
 import { galleryVideoDuration } from './lib/video/mediaDuration';
@@ -1960,6 +1961,8 @@ export const AuthorizedWorkspace: React.FC<{
           onSelectTemplate={handleSelectTemplate}
         /></React.Suspense>
       )}
+
+      {!adminGalleryUser && <GuideTour userId={userId} />}
 
       {isHistoryOpen && !adminGalleryUser && <React.Suspense fallback={null}><HistoryPanel
         images={generatedMedia.filter(img => !img.isLoading)}
