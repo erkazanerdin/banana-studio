@@ -26,6 +26,7 @@ async function graphGet<T>(path: string, token?: string): Promise<T> {
 }
 
 type FbToken = { access_token?: string; token_type?: string; expires_in?: number };
+type DebugToken = { data?: { is_valid?: boolean; expires_at?: number } };
 type InstagramRef = { id?: string | number; username?: string; account_type?: string };
 type FacebookPage = {
   id?: string | number;
@@ -67,7 +68,23 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       grant_type: 'fb_exchange_token', client_id: appId, client_secret: appSecret, fb_exchange_token: short.access_token,
     }).toString();
     const long = await graphGet<FbToken>(longUrl.pathname.replace(`/${GRAPH_VERSION}/`, '') + longUrl.search, undefined);
-    if (!long.access_token || !Number.isFinite(long.expires_in) || Number(long.expires_in) <= 0) throw new Error('Meta long-lived access token response was incomplete.');
+    if (!long.access_token) throw new Error('Meta did not return a long-lived access token.');
+    // Some Graph API responses omit `expires_in`; use Meta's token metadata
+    // endpoint instead of guessing an expiry or rejecting a valid token.
+    let expiresIn = Number(long.expires_in);
+    if (!Number.isFinite(expiresIn) || expiresIn <= 0) {
+      const debugUrl = graphUrl('debug_token');
+      debugUrl.searchParams.set('input_token', long.access_token);
+      const metadata = await graphGet<DebugToken>(
+        `debug_token${debugUrl.search}`,
+        `${appId}|${appSecret}`,
+      );
+      const expiresAt = Number(metadata.data?.expires_at);
+      if (!metadata.data?.is_valid || !Number.isFinite(expiresAt) || expiresAt * 1000 <= Date.now()) {
+        throw new Error('Meta did not return valid expiry metadata for the long-lived access token.');
+      }
+      expiresIn = Math.floor(expiresAt - Date.now() / 1000);
+    }
 
     const permissionData = await graphGet<PermissionResponse>('me/permissions', long.access_token);
     const granted = new Set((permissionData.data || []).filter(item => item.status === 'granted').map(item => item.permission || ''));
@@ -94,7 +111,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
     if (!instagramById.size) return redirectWith(res, 'no_accounts');
 
-    const expiresAt = new Date(Date.now() + Number(long.expires_in) * 1000).toISOString();
+    const expiresAt = new Date(Date.now() + expiresIn * 1000).toISOString();
     const permissions = [...new Set([
       ...granted,
       // Existing SQL policies and saved rows use the Instagram Login spelling.
