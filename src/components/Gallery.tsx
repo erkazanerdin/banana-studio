@@ -114,6 +114,7 @@ interface GalleryProps {
 interface LazyImageProps {
   src: string;
   thumbSrc?: string;
+  allowOriginalFallback?: boolean;
   alt: string;
   className?: string;
   onError?: () => void;
@@ -121,7 +122,7 @@ interface LazyImageProps {
   onOriginalLoaded?: (image: HTMLImageElement) => Promise<string | undefined>;
 }
 
-const LazyImage: React.FC<LazyImageProps> = ({ src, thumbSrc, alt, className, onError, onLoadedDimensions, onOriginalLoaded }) => {
+const LazyImage: React.FC<LazyImageProps> = ({ src, thumbSrc, allowOriginalFallback = false, alt, className, onError, onLoadedDimensions, onOriginalLoaded }) => {
   const { t: __bsT } = useLocale();
   const [isLoaded, setIsLoaded] = useState(false);
   const [hasError, setHasError] = useState(false);
@@ -130,16 +131,16 @@ const LazyImage: React.FC<LazyImageProps> = ({ src, thumbSrc, alt, className, on
   // a late thumbnail URL cannot undo an already-started download. Local
   // object/data URLs are already on-device, so they remain a useful fallback.
   const localSource = /^(blob:|data:)/i.test(src);
-  const [currentSrc, setCurrentSrc] = useState(thumbSrc || (localSource ? src : ''));
+  const [currentSrc, setCurrentSrc] = useState(thumbSrc || (localSource || allowOriginalFallback ? src : ''));
   const imgRef = useRef<HTMLDivElement>(null);
   const observerRef = useRef<IntersectionObserver | null>(null);
   const [isVisible, setIsVisible] = useState(false);
 
   useEffect(() => {
-    setCurrentSrc(thumbSrc || (localSource ? src : ''));
+    setCurrentSrc(thumbSrc || (localSource || allowOriginalFallback ? src : ''));
     setIsLoaded(false);
     setHasError(false);
-  }, [src, thumbSrc, localSource]);
+  }, [src, thumbSrc, localSource, allowOriginalFallback]);
 
   useEffect(() => {
     if (!imgRef.current) return;
@@ -167,8 +168,14 @@ const LazyImage: React.FC<LazyImageProps> = ({ src, thumbSrc, alt, className, on
   }, []);
 
   const handleError = () => {
-    // A failed thumbnail must not silently trigger a multi-megabyte original
-    // download for every card. Opening the card loads the original on demand.
+    if (currentSrc !== src && thumbSrc && allowOriginalFallback) {
+      // Inside an explicitly opened folder, preserve a usable image even when
+      // an older item's thumbnail is missing or unavailable.
+      setCurrentSrc(src);
+      return;
+    }
+    // On the main gallery, a failed thumbnail must not trigger a multi-megabyte
+    // original download for every card. Opening the card loads it on demand.
     setHasError(true);
     onError?.();
   };
@@ -3043,6 +3050,7 @@ export const Gallery: React.FC<GalleryProps> = ({
                   <LazyImage
                     src={media.url}
                     thumbSrc={media.thumbnailUrl}
+                    allowOriginalFallback={Boolean(currentFolderId)}
                     alt={media.prompt}
                     className="absolute inset-0 bg-gray-900"
                     onLoadedDimensions={(width, height) => handleImageDimensions(media.id, width, height)}
