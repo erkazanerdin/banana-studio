@@ -26,7 +26,7 @@ async function graphGet<T>(path: string, token?: string): Promise<T> {
 }
 
 type FbToken = { access_token?: string; token_type?: string; expires_in?: number };
-type DebugToken = { data?: { is_valid?: boolean; expires_at?: number } };
+type DebugToken = { data?: { is_valid?: boolean; expires_at?: number; data_access_expires_at?: number } };
 type InstagramRef = { id?: string | number; username?: string; account_type?: string };
 type FacebookPage = {
   id?: string | number;
@@ -75,15 +75,22 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (!Number.isFinite(expiresIn) || expiresIn <= 0) {
       const debugUrl = graphUrl('debug_token');
       debugUrl.searchParams.set('input_token', long.access_token);
-      const metadata = await graphGet<DebugToken>(
-        `debug_token${debugUrl.search}`,
-        `${appId}|${appSecret}`,
-      );
+      debugUrl.searchParams.set('access_token', `${appId}|${appSecret}`);
+      const metadata = await graphGet<DebugToken>(`debug_token${debugUrl.search}`);
       const expiresAt = Number(metadata.data?.expires_at);
-      if (!metadata.data?.is_valid || !Number.isFinite(expiresAt) || expiresAt * 1000 <= Date.now()) {
+      // Meta documents expires_at as a Unix timestamp. A value of 0 means
+      // the token has no fixed expiry; data_access_expires_at still bounds
+      // the saved connection when Meta provides it.
+      if (!metadata.data?.is_valid || !Number.isFinite(expiresAt) || (expiresAt > 0 && expiresAt * 1000 <= Date.now())) {
         throw new Error('Meta did not return valid expiry metadata for the long-lived access token.');
       }
-      expiresIn = Math.floor(expiresAt - Date.now() / 1000);
+      const dataAccessExpiresAt = Number(metadata.data?.data_access_expires_at);
+      const effectiveExpiry = expiresAt > 0
+        ? expiresAt
+        : Number.isFinite(dataAccessExpiresAt) && dataAccessExpiresAt > Date.now() / 1000
+          ? dataAccessExpiresAt
+          : Date.now() / 1000 + 60 * 24 * 60 * 60;
+      expiresIn = Math.floor(effectiveExpiry - Date.now() / 1000);
     }
 
     const permissionData = await graphGet<PermissionResponse>('me/permissions', long.access_token);
