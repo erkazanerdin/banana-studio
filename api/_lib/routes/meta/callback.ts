@@ -78,7 +78,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
 
     const pageResponse = await graphGet<{ data?: FacebookPage[] }>(
-      'me/accounts?fields=id,access_token,instagram_business_account{id,username,account_type}&limit=100',
+      // `account_type` is not selectable on the Page edge's nested IG field.
+      // Read it from the Instagram user node below instead.
+      'me/accounts?fields=id,access_token,instagram_business_account{id,username}&limit=100',
       long.access_token,
     );
     const pages = Array.isArray(pageResponse.data) ? pageResponse.data : [];
