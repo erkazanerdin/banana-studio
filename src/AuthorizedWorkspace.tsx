@@ -126,7 +126,7 @@ export const AuthorizedWorkspace: React.FC<{
       await assertWorkspaceSession({ result });
       return result;
     };
-  const saveImage = withWorkspaceSession((media: GeneratedMedia) => workspaceStorage.saveImage(media, userId));
+  const saveImage = withWorkspaceSession((media: GeneratedMedia, options?: workspaceStorage.SaveMediaOptions) => workspaceStorage.saveImage(media, userId, options));
   const saveVideo = withWorkspaceSession((media: GeneratedMedia) => workspaceStorage.saveVideo(media, userId));
   const getImages = withWorkspaceSession(workspaceStorage.getImages);
   const getImagesForUser = withWorkspaceSession(workspaceStorage.getImagesForUser);
@@ -1435,7 +1435,7 @@ export const AuthorizedWorkspace: React.FC<{
         aspectRatio, resolution: '1K', createdAt: Date.now(), referenceImages: [], mediaType: 'image',
         imageModel: DEFAULT_IMAGE_MODEL, folderId: currentFolderId, status: 'completed',
       };
-      const savedResult = await saveImage(media).catch(error => {
+      const savedResult = await saveImage(media, { sourceBlob: file }).catch(error => {
         const message = error instanceof Error ? error.message : String(error);
         const cloudFailurePrefix = 'Cloud image upload failed:';
         if (message.startsWith(cloudFailurePrefix)) {

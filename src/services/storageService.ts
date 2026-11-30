@@ -1091,7 +1091,7 @@ const selectGenerationRowsForUser = async (
 
 // --- Image Methods ---
 
-export type SaveMediaOptions = { workspaceArchiveImport?: boolean };
+export type SaveMediaOptions = { workspaceArchiveImport?: boolean; sourceBlob?: Blob };
 
 export const saveImage = async (media: GeneratedMedia, expectedUserId?: string, options?: SaveMediaOptions): Promise<{
   publicUrl: string;
@@ -1106,6 +1106,7 @@ export const saveImage = async (media: GeneratedMedia, expectedUserId?: string, 
     if (await bindMediaSession() !== operationUserId) throw new Error('Media session changed');
   };
   if (supabase) {
+    let failureStage = 'starting cloud save';
     try {
       const userId = operationUserId;
       if (!userId) throw new Error('Not authenticated');
@@ -1116,10 +1117,15 @@ export const saveImage = async (media: GeneratedMedia, expectedUserId?: string, 
         && media.thumbnailPath.toLowerCase().endsWith(`.${OPTIMIZED_THUMBNAIL_EXTENSION}`)
         ? media.thumbnailPath : `${userId}/${getOptimizedThumbnailStoragePath(media.id)}`;
 
-      const downloadUrl = await refreshMediaAccessUrl(media.url, false);
-      const res = await fetch(downloadUrl);
-      if (!res.ok) throw new Error('Saved image could not be downloaded.');
-      const originalBlob = await res.blob();
+      let downloadUrl = media.url;
+      let originalBlob = options?.sourceBlob;
+      if (!originalBlob) {
+        failureStage = 'reading source image';
+        downloadUrl = await refreshMediaAccessUrl(media.url, false);
+        const res = await fetch(downloadUrl);
+        if (!res.ok) throw new Error('Saved image could not be downloaded.');
+        originalBlob = await res.blob();
+      }
 
       let thumbBlob: Blob | null = null;
       try {
@@ -1175,6 +1181,7 @@ export const saveImage = async (media: GeneratedMedia, expectedUserId?: string, 
         && extractStoragePathFromUrl(downloadUrl) === media.storagePath;
       await assertSameUser();
       if (!isStoredOpenAIImage) {
+        failureStage = 'uploading original image';
         const { error: uploadError } = await supabase.storage
           .from(MEDIA_BUCKET_NAME)
           .upload(storagePath, originalBlob, {
@@ -1203,6 +1210,7 @@ export const saveImage = async (media: GeneratedMedia, expectedUserId?: string, 
         }
       }
 
+      failureStage = 'authorizing saved image';
       const publicUrl = await createMediaAccessUrl(storagePath);
       if (!publicUrl) throw new Error('Could not authorize access to the saved image.');
       const thumbnailUrl = resolvedThumbnailPath
@@ -1268,6 +1276,7 @@ export const saveImage = async (media: GeneratedMedia, expectedUserId?: string, 
       // Upsert (not insert) so calls coming from a fal-backed flow that has
       // already inserted a pending row via createPendingImage update the
       // existing row instead of failing on PK conflict.
+      failureStage = 'saving gallery record';
       await assertSameUser();
       let { error: dbError } = await supabase
         .from('generations')
@@ -1306,7 +1315,7 @@ export const saveImage = async (media: GeneratedMedia, expectedUserId?: string, 
       // Blob URLs are scoped to this page lifetime. Persisting one as a local
       // fallback creates an entry that becomes a broken image after refresh.
       if (media.url.startsWith('blob:')) {
-        throw new Error(`Cloud image upload failed: ${e?.message || 'unknown storage error'}`);
+        throw new Error(`Cloud image upload failed during ${failureStage}: ${e?.message || 'unknown storage error'}`);
       }
     }
   }
