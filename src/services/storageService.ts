@@ -1206,6 +1206,7 @@ export const saveImage = async (media: GeneratedMedia, expectedUserId?: string, 
       let existingImageMetadata: Record<string, unknown> = {};
       const hasImageMetadata = media.imageModel === 'gpt-image-2.5-sunburst' || media.imageEditSourceId
         || media.imageEditProtection || media.promptPreparation || media.youtubeSource || media.originalPrompt != null
+        || media.imageGenerationPrompt != null
         || options?.workspaceArchiveImport;
       if (hasImageMetadata) {
         const { data, error } = await supabase.from('generations').select('metadata').eq('id', media.id).maybeSingle();
@@ -1245,6 +1246,7 @@ export const saveImage = async (media: GeneratedMedia, expectedUserId?: string, 
           ...(media.promptPreparation ? { promptPreparation: normalizePromptPreparation(media.promptPreparation) } : {}), imageEditSourceId: media.imageEditSourceId,
           imageEditProtection: media.imageEditProtection, originalPrompt: media.originalPrompt,
           imagePromptCategory: media.imagePromptCategory, imageOutputSize: media.imageOutputSize,
+          imageGenerationPrompt: media.imageGenerationPrompt,
           ...(options?.workspaceArchiveImport ? { workspaceArchiveImport: true } : {}) } } : {}),
       };
 

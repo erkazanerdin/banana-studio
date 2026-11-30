@@ -93,6 +93,7 @@ interface GalleryProps {
   onCancelBrainstorm?: (batchId: string) => void;
   onToggleHistory: () => void;
   onDelete: (image: GeneratedMedia) => void;
+  onUploadImage?: (file: File) => Promise<void>;
   onDeleteMultiple?: (ids: string[]) => Promise<void>;
   onMove: (mediaIds: string[], folderId: string | null) => Promise<void> | void;
   onMoveFolder?: (folderId: string, targetParentId: string | null) => Promise<void> | void;
@@ -791,6 +792,7 @@ export const Gallery: React.FC<GalleryProps> = ({
   imageEditTextModel,
   onCancelBrainstorm,
   onDelete,
+  onUploadImage,
   onDeleteMultiple,
   onMove,
   onMoveFolder,
@@ -828,6 +830,9 @@ export const Gallery: React.FC<GalleryProps> = ({
   useEffect(() => { setIsYouTubePreviewOpen(false); }, [galleryOwner?.user_id, userProfile?.id]);
   const [searchRevealId, setSearchRevealId] = useState<string | null>(null);
   const searchButtonRef = useRef<HTMLButtonElement>(null);
+  const uploadImageInputRef = useRef<HTMLInputElement>(null);
+  const [isUploadingGalleryImage, setIsUploadingGalleryImage] = useState(false);
+  const [galleryUploadError, setGalleryUploadError] = useState('');
   const detailsToggleRef = useRef<HTMLButtonElement>(null);
 
   // Pagination State
@@ -2322,6 +2327,7 @@ export const Gallery: React.FC<GalleryProps> = ({
               <>
                 <div className="h-6 w-px shrink-0 bg-white/[0.08]" />
                 <div className="flex shrink-0 items-center gap-1.5" aria-label={__bsT("Gallery actions")}>
+                  {!isReadOnly && onUploadImage && <><input ref={uploadImageInputRef} type="file" accept="image/*" className="hidden" onChange={event => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ''; if (!file) return; setIsUploadingGalleryImage(true); setGalleryUploadError(''); void onUploadImage(file).catch(error => setGalleryUploadError(error instanceof Error ? error.message : __bsT('Image upload failed.'))).finally(() => setIsUploadingGalleryImage(false)); }} /><button type="button" onClick={() => uploadImageInputRef.current?.click()} disabled={isUploadingGalleryImage} aria-label={__bsT('Upload image from computer')} title={__bsT('Upload image from computer')} className="flex h-10 items-center justify-center gap-2 rounded-xl border border-white/[0.08] bg-[#161b22] px-3 text-xs font-semibold text-gray-300 hover:border-violet-400/30 hover:text-white disabled:opacity-50">{isUploadingGalleryImage ? <Loader2 className="h-4 w-4 animate-spin" /> : <ImagePlus className="h-4 w-4" />}<span className="hidden xl:inline">{isUploadingGalleryImage ? __bsT('Uploading image…') : __bsT('Upload image')}</span></button></>}
                   {!isLocalWorkspace() && !isReadOnly && currentFolder && !showFavoritesOnly && <button
                     onClick={() => setSharingFolder(currentFolder)} title={__bsT("Share folder with URL")} aria-label={__bsT("Share folder with URL")}
                     className="flex h-10 items-center justify-center gap-2 rounded-xl border border-white/[0.08] bg-[#161b22] px-3 text-xs font-semibold text-gray-300 hover:text-white">
@@ -2568,6 +2574,8 @@ export const Gallery: React.FC<GalleryProps> = ({
             )}
           </div>
         </div>
+
+        {galleryUploadError && <div role="alert" className="flex items-center gap-2 border-b border-rose-400/20 bg-rose-950/30 px-4 py-2 text-xs text-rose-200"><span>{galleryUploadError}</span><button type="button" onClick={() => setGalleryUploadError('')} aria-label={__bsT('Close')} className="ml-auto rounded p-1 hover:bg-white/5"><X className="h-3.5 w-3.5" /></button></div>}
 
         {adminGalleryBanner}
 
@@ -3315,7 +3323,7 @@ export const Gallery: React.FC<GalleryProps> = ({
               {/* Prompt */}
               <div>
                 <div className="flex items-center justify-between mb-2">
-                  <h4 className="text-xs font-bold text-gray-500 uppercase tracking-wider">{selectedMedia.imageGenerationPrompt ? __bsT("Generation prompt") : __bsT("Prompt")}</h4>
+                  <h4 className="text-xs font-bold text-gray-500 uppercase tracking-wider">{selectedMedia.prompt?.startsWith(`${__bsT('Uploaded image')}:`) ? __bsT('Image description') : __bsT('Generation prompt')}</h4>
                   <button
                     onClick={() => handleCopyPrompt(selectedMedia.imageGenerationPrompt || selectedMedia.prompt || '')}
                     disabled={!selectedMedia.imageGenerationPrompt && !selectedMedia.prompt}

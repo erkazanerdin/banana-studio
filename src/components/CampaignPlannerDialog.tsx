@@ -9,6 +9,7 @@ import { createMetaPublishCampaignJobs, listMetaAccounts, type MetaInstagramAcco
 const STORAGE_PREFIX = 'banana-studio-campaign-draft:';
 const FORMATS: CampaignFormat[] = ['text', 'image', 'carousel', 'story', 'reel'];
 const localDateValue = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+const localDateOffset = (value: string, days: number) => { const date = new Date(`${value}T12:00:00`); date.setDate(date.getDate() + days); return localDateValue(date); };
 const defaultCampaignDate = () => { const date = new Date(); date.setDate(date.getDate() + 1); return localDateValue(date); };
 
 export function CampaignPlannerDialog({ open, onClose, onUseVisualPrompt, storageKey, images, initialDraftId, onInitialDraftOpened }: {
@@ -43,6 +44,9 @@ export function CampaignPlannerDialog({ open, onClose, onUseVisualPrompt, storag
   const [selectedAccountIds, setSelectedAccountIds] = useState<string[]>([]);
   const [campaignStartDate, setCampaignStartDate] = useState(defaultCampaignDate);
   const [campaignPublishTime, setCampaignPublishTime] = useState('10:00');
+  const [dayPublishTimes, setDayPublishTimes] = useState<Record<number, { date: string; time: string }>>({});
+  const [scheduledDayNumbers, setScheduledDayNumbers] = useState<number[]>([]);
+  const [isSchedulingDay, setIsSchedulingDay] = useState(false);
   const [isSchedulingCampaign, setIsSchedulingCampaign] = useState(false);
   const [scheduledCampaignCount, setScheduledCampaignCount] = useState(0);
   const storageId = useMemo(() => `${STORAGE_PREFIX}${storageKey}`, [storageKey]);
@@ -128,7 +132,7 @@ export function CampaignPlannerDialog({ open, onClose, onUseVisualPrompt, storag
   const generate = async () => {
     if (!brief.trim() || isGenerating) return;
     setIsGenerating(true); setError('');
-    try { const result = await createCampaignPlan({ brief, platform, audience, voice, days: dayCount, language }); setPlan(result); setCampaignTitle(result.title); setSelectedDay(0); setSavedDraftId(''); setDraftStatus('draft'); }
+    try { const result = await createCampaignPlan({ brief, platform, audience, voice, days: dayCount, language }); setPlan(result); setCampaignTitle(result.title); setSelectedDay(0); setSavedDraftId(''); setDraftStatus('draft'); setDayPublishTimes({}); setScheduledDayNumbers([]); setDraftStatus('draft'); }
     catch (cause) { setError(cause instanceof Error ? cause.message : t('Could not create the campaign plan.')); }
     finally { setIsGenerating(false); }
   };
@@ -136,7 +140,7 @@ export function CampaignPlannerDialog({ open, onClose, onUseVisualPrompt, storag
     const draft = savedDrafts.find(item => item.id === id);
     if (!draft) return;
     setBrief(draft.brief); setPlatform(draft.platform); setAudience(draft.audience); setVoice(draft.voice); setDayCount(draft.dayCount);
-    setPlan(draft.plan); setCampaignTitle(draft.title); setSelectedDay(0); setSavedDraftId(draft.id); setDraftStatus(draft.status); setError('');
+    setPlan(draft.plan); setCampaignTitle(draft.title); setSelectedDay(0); setSavedDraftId(draft.id); setDraftStatus(draft.status); setDayPublishTimes({}); setScheduledDayNumbers([]); setError('');
   };
   useEffect(() => {
     if (!open || !initialDraftId || isLoadingDrafts || !draftsLoaded) return;
@@ -202,7 +206,9 @@ export function CampaignPlannerDialog({ open, onClose, onUseVisualPrompt, storag
     const firstPublishAt = new Date(`${campaignStartDate}T${campaignPublishTime}:00`);
     if (!Number.isFinite(firstPublishAt.getTime()) || firstPublishAt.getTime() < Date.now() + 10 * 60_000) { setError(t('Choose a first publish time at least ten minutes from now.')); return; }
     const items: Array<{ generationId: string; mediaType: MetaPublishJob['media_type']; caption: string; scheduledAt: string }> = [];
-    for (const [index, day] of plan.days.entries()) {
+    const itemsToSchedule = plan.days.map((day, index) => ({ day, index })).filter(({ day }) => !scheduledDayNumbers.includes(day.day));
+    if (!itemsToSchedule.length) { setError(t('All campaign days are already in the publishing queue.')); return; }
+    for (const { day, index } of itemsToSchedule) {
       const media = images.find(image => image.id === day.previewMediaId);
       if (!media) { setSelectedDay(index); setError(t('Select a generated image or video for every day before scheduling.')); return; }
       let mediaType: MetaPublishJob['media_type'];
@@ -222,11 +228,42 @@ export function CampaignPlannerDialog({ open, onClose, onUseVisualPrompt, storag
     setIsSchedulingCampaign(true); setError(''); setScheduledCampaignCount(0);
     try {
       await createMetaPublishCampaignJobs({ accountIds, items });
-      setScheduledCampaignCount(items.length);
+      setScheduledDayNumbers(current => [...new Set([...current, ...itemsToSchedule.map(({ day }) => day.day)])]);
+      setScheduledCampaignCount(itemsToSchedule.length);
       window.dispatchEvent(new Event('banana-meta-publish-jobs-changed'));
     } catch (cause) { setError(cause instanceof Error ? cause.message : t('Campaign could not be scheduled.')); }
     finally { setIsSchedulingCampaign(false); }
   };
+  const scheduleSelectedDay = async () => {
+    if (!plan || !selected || draftStatus !== 'ready' || isSchedulingDay || isSchedulingCampaign) return;
+    const accountIds = selectedAccountIds.filter(id => instagramAccounts.some(account => account.id === id));
+    if (!accountIds.length) { setError(t('Select at least one Instagram account with publishing access.')); return; }
+    if (scheduledDayNumbers.includes(selected.day)) { setError(t('This day is already in the publishing queue.')); return; }
+    const schedule = dayPublishTimes[selected.day] || { date: localDateOffset(campaignStartDate, selectedDay), time: campaignPublishTime };
+    const scheduledAt = new Date(`${schedule.date}T${schedule.time}:00`);
+    if (!Number.isFinite(scheduledAt.getTime()) || scheduledAt.getTime() < Date.now() + 10 * 60_000) { setError(t('Choose a publish time at least ten minutes from now.')); return; }
+    const media = images.find(image => image.id === selected.previewMediaId);
+    if (!media) { setError(t('Select a generated image or video for this day before scheduling.')); return; }
+    let mediaType: MetaPublishJob['media_type'];
+    if (selected.format === 'story') mediaType = 'STORY';
+    else if (selected.format === 'reel') {
+      if (media.mediaType !== 'video') { setError(t('Reel days need a generated video.')); return; }
+      mediaType = 'REEL';
+    } else {
+      if (media.mediaType !== 'image') { setError(t('Feed post days need a generated image.')); return; }
+      mediaType = 'POST';
+    }
+    const caption = mediaType === 'STORY' ? '' : [selected.headline, selected.caption, selected.hashtags.join(' ')].filter(Boolean).join('\n\n').slice(0, 2200);
+    setIsSchedulingDay(true); setError('');
+    try {
+      await createMetaPublishCampaignJobs({ accountIds, items: [{ generationId: media.id, mediaType, caption, scheduledAt: scheduledAt.toISOString() }] });
+      setScheduledDayNumbers(current => [...new Set([...current, selected.day])]);
+      setScheduledCampaignCount(1);
+      window.dispatchEvent(new Event('banana-meta-publish-jobs-changed'));
+    } catch (cause) { setError(cause instanceof Error ? cause.message : t('Campaign could not be scheduled.')); }
+    finally { setIsSchedulingDay(false); }
+  };
+  const selectedDaySchedule = selected ? dayPublishTimes[selected.day] || { date: localDateOffset(campaignStartDate, selectedDay), time: campaignPublishTime } : null;
 
   return createPortal(<>
   <div role="presentation" onMouseDown={event => { if (event.target === event.currentTarget && !isGenerating) onClose(); }} className="fixed inset-0 z-[12000] flex items-center justify-center bg-black/75 p-3 backdrop-blur-sm sm:p-6">
@@ -267,6 +304,7 @@ export function CampaignPlannerDialog({ open, onClose, onUseVisualPrompt, storag
               <div className="flex flex-wrap items-center gap-3"><button type="button" onClick={() => void scheduleCampaign()} disabled={isSchedulingCampaign || draftStatus !== 'ready' || !instagramAccounts.length || !selectedAccountIds.length} className="inline-flex items-center gap-2 rounded-lg bg-fuchsia-600 px-3 py-2.5 text-xs font-semibold text-white hover:bg-fuchsia-500 disabled:cursor-not-allowed disabled:opacity-50">{isSchedulingCampaign ? <Loader2 className="h-4 w-4 animate-spin" /> : <CalendarClock className="h-4 w-4" />}{isSchedulingCampaign ? t('Scheduling campaign…') : t('Schedule all days')}</button>{draftStatus !== 'ready' && <span className="text-[10px] text-amber-200">{t('Approve this campaign before scheduling.')}</span>}</div>
             </section>}
             <div className="mb-5 flex gap-2 overflow-x-auto pb-2">{plan.days.map((day, index) => <button key={day.day} onClick={() => { setSelectedDay(index); setCopied(false); }} aria-pressed={selectedDay === index} className={`min-w-24 rounded-xl border px-3 py-2 text-left transition ${selectedDay === index ? 'border-violet-400/50 bg-violet-500/15' : 'border-white/[0.08] bg-[#0b1018] hover:border-white/20'}`}><span className="block text-[10px] uppercase tracking-wide text-gray-500">{t('Day')} {day.day}{day.previewMediaId ? __bsT(" · ✓") : __bsT("")}</span><span className="mt-1 block max-w-32 truncate text-xs font-medium text-gray-200">{day.theme}</span></button>)}</div>
+            {platform === 'Instagram' && selected && selectedDaySchedule && <section className="mb-4 flex flex-wrap items-end gap-3 rounded-xl border border-white/[0.08] bg-[#0b1018] p-3" aria-label={t('Schedule selected day')}><div className="mr-auto min-w-0"><p className="text-xs font-semibold text-white">{t('Schedule selected day')} · {t('Day')} {selected.day}{scheduledDayNumbers.includes(selected.day) ? ` · ${t('Queued')}` : ''}</p><p className="mt-1 text-[10px] text-gray-500">{t('Choose an individual date and time for this day.')}</p></div><label className="text-[10px] text-gray-400">{t('Publish date')}<input type="date" value={selectedDaySchedule.date} onChange={event => setDayPublishTimes(current => ({ ...current, [selected.day]: { ...selectedDaySchedule, date: event.target.value } }))} className={`${fieldClass} mt-1 min-w-36 [color-scheme:dark]`} /></label><label className="text-[10px] text-gray-400">{t('Individual publish time')}<input type="time" value={selectedDaySchedule.time} onChange={event => setDayPublishTimes(current => ({ ...current, [selected.day]: { ...selectedDaySchedule, time: event.target.value } }))} className={`${fieldClass} mt-1 min-w-28 [color-scheme:dark]`} /></label><button type="button" onClick={() => void scheduleSelectedDay()} disabled={isSchedulingDay || isSchedulingCampaign || draftStatus !== 'ready' || !instagramAccounts.length || !selectedAccountIds.length || scheduledDayNumbers.includes(selected.day)} className="inline-flex items-center gap-2 rounded-lg border border-fuchsia-400/30 bg-fuchsia-500/15 px-3 py-2.5 text-xs font-semibold text-fuchsia-100 hover:bg-fuchsia-500/25 disabled:cursor-not-allowed disabled:opacity-50">{isSchedulingDay ? <Loader2 className="h-4 w-4 animate-spin" /> : <CalendarClock className="h-4 w-4" />}{scheduledDayNumbers.includes(selected.day) ? t('Queued') : t('Schedule this day')}</button></section>}
             <div className="mb-4 flex justify-end"><button type="button" onClick={() => void rewriteDay()} disabled={!!rewriting || isGenerating} className="inline-flex items-center gap-2 rounded-lg border border-violet-400/25 bg-violet-500/10 px-3 py-2 text-xs font-medium text-violet-100 hover:bg-violet-500/20 disabled:opacity-50">{rewriting === 'day' ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}{t('Regenerate this day')}</button></div>
             <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
             <article className="space-y-4 rounded-2xl border border-white/[0.08] bg-[#0b1018] p-4 sm:p-5">

@@ -9,7 +9,7 @@ import { galleryVideoDuration } from './lib/video/mediaDuration';
 import { getReferenceImageLimit } from './lib/images/imageReferences';
 import { startTextPreferencesSync } from './services/textPreferencesService';
 import { useToast } from './components/Toast';
-import { AdminUserSummary, GenerationConfig, GeneratedMedia, Template, UserProfile, DEFAULT_IMAGE_MODEL, DEFAULT_VIDEO_MODEL, getActiveImageModel, isEnhancedPromptStale } from './types';
+import { AdminUserSummary, AspectRatio, GenerationConfig, GeneratedMedia, Template, UserProfile, DEFAULT_IMAGE_MODEL, DEFAULT_VIDEO_MODEL, getActiveImageModel, isEnhancedPromptStale } from './types';
 import { generateMedia, brainstormIdeas, generatePromptVariation } from './services/geminiService';
 import * as workspaceStorage from './services/storageService';
 import { getOpenAIImageOptions, getOpenAIImageSize, SUNBURST_MODEL } from './lib/images/openaiImage';
@@ -874,6 +874,7 @@ export const AuthorizedWorkspace: React.FC<{
       const media = await finishProtectedImageEdit(generated, editSource);
       media.folderId = folderId;
       media.id = placeholder.id; // Keep the same id so the upsert hits the pending row
+      media.imageGenerationPrompt = media.imageGenerationPrompt || media.prompt || batchConfig.prompt;
       media.originalPrompt = batchConfig.originalPrompt;
       media.promptPreparation = batchConfig.promptPreparation;
       media.youtubeSource = batchConfig.youtubeSource;
@@ -1239,6 +1240,7 @@ export const AuthorizedWorkspace: React.FC<{
       openaiImageOptions: batchConfig.imageModel === SUNBURST_MODEL ? getOpenAIImageOptions(batchConfig.openaiImageOptions) : undefined,
       imageRequestedSize: batchConfig.imageModel === SUNBURST_MODEL ? getOpenAIImageSize(batchConfig) : undefined,
       imagePromptCategory: batchConfig.imagePromptCategory,
+      imageGenerationPrompt: batchConfig.prompt,
       imageEditSourceId: getGalleryEditSourceId(batchConfig.referenceImages),
       createdAt: timestamp,
       referenceImages: batchConfig.referenceImages,
@@ -1397,6 +1399,51 @@ export const AuthorizedWorkspace: React.FC<{
       queued.length > 0 && `${describeMediaCount(queued.map(m => m.id), queued)} could not be fully deleted. ${queued.length === 1 ? 'It' : 'They'} will be retried automatically.`,
     ].filter(Boolean);
     toast.error('Delete Failed', messages.join(' '));
+  };
+
+  const handleUploadGalleryImage = async (file: File) => {
+    const supportedTypes = ['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/avif'];
+    if (!supportedTypes.includes(file.type.toLowerCase())) throw new Error(__bsT('Choose a PNG, JPG, WebP, GIF, or AVIF image.'));
+    if (!file.size || file.size > 25 * 1024 * 1024) throw new Error(__bsT('Image must be under 25 MB.'));
+    let localUrl: string | undefined;
+    try {
+      const bitmap = await createImageBitmap(file);
+      const { width, height } = bitmap;
+      bitmap.close();
+      if (!width || !height) throw new Error(__bsT('The selected image could not be read.'));
+      const ratio = width / height;
+      const ratios: AspectRatio[] = ['1:1', '4:5', '3:4', '4:3', '9:16', '16:9'];
+      const aspectRatio = ratios.reduce((closest, current) => {
+        const value = current.split(':').map(Number);
+        const distance = Math.abs(Math.log(ratio / (value[0] / value[1])));
+        const best = closest.split(':').map(Number);
+        return distance < Math.abs(Math.log(ratio / (best[0] / best[1]))) ? current : closest;
+      }, ratios[0]);
+      if (isLocalWorkspace()) {
+        const dataUrl = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onerror = () => reject(new Error(__bsT('The selected image could not be read.')));
+          reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error(__bsT('The selected image could not be read.')));
+          reader.readAsDataURL(file);
+        });
+        localUrl = dataUrl;
+      } else {
+        localUrl = URL.createObjectURL(file);
+      }
+      const media: GeneratedMedia = {
+        id: crypto.randomUUID(), url: localUrl, prompt: `${__bsT('Uploaded image')}: ${file.name}`,
+        aspectRatio, resolution: '1K', createdAt: Date.now(), referenceImages: [], mediaType: 'image',
+        imageModel: DEFAULT_IMAGE_MODEL, folderId: currentFolderId, status: 'completed',
+      };
+      const savedResult = await saveImage(media);
+      if (!savedResult && !isLocalWorkspace()) throw new Error(__bsT('Image could not be saved to the gallery. Check your connection and try again.'));
+      const savedMedia = mergeSavedMedia(media, savedResult);
+      setGeneratedMedia(current => [savedMedia, ...current.filter(item => item.id !== savedMedia.id)]);
+      setSelectedImageId(savedMedia.id);
+      toast.success(__bsT('Image uploaded'), __bsT('Image uploaded to gallery.'));
+    } finally {
+      if (localUrl?.startsWith('blob:')) URL.revokeObjectURL(localUrl);
+    }
   };
 
   const handleToggleFavorite = async (media: GeneratedMedia) => {
@@ -1925,6 +1972,7 @@ export const AuthorizedWorkspace: React.FC<{
         onUsePrompt={prompt => setConfig(current => ({ ...current, prompt }))}
         onCancelBrainstorm={handleCancelBrainstorm}
         onDelete={handleDelete}
+        onUploadImage={handleUploadGalleryImage}
         onDeleteMultiple={handleDeleteMultiple}
         onToggleFavorite={handleToggleFavorite}
         onMove={handleMoveImages}
