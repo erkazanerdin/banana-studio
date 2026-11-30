@@ -129,6 +129,7 @@ const LazyImage: React.FC<LazyImageProps> = ({ src, thumbSrc, allowOriginalFallb
   const folderImageSource = useGalleryImageSource(src, thumbSrc, allowOriginalFallback);
   const [isLoaded, setIsLoaded] = useState(false);
   const [hasError, setHasError] = useState(false);
+  const [sourceRetry, setSourceRetry] = useState(0);
   // Prefer the persisted preview; if absent, load the original only for visible cards.
   
   
@@ -143,6 +144,7 @@ const LazyImage: React.FC<LazyImageProps> = ({ src, thumbSrc, allowOriginalFallb
     setCurrentSrc(thumbSrc || src);
     setIsLoaded(false);
     setHasError(false);
+    setSourceRetry(0);
   }, [src, thumbSrc]);
 
   useEffect(() => {
@@ -179,6 +181,19 @@ const LazyImage: React.FC<LazyImageProps> = ({ src, thumbSrc, allowOriginalFallb
       // Inside an explicitly opened folder, preserve a usable image even when
       // an older item's thumbnail is missing or unavailable.
       setCurrentSrc(src);
+      return;
+    }
+    // Renew a stale signed storage URL once before treating the card as broken.
+    if (!allowOriginalFallback && sourceRetry === 0 && /\/storage\/v1\/object\/(?:sign|authenticated)\//.test(currentSrc)) {
+      setSourceRetry(1);
+      void refreshMediaAccessUrl(currentSrc, false).then(url => {
+        setCurrentSrc(`${url}${url.includes('?') ? '&' : '?'}gallery_retry=${Date.now()}`);
+        setIsLoaded(false);
+        setHasError(false);
+      }).catch(() => {
+        setHasError(true);
+        onError?.();
+      });
       return;
     }
     // On the main gallery, a failed thumbnail must not trigger a multi-megabyte
