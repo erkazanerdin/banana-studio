@@ -1437,7 +1437,14 @@ export const AuthorizedWorkspace: React.FC<{
       };
       const savedResult = await saveImage(media);
       if (!savedResult && !isLocalWorkspace()) throw new Error(__bsT('Image could not be saved to the gallery. Check your connection and try again.'));
-      const savedMedia = mergeSavedMedia(media, savedResult);
+      // Use the row and signed URLs produced by the same read path as a page
+      // refresh. This avoids leaving a just-uploaded card backed by a stale or
+      // temporary URL when storage/database state is still settling.
+      const persistedMedia = isLocalWorkspace() ? null : await getImageById(media.id, userId, { requireRemote: true });
+      if (!isLocalWorkspace() && (!persistedMedia?.url || !persistedMedia.storagePath)) {
+        throw new Error(__bsT('Image upload could not be verified. Try uploading it again.'));
+      }
+      const savedMedia = persistedMedia || mergeSavedMedia(media, savedResult);
       setGeneratedMedia(current => [savedMedia, ...current.filter(item => item.id !== savedMedia.id)]);
       setSelectedImageId(savedMedia.id);
       toast.success(__bsT('Image uploaded'), __bsT('Image uploaded to gallery.'));
