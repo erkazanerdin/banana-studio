@@ -1,14 +1,14 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { applyCors, createServiceRoleClient } from '../../auth.js';
 import { encryptServerSecret } from '../../secretEncryption.js';
-import { verifyMetaState } from './connect.js';
+import { verifyMetaAuthState } from './connect.js';
 
 const GRAPH_VERSION = process.env.META_GRAPH_API_VERSION?.trim() || 'v27.0';
 const graphUrl = (path: string) => new URL(`https://graph.facebook.com/${GRAPH_VERSION}/${path}`);
 const appRoot = () => {
   const configured = process.env.APP_URL?.trim();
   if (configured) return new URL(configured).origin;
-  const redirect = process.env.META_INSTAGRAM_REDIRECT_URI;
+  const redirect = process.env.META_INSTAGRAM_LOGIN_REDIRECT_URI || process.env.META_INSTAGRAM_REDIRECT_URI;
   return redirect ? new URL(redirect).origin : 'http://localhost:3000';
 };
 const redirectWith = (res: VercelResponse, status: string) => res.redirect(303, `${appRoot()}/?meta=${encodeURIComponent(status)}`);
@@ -38,17 +38,98 @@ type Permission = { permission?: string; status?: string };
 type PermissionResponse = { data?: Permission[] };
 
 const hasGranted = (permissions: Set<string>, aliases: string[]) => aliases.some(permission => permissions.has(permission));
+
+type InstagramLoginToken = { access_token?: string; user_id?: string | number; permissions?: string | string[] };
+type InstagramLoginResponse = InstagramLoginToken | { data?: InstagramLoginToken[]; error_message?: string; error_type?: string };
+type InstagramLoginProfile = { id?: string | number; user_id?: string | number; username?: string; account_type?: string };
+
+async function connectInstagramLogin(res: VercelResponse, userId: string, code: string) {
+  const appId = process.env.META_INSTAGRAM_LOGIN_APP_ID?.trim();
+  const appSecret = process.env.META_INSTAGRAM_LOGIN_APP_SECRET?.trim();
+  const redirectUri = process.env.META_INSTAGRAM_LOGIN_REDIRECT_URI?.trim() || process.env.META_INSTAGRAM_REDIRECT_URI?.trim();
+  const db = createServiceRoleClient();
+  if (!code || !appId || !appSecret || !redirectUri || !db) return redirectWith(res, 'error');
+
+  try {
+    const form = new FormData();
+    form.set('client_id', appId);
+    form.set('client_secret', appSecret);
+    form.set('grant_type', 'authorization_code');
+    form.set('redirect_uri', redirectUri);
+    form.set('code', code);
+    const shortResponse = await fetch('https://api.instagram.com/oauth/access_token', {
+      method: 'POST', body: form, signal: AbortSignal.timeout(15_000),
+    });
+    const shortBody = await shortResponse.json().catch(() => ({})) as InstagramLoginResponse;
+    const short = Array.isArray((shortBody as { data?: InstagramLoginToken[] }).data)
+      ? (shortBody as { data: InstagramLoginToken[] }).data[0]
+      : shortBody as InstagramLoginToken;
+    if (!shortResponse.ok || !short?.access_token) {
+      const error = shortBody as { error_message?: string };
+      throw new Error(error.error_message || 'Instagram authorization code could not be exchanged.');
+    }
+    const granted = new Set((Array.isArray(short.permissions) ? short.permissions : String(short.permissions || '').split(',')).map(value => value.trim()).filter(Boolean));
+    if (!granted.has('instagram_business_basic') || !granted.has('instagram_business_content_publish')) {
+      throw new Error('Instagram profile and publishing permissions were not granted.');
+    }
+
+    const longUrl = new URL('https://graph.instagram.com/access_token');
+    longUrl.search = new URLSearchParams({
+      grant_type: 'ig_exchange_token', client_secret: appSecret, access_token: short.access_token,
+    }).toString();
+    const longResponse = await fetch(longUrl, { signal: AbortSignal.timeout(15_000) });
+    const long = await longResponse.json().catch(() => ({})) as { access_token?: string; expires_in?: number; error?: { message?: string } };
+    const expiresIn = Number(long.expires_in);
+    if (!longResponse.ok || !long.access_token || !Number.isFinite(expiresIn) || expiresIn <= 0) {
+      throw new Error(long.error?.message || 'Instagram did not return a valid long-lived access token.');
+    }
+
+    const profileUrl = new URL(`https://graph.instagram.com/${GRAPH_VERSION}/me`);
+    profileUrl.search = new URLSearchParams({ fields: 'user_id,username,account_type' }).toString();
+    const profileResponse = await fetch(profileUrl, {
+      headers: { Authorization: `Bearer ${long.access_token}` }, signal: AbortSignal.timeout(15_000),
+    });
+    const profileBody = await profileResponse.json().catch(() => ({})) as InstagramLoginProfile | { data?: InstagramLoginProfile[]; error?: { message?: string } };
+    const profile = Array.isArray((profileBody as { data?: InstagramLoginProfile[] }).data)
+      ? (profileBody as { data: InstagramLoginProfile[] }).data[0]
+      : profileBody as InstagramLoginProfile;
+    const instagramUserId = profile.user_id || profile.id || short.user_id;
+    if (!profileResponse.ok || !instagramUserId || !profile.username) {
+      const error = profileBody as { error?: { message?: string } };
+      throw new Error(error.error?.message || 'Instagram professional account details could not be read.');
+    }
+    const accountType = /creator/i.test(profile.account_type || '') ? 'Creator' : 'Business';
+    const encrypted = encryptServerSecret(`meta-instagram:${userId}:${instagramUserId}:v1`, JSON.stringify({
+      version: 3, authMethod: 'instagram_login', accessToken: long.access_token,
+    }));
+    const permissions = [...granted];
+    const { error } = await db.rpc('save_meta_instagram_account', {
+      p_user_id: userId, p_instagram_user_id: String(instagramUserId), p_username: profile.username,
+      p_account_type: accountType, p_ciphertext: encrypted.ciphertext,
+      p_nonce: encrypted.nonce, p_auth_tag: encrypted.auth_tag,
+      p_token_expires_at: new Date(Date.now() + expiresIn * 1000).toISOString(), p_permissions: permissions,
+    });
+    if (error) throw new Error('Instagram account could not be saved.');
+    return redirectWith(res, 'connected');
+  } catch (error) {
+    console.error('Instagram Login callback failed:', (error as Error).message);
+    return redirectWith(res, 'error');
+  }
+}
+
 export const config = { maxDuration: 60 };
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   applyCors(res); res.setHeader('Cache-Control', 'no-store');
   if (req.method !== 'GET') return res.status(405).end();
   const query = req.query as Record<string, string | string[] | undefined>;
   const state = typeof query.state === 'string' ? query.state : '';
-  let userId: string;
-  try { userId = verifyMetaState(state); }
+  let authState: { userId: string; provider: 'facebook' | 'instagram_login' };
+  try { authState = verifyMetaAuthState(state); }
   catch { return redirectWith(res, 'error'); }
   if (typeof query.error === 'string' || typeof query.error_reason === 'string') return redirectWith(res, 'denied');
   const code = typeof query.code === 'string' ? query.code.replace(/#_$/, '') : '';
+  if (authState.provider === 'instagram_login') return connectInstagramLogin(res, authState.userId, code);
+  const userId = authState.userId;
   const appId = process.env.META_INSTAGRAM_APP_ID?.trim();
   const appSecret = process.env.META_INSTAGRAM_APP_SECRET?.trim();
   const redirectUri = process.env.META_INSTAGRAM_REDIRECT_URI?.trim();

@@ -3,6 +3,7 @@ import { decryptServerSecret, encryptServerSecret } from './secretEncryption.js'
 
 const graphVersion = () => process.env.META_GRAPH_API_VERSION?.trim() || 'v27.0';
 const graphUrl = (path: string) => `https://graph.facebook.com/${graphVersion()}/${path}`;
+const instagramGraphUrl = (path: string) => `https://graph.instagram.com/${graphVersion()}/${path}`;
 export const META_PUBLISH_QUOTA_WAIT_MESSAGE = 'Instagram publishing quota reached. This post will retry automatically.';
 const request = async (url: string, init?: RequestInit) => {
   const response = await fetch(url, { ...init, signal: AbortSignal.timeout(12_000) });
@@ -15,18 +16,63 @@ export class MetaPublishError extends Error {
   constructor(message: string, readonly status?: number, readonly retryable = status === undefined || status === 408 || status === 429 || status >= 500) { super(message); }
 }
 
-export async function resolveMetaToken(db: any, job: any): Promise<string> {
+type StoredMetaCredentials = {
+  version?: number;
+  authMethod?: string;
+  accessToken?: string;
+  userAccessToken?: string;
+  pageAccessToken?: string;
+  pageId?: string;
+};
+
+function readStoredCredentials(job: any): StoredMetaCredentials {
   const decrypted = decryptServerSecret(`meta-instagram:${job.user_id}:${job.instagram_user_id}:v1`, {
     ciphertext: job.token_ciphertext, nonce: job.token_nonce, auth_tag: job.token_auth_tag,
   });
-  let credentials: { version?: number; userAccessToken?: string; pageAccessToken?: string; pageId?: string };
-  try { credentials = JSON.parse(decrypted); }
-  catch { throw new MetaPublishError('Instagram account must be reconnected with Facebook Login.', 401, false); }
-  if (credentials.version !== 2 || !credentials.userAccessToken || !credentials.pageAccessToken || !credentials.pageId) {
-    throw new MetaPublishError('Instagram account must be reconnected with Facebook Login.', 401, false);
-  }
+  try { return JSON.parse(decrypted) as StoredMetaCredentials; }
+  catch { throw new MetaPublishError('Instagram account credentials are invalid. Reconnect the account.', 401, false); }
+}
+
+function apiUrl(job: any, path: string) {
+  const credentials = readStoredCredentials(job);
+  return credentials.authMethod === 'instagram_login' && credentials.version === 3
+    ? instagramGraphUrl(path)
+    : graphUrl(path);
+}
+
+async function persistCredentials(db: any, job: any, credentials: StoredMetaCredentials, expiresIn: number) {
+  const encrypted = encryptServerSecret(`meta-instagram:${job.user_id}:${job.instagram_user_id}:v1`, JSON.stringify(credentials));
+  const { error } = await db.rpc('refresh_meta_instagram_token', {
+    p_user_id: job.user_id, p_account_id: job.account_id, p_ciphertext: encrypted.ciphertext,
+    p_nonce: encrypted.nonce, p_auth_tag: encrypted.auth_tag,
+    p_token_expires_at: new Date(Date.now() + expiresIn * 1000).toISOString(),
+  });
+  if (error) throw new MetaPublishError('Refreshed Instagram token could not be saved.', 503);
+}
+
+export async function resolveMetaToken(db: any, job: any): Promise<string> {
+  let credentials = readStoredCredentials(job);
   const expiresAt = Date.parse(job.token_expires_at);
   if (!Number.isFinite(expiresAt) || expiresAt <= Date.now()) throw new MetaPublishError('Instagram access expired. Reconnect the account.', 401, false);
+
+  if (credentials.version === 3 && credentials.authMethod === 'instagram_login' && credentials.accessToken) {
+    if (expiresAt - Date.now() < 7 * 24 * 60 * 60_000) {
+      const refreshUrl = new URL('https://graph.instagram.com/refresh_access_token');
+      refreshUrl.search = new URLSearchParams({ grant_type: 'ig_refresh_token', access_token: credentials.accessToken }).toString();
+      const refreshed = await request(refreshUrl.toString()) as { access_token?: string; expires_in?: number };
+      const expiresIn = Number(refreshed.expires_in);
+      if (!refreshed.access_token || !Number.isFinite(expiresIn) || expiresIn <= 0) {
+        throw new MetaPublishError('Instagram Login token refresh response was incomplete.', 502, false);
+      }
+      credentials = { ...credentials, accessToken: refreshed.access_token };
+      await persistCredentials(db, job, credentials, expiresIn);
+    }
+    return credentials.accessToken;
+  }
+
+  if (credentials.version !== 2 || !credentials.userAccessToken || !credentials.pageAccessToken || !credentials.pageId) {
+    throw new MetaPublishError('Instagram account credentials are unsupported. Reconnect the account.', 401, false);
+  }
   // Facebook user tokens are refreshed before expiry, then Meta returns a new
   // Page access token for this account. Publishing calls must use that Page token.
   if (expiresAt - Date.now() < 7 * 24 * 60 * 60_000) {
@@ -51,13 +97,7 @@ export async function resolveMetaToken(db: any, job: any): Promise<string> {
       && String(item.instagram_business_account?.id || '') === String(job.instagram_user_id));
     if (!page?.access_token) throw new MetaPublishError('The Instagram account is no longer connected to its Facebook Page. Reconnect it.', 401, false);
     credentials = { ...credentials, userAccessToken: refreshed.access_token, pageAccessToken: page.access_token };
-    const encrypted = encryptServerSecret(`meta-instagram:${job.user_id}:${job.instagram_user_id}:v1`, JSON.stringify(credentials));
-    const { error } = await db.rpc('refresh_meta_instagram_token', {
-      p_user_id: job.user_id, p_account_id: job.account_id, p_ciphertext: encrypted.ciphertext,
-      p_nonce: encrypted.nonce, p_auth_tag: encrypted.auth_tag,
-      p_token_expires_at: new Date(Date.now() + refreshed.expires_in * 1000).toISOString(),
-    });
-    if (error) throw new MetaPublishError('Refreshed Instagram token could not be saved.', 503);
+    await persistCredentials(db, job, credentials, refreshed.expires_in);
   }
   return credentials.pageAccessToken;
 }
@@ -122,7 +162,7 @@ export async function ensurePublishContainer(db: any, job: any, token: string): 
   }
   fields.set('is_ai_generated', 'true');
   if (job.caption && job.media_type !== 'STORY') fields.set('caption', job.caption);
-  const created = await request(graphUrl(`${encodeURIComponent(job.instagram_user_id)}/media`), {
+  const created = await request(apiUrl(job, `${encodeURIComponent(job.instagram_user_id)}/media`), {
     method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/x-www-form-urlencoded' }, body: fields,
   }) as { id?: string };
   if (!created.id) throw new MetaPublishError('Meta did not create a media container.', 502);
@@ -137,7 +177,7 @@ export async function ensurePublishContainer(db: any, job: any, token: string): 
 /** Avoid creating a container when Meta already reports a full publishing
  * quota. `publishReadyContainer` checks again at the publish endpoint. */
 export async function hasPublishCapacity(job: any, token: string): Promise<boolean> {
-  const limitUrl = new URL(graphUrl(`${encodeURIComponent(job.instagram_user_id)}/content_publishing_limit`));
+  const limitUrl = new URL(apiUrl(job, `${encodeURIComponent(job.instagram_user_id)}/content_publishing_limit`));
   limitUrl.search = new URLSearchParams({ fields: 'quota_usage,config' }).toString();
   const limit = await request(limitUrl.toString(), { headers: { Authorization: `Bearer ${token}` } }) as { data?: Array<{ quota_usage?: number; config?: { quota_total?: number } }> };
   const quota = limit.data?.[0];
@@ -150,7 +190,7 @@ export async function hasPublishCapacity(job: any, token: string): Promise<boole
 }
 
 export async function publishReadyContainer(db: any, job: any, token: string, containerId: string): Promise<'waiting'|'completed'> {
-  const statusUrl = new URL(graphUrl(encodeURIComponent(containerId)));
+  const statusUrl = new URL(apiUrl(job, encodeURIComponent(containerId)));
   statusUrl.search = new URLSearchParams({ fields: 'status_code,status' }).toString();
   const status = await request(statusUrl.toString(), { headers: { Authorization: `Bearer ${token}` } }) as { status_code?: string };
   if (status.status_code === 'PUBLISHED') {
@@ -176,7 +216,7 @@ export async function publishReadyContainer(db: any, job: any, token: string, co
     if (error) throw new MetaPublishError('Instagram publishing limit wait could not be saved.', 503);
     return 'waiting';
   }
-  const result = await request(graphUrl(`${encodeURIComponent(job.instagram_user_id)}/media_publish`), {
+  const result = await request(apiUrl(job, `${encodeURIComponent(job.instagram_user_id)}/media_publish`), {
     method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({ creation_id: containerId }),
   }) as { id?: string };
