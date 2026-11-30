@@ -5,7 +5,7 @@ import { disconnectMetaAccount, listMetaAccounts, startMetaConnect, type MetaIns
 import { MetaPublishJobsSettings } from './MetaPublishJobsSettings';
 import { MetaPublishAutomationSettings } from './MetaPublishAutomationSettings';
 
-export function MetaAccountsSettings() {
+export function MetaAccountsSettings({ onOpenPublishing }: { onOpenPublishing: () => void }) {
   const { t: __bsT } = useLocale();
   const [accounts, setAccounts] = useState<MetaInstagramAccount[]>([]);
   const [accountsLoaded, setAccountsLoaded] = useState(false);
@@ -40,6 +40,6 @@ export function MetaAccountsSettings() {
     <button type="button" disabled={busy} onClick={() => void connect()} className="flex w-full items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-violet-600 to-fuchsia-600 px-3 py-2.5 text-sm font-medium text-white disabled:opacity-50">{busy ? <LoaderCircle size={16} className="animate-spin" /> : <Instagram size={16} />}{__bsT("Connect Instagram professional account")}</button>
     {message && <p role="status" className="text-xs text-gray-300">{message}</p>}
     <MetaPublishAutomationSettings accounts={accounts} accountsLoaded={accountsLoaded} />
-    <MetaPublishJobsSettings />
+    <MetaPublishJobsSettings onOpenDashboard={onOpenPublishing} />
   </section>;
 }

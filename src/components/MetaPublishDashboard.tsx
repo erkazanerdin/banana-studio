@@ -1,0 +1,156 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { Activity, AlertTriangle, BarChart3, CalendarClock, CheckCircle2, Clock3, ExternalLink, Film, Image as ImageIcon, LoaderCircle, RefreshCw, Search, Send, X } from 'lucide-react';
+import { useLocale } from '../i18n/LocaleProvider';
+import { cancelMetaPublishJob, listMetaPublishJobs, type MetaPublishJob, type MetaPublishJobsCursor } from '../services/metaAccounts';
+import type { GeneratedMedia } from '../types';
+
+type JobFilter = 'all' | MetaPublishJob['status'];
+
+function PublishMediaPreview({ id, mediaType, images }: { id: string; mediaType: MetaPublishJob['media_type']; images: GeneratedMedia[] }) {
+  const media = images.find(item => item.id === id);
+  return <div className="h-28 w-28 shrink-0 overflow-hidden rounded-xl border border-white/10 bg-[#0b1018] sm:h-32 sm:w-32">
+    {media?.url && media.mediaType === 'image' ? <img src={media.thumbnailUrl || media.url} alt="" loading="lazy" className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center text-violet-300">{mediaType === 'REEL' ? <Film size={25} /> : <ImageIcon size={25} />}</div>}
+  </div>;
+}
+
+export function MetaPublishDashboard({ onClose, onOpenMedia, images }: { onClose: () => void; onOpenMedia?: (id: string) => void; images: GeneratedMedia[] }) {
+  const { t, language } = useLocale();
+  const [jobs, setJobs] = useState<MetaPublishJob[]>([]);
+  const [cursor, setCursor] = useState<MetaPublishJobsCursor | null>(null);
+  const [filter, setFilter] = useState<JobFilter>('all');
+  const [query, setQuery] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [error, setError] = useState('');
+  const [now, setNow] = useState(Date.now());
+  const [visibleCount, setVisibleCount] = useState(20);
+  const busyIdRef = useRef<string | null>(null);
+  busyIdRef.current = busyId;
+
+  const refresh = useCallback(async () => {
+    try {
+      const page = await listMetaPublishJobs();
+      setJobs(current => current.length ? [...new Map([...current, ...page.jobs].map(job => [job.id, job])).values()] : page.jobs);
+      setCursor(current => current || page.nextCursor);
+      setError('');
+    } catch (cause) { setError((cause as Error).message || t('Publishing schedule could not be loaded.')); }
+    finally { setLoading(false); }
+  }, [t]);
+
+  useEffect(() => {
+    void refresh();
+    const listener = () => { void refresh(); };
+    window.addEventListener('banana-meta-publish-jobs-changed', listener);
+    const refreshTimer = window.setInterval(() => { void refresh(); }, 30_000);
+    const clockTimer = window.setInterval(() => setNow(Date.now()), 15_000);
+    const keydown = (event: KeyboardEvent) => { if (event.key === 'Escape' && !busyIdRef.current) onClose(); };
+    window.addEventListener('keydown', keydown);
+    return () => { window.removeEventListener('banana-meta-publish-jobs-changed', listener); window.removeEventListener('keydown', keydown); window.clearInterval(refreshTimer); window.clearInterval(clockTimer); };
+  }, [refresh, onClose]);
+
+  const counts = useMemo(() => ({
+    all: jobs.length,
+    scheduled: jobs.filter(job => job.status === 'scheduled').length,
+    processing: jobs.filter(job => job.status === 'processing').length,
+    completed: jobs.filter(job => job.status === 'completed').length,
+    failed: jobs.filter(job => job.status === 'failed').length,
+    cancelled: jobs.filter(job => job.status === 'cancelled').length,
+  }), [jobs]);
+  const successRate = counts.completed + counts.failed ? Math.round(counts.completed / (counts.completed + counts.failed) * 100) : null;
+  const filteredJobs = useMemo(() => jobs.filter(job => {
+    if (filter !== 'all' && job.status !== filter) return false;
+    return `${job.username} ${job.caption} ${job.media_type} ${job.source} ${job.post_id || ''}`.toLocaleLowerCase(language === 'tr' ? 'tr-TR' : 'en-US').includes(query.trim().toLocaleLowerCase(language === 'tr' ? 'tr-TR' : 'en-US'));
+  }).sort((a, b) => {
+    const aActive = a.status === 'scheduled' || a.status === 'processing';
+    const bActive = b.status === 'scheduled' || b.status === 'processing';
+    if (aActive !== bActive) return aActive ? -1 : 1;
+    if (aActive) return a.scheduled_at.localeCompare(b.scheduled_at);
+    return b.scheduled_at.localeCompare(a.scheduled_at);
+  }), [jobs, filter, query, language]);
+
+  const loadMore = async () => {
+    if (!cursor || loadingMore) return;
+    setLoadingMore(true); setError('');
+    try {
+      const page = await listMetaPublishJobs(cursor);
+      setJobs(current => [...new Map([...current, ...page.jobs].map(job => [job.id, job])).values()]);
+      setCursor(page.nextCursor);
+    } catch (cause) { setError((cause as Error).message || t('Publishing schedule could not be loaded.')); }
+    finally { setLoadingMore(false); }
+  };
+
+  const cancel = async (job: MetaPublishJob) => {
+    if (!window.confirm(t('Cancel this scheduled Instagram post?'))) return;
+    setBusyId(job.id); setError('');
+    try { await cancelMetaPublishJob(job.id); await refresh(); }
+    catch (cause) { setError((cause as Error).message || t('Scheduled post could not be cancelled.')); }
+    finally { setBusyId(null); }
+  };
+
+  const statusLabel = (job: MetaPublishJob) => {
+    if (job.status === 'scheduled' && Date.parse(job.scheduled_at) <= now) return t('Past due · waiting in queue');
+    return t(({ scheduled: 'Scheduled', processing: 'Publishing now', completed: 'Published', failed: 'Failed', cancelled: 'Cancelled' } as const)[job.status]);
+  };
+  const formatDate = (value: string) => new Intl.DateTimeFormat(language === 'tr' ? 'tr-TR' : 'en-US', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
+  const relativeTime = (job: MetaPublishJob) => {
+    const diff = Date.parse(job.scheduled_at) - now;
+    if (job.status === 'completed') return t('Planned for {time}').replace('{time}', formatDate(job.scheduled_at));
+    if (job.status === 'scheduled' && diff <= 0) return t('Waiting {time}').replace('{time}', formatDate(job.scheduled_at));
+    if (job.status !== 'scheduled' && job.status !== 'processing') return formatDate(job.scheduled_at);
+    const minutes = Math.max(1, Math.ceil(Math.abs(diff) / 60_000));
+    if (minutes < 60) return diff >= 0 ? t('In {count} min').replace('{count}', String(minutes)) : t('{count} min late').replace('{count}', String(minutes));
+    const hours = Math.floor(minutes / 60);
+    if (hours < 48) return diff >= 0 ? t('In {count} hr').replace('{count}', String(hours)) : t('{count} hr late').replace('{count}', String(hours));
+    return formatDate(job.scheduled_at);
+  };
+
+  const tabs: Array<{ id: JobFilter; label: string; count: number }> = [
+    { id: 'all', label: t('All'), count: counts.all }, { id: 'scheduled', label: t('Scheduled'), count: counts.scheduled },
+    { id: 'processing', label: t('Publishing now'), count: counts.processing }, { id: 'completed', label: t('Published'), count: counts.completed },
+    { id: 'failed', label: t('Failed'), count: counts.failed }, { id: 'cancelled', label: t('Cancelled'), count: counts.cancelled },
+  ];
+
+  return createPortal(<div role="presentation" onMouseDown={event => { if (event.target === event.currentTarget && !busyId) onClose(); }} className="fixed inset-0 z-[300] flex items-center justify-center bg-black/80 p-3 backdrop-blur-sm sm:p-6">
+    <section role="dialog" aria-modal="true" aria-labelledby="publish-dashboard-title" className="flex max-h-[94dvh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#101720] text-white shadow-2xl">
+      <header className="flex items-center justify-between gap-4 border-b border-white/[0.08] px-5 py-4 sm:px-6"><div className="flex min-w-0 items-center gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-fuchsia-500/10 text-fuchsia-300"><Send size={18} /></span><div className="min-w-0"><h2 id="publish-dashboard-title" className="truncate text-base font-semibold">{t('Instagram publishing manager')}</h2><p className="mt-1 text-[11px] text-gray-400">{t('Manage scheduled posts, delivery status and published content.')}</p></div></div><div className="flex shrink-0 items-center gap-2"><button type="button" onClick={() => { setLoading(true); void refresh(); }} disabled={loading} aria-label={t('Refresh')} title={t('Refresh')} className="rounded-lg border border-white/10 p-2 text-gray-300 hover:bg-white/5 disabled:opacity-50">{loading ? <LoaderCircle size={16} className="animate-spin" /> : <RefreshCw size={16} />}</button><button type="button" onClick={onClose} aria-label={t('Close')} className="rounded-lg p-2 text-gray-400 hover:bg-white/5"><X size={18} /></button></div></header>
+      <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+          <SummaryCard icon={<CalendarClock size={17} />} label={t('Scheduled')} value={counts.scheduled} tone="violet" />
+          <SummaryCard icon={<Activity size={17} />} label={t('Publishing now')} value={counts.processing} tone="sky" />
+          <SummaryCard icon={<CheckCircle2 size={17} />} label={t('Published')} value={counts.completed} tone="emerald" />
+          <SummaryCard icon={<AlertTriangle size={17} />} label={t('Failed')} value={counts.failed} tone="rose" />
+          <SummaryCard icon={<BarChart3 size={17} />} label={t('Delivery success rate')} value={successRate === null ? '—' : `${successRate}%`} tone="amber" />
+        </div>
+        <div className="mt-5 flex flex-wrap items-center gap-2 border-b border-white/[0.08] pb-3">{tabs.map(tab => <button key={tab.id} type="button" onClick={() => { setFilter(tab.id); setVisibleCount(20); }} aria-pressed={filter === tab.id} className={`rounded-lg border px-3 py-2 text-xs transition ${filter === tab.id ? 'border-violet-400/40 bg-violet-500/15 text-violet-100' : 'border-white/[0.08] text-gray-400 hover:bg-white/[0.04]'}`}>{tab.label}<span className="ml-1.5 text-[10px] opacity-70">{tab.count}</span></button>)}</div>
+        <label className="relative mt-4 block"><span className="sr-only">{t('Search posts')}</span><Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" /><input value={query} onChange={event => { setQuery(event.target.value); setVisibleCount(20); }} onKeyDown={event => { if (event.key === 'Enter') event.preventDefault(); }} placeholder={t('Search by account, caption, format or post ID')} className="w-full rounded-xl border border-white/10 bg-[#0b1018] py-2.5 pl-10 pr-3 text-sm outline-none placeholder:text-gray-500 focus:border-violet-400/50" /></label>
+        <div className="mb-3 mt-3 flex items-center justify-between gap-2 text-[10px] text-gray-500"><span>{t('Showing {shown} of {total} loaded records').replace('{shown}', String(Math.min(visibleCount, filteredJobs.length))).replace('{total}', String(filteredJobs.length))}</span><span className="inline-flex items-center gap-1"><Clock3 size={12} />{t('Live status refreshes every 30 seconds')}</span></div>
+        {error && <p role="alert" className="mb-3 rounded-xl border border-rose-400/20 bg-rose-400/5 px-3 py-2 text-xs text-rose-200">{error}</p>}
+        {loading && !jobs.length ? <div role="status" className="grid min-h-52 place-items-center text-sm text-gray-400"><span className="flex items-center gap-2"><LoaderCircle size={16} className="animate-spin" />{t('Loading publishing history…')}</span></div> : !filteredJobs.length ? <div className="grid min-h-52 place-items-center rounded-xl border border-dashed border-white/10 px-4 text-center text-sm text-gray-500">{query || filter !== 'all' ? t('No posts match these filters.') : t('No Instagram posts or schedules yet.')}</div> : <div className="space-y-3">{filteredJobs.slice(0, visibleCount).map(job => {
+          const overdue = job.status === 'scheduled' && Date.parse(job.scheduled_at) <= now;
+          const statusTone = job.status === 'completed' ? 'emerald' : job.status === 'failed' || overdue ? 'rose' : job.status === 'processing' ? 'sky' : job.status === 'cancelled' ? 'gray' : 'violet';
+          return <article key={job.id} className="flex flex-col gap-3 rounded-2xl border border-white/[0.08] bg-white/[0.02] p-3 sm:flex-row sm:items-start sm:gap-4 sm:p-4">
+            <PublishMediaPreview id={job.generation_id} mediaType={job.media_type} images={images} />
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2"><span className="text-sm font-semibold text-gray-100">@{job.username}</span><span className="rounded-md border border-white/10 px-1.5 py-0.5 text-[10px] text-gray-400">{t(job.media_type === 'POST' ? 'Image post' : job.media_type === 'REEL' ? 'Reel' : 'Story')}</span><span className="rounded-md border border-white/10 px-1.5 py-0.5 text-[10px] text-gray-400">{job.source === 'automatic' ? t('Automatic') : t('Manual')}</span><span className={`rounded-full border px-2 py-0.5 text-[10px] ${statusTone === 'emerald' ? 'border-emerald-400/20 bg-emerald-400/10 text-emerald-200' : statusTone === 'rose' ? 'border-rose-400/20 bg-rose-400/10 text-rose-200' : statusTone === 'sky' ? 'border-sky-400/20 bg-sky-400/10 text-sky-200' : statusTone === 'gray' ? 'border-white/10 bg-white/[0.04] text-gray-400' : 'border-violet-400/20 bg-violet-400/10 text-violet-200'}`}>{statusLabel(job)}</span></div>
+              <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-gray-400"><span>{t('Publish time')}: {formatDate(job.scheduled_at)}</span><span className={overdue ? 'font-medium text-rose-300' : 'text-violet-300'}>{relativeTime(job)}</span><span>{t('Added')}: {formatDate(job.created_at)}</span></div>
+              {job.caption && <p className="mt-2 line-clamp-3 whitespace-pre-wrap break-words text-xs leading-relaxed text-gray-300">{job.caption}</p>}
+              {job.error && <p className={`mt-2 rounded-lg px-2.5 py-2 text-[11px] leading-relaxed ${job.status === 'scheduled' ? 'bg-amber-400/5 text-amber-200' : 'bg-rose-400/5 text-rose-200'}`}>{job.error}</p>}
+              {job.post_id && <p className="mt-2 break-all text-[10px] text-gray-500">{t('Instagram media ID')}: {job.post_id}</p>}
+              <div className="mt-3 flex flex-wrap gap-2">{onOpenMedia && <button type="button" onClick={() => onOpenMedia(job.generation_id)} className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 px-2.5 py-1.5 text-[11px] text-gray-300 hover:bg-white/5"><ImageIcon size={13} />{t('View source in gallery')}</button>}{job.status === 'scheduled' && <button type="button" disabled={busyId !== null} onClick={() => void cancel(job)} className="inline-flex items-center gap-1.5 rounded-lg border border-rose-400/20 px-2.5 py-1.5 text-[11px] text-rose-200 hover:bg-rose-400/10 disabled:opacity-50">{busyId === job.id ? <LoaderCircle size={13} className="animate-spin" /> : <X size={13} />}{t('Cancel schedule')}</button>}{job.status === 'completed' && <a href={`https://www.instagram.com/${job.username}/`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 px-2.5 py-1.5 text-[11px] text-gray-300 hover:bg-white/5"><ExternalLink size={13} />{t('Open Instagram profile')}</a>}</div>
+            </div>
+          </article>;
+        })}</div>}
+        {filteredJobs.length > visibleCount && <button type="button" onClick={() => setVisibleCount(value => value + 20)} className="mx-auto mt-4 block rounded-lg border border-white/10 px-4 py-2 text-xs text-gray-300 hover:bg-white/5">{t('Show more')}</button>}
+        {filteredJobs.length <= visibleCount && cursor && <button type="button" disabled={loadingMore} onClick={() => void loadMore()} className="mx-auto mt-4 flex items-center gap-2 rounded-lg border border-white/10 px-4 py-2 text-xs text-gray-300 disabled:opacity-50">{loadingMore && <LoaderCircle size={13} className="animate-spin" />}{t('Load older records')}</button>}
+        <p className="mt-5 text-[10px] leading-relaxed text-gray-500">{t('This dashboard reports delivery status from Atomic Studio. Reach and engagement metrics require Instagram Insights access.')}</p>
+      </div>
+    </section>
+  </div>, document.body);
+}
+
+function SummaryCard({ icon, label, value, tone }: { icon: React.ReactNode; label: string; value: string | number; tone: 'violet' | 'sky' | 'emerald' | 'rose' | 'amber' }) {
+  const toneClass = { violet: 'text-violet-300 bg-violet-400/10', sky: 'text-sky-300 bg-sky-400/10', emerald: 'text-emerald-300 bg-emerald-400/10', rose: 'text-rose-300 bg-rose-400/10', amber: 'text-amber-300 bg-amber-400/10' }[tone];
+  return <div className="rounded-xl border border-white/[0.08] bg-white/[0.02] p-3"><div className="flex items-center gap-2"><span className={`grid h-7 w-7 place-items-center rounded-lg ${toneClass}`}>{icon}</span><span className="text-[10px] leading-tight text-gray-400">{label}</span></div><div className="mt-2 text-xl font-semibold text-white">{value}</div></div>;
+}

@@ -9,23 +9,22 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const user = await requireUser(req, res); if (!user) return;
   const db = createServiceRoleClient(); if (!db) return res.status(503).json({ error: 'Publishing storage is unavailable.' });
   if (req.method === 'GET') {
-    const before = typeof req.query?.before === 'string' ? req.query.before : null;
+    const before = typeof req.query?.beforeCreatedAt === 'string' ? req.query.beforeCreatedAt : null;
     const beforeId = typeof req.query?.beforeId === 'string' ? req.query.beforeId : null;
     if ((before === null) !== (beforeId === null) || before !== null && (!Number.isFinite(Date.parse(before)) || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(beforeId || ''))) {
-      return res.status(400).json({ error: 'Invalid publishing queue cursor.' });
+      return res.status(400).json({ error: 'Invalid publishing history cursor.' });
     }
-    const { data, error } = await db.rpc('list_meta_publish_jobs_page', {
+    const { data, error } = await db.rpc('list_meta_publish_jobs_history_page', {
       p_user_id: user.id,
-      // Preserve database timestamp precision: converting through JS Date would
-      // truncate PostgreSQL microseconds and could repeat rows at page boundaries.
-      p_before_scheduled_at: before,
+      // Preserve database timestamp precision so a record is never repeated at page boundaries.
+      p_before_created_at: before,
       p_before_id: beforeId,
       p_limit: 100,
     });
-    if (error) return res.status(503).json({ error: 'Publishing schedule could not be loaded.' });
+    if (error) return res.status(503).json({ error: 'Publishing history could not be loaded.' });
     const jobs = data || [];
     const last = jobs.at(-1);
-    const nextCursor = jobs.length === 100 && last ? { scheduledAt: last.scheduled_at, id: last.id } : null;
+    const nextCursor = jobs.length === 100 && last ? { createdAt: last.created_at, id: last.id } : null;
     return res.status(200).json({ jobs, nextCursor });
   }
   let body: any;

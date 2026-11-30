@@ -1889,7 +1889,7 @@ export const AuthorizedWorkspace: React.FC<{
   return (
     <div className="relative h-screen w-full bg-[#0d1117] text-white font-sans selection:bg-violet-500/30 flex flex-col overflow-hidden">
 
-      <WorkspaceBar profile={userProfile} onOpenAdmin={() => { setHasOpenedAdminPanel(true); setIsAdminPanelOpen(true); }} onSignOut={handleSignOut} />
+      <WorkspaceBar profile={userProfile} onOpenAdmin={() => { setHasOpenedAdminPanel(true); setIsAdminPanelOpen(true); }} onSignOut={handleSignOut} onOpenMedia={id => { setCurrentFolderId(null); setSelectedImageId(id); }} images={generatedMedia} />
       {/* Admin Panel */}
       {!isLocalWorkspace() && userProfile?.role === 'admin' && hasOpenedAdminPanel && <React.Suspense fallback={isAdminPanelOpen ? <div role="status" className="fixed inset-0 z-[150] grid place-items-center bg-black/70 text-sm text-gray-300">{__bsT("Loading admin panel…")}</div> : null}><AdminPanel
         isOpen={isAdminPanelOpen}

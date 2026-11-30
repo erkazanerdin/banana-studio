@@ -61,6 +61,7 @@ Use an empty project reserved for this application. The baseline creates tables 
 27. Run [`20261128230000_campaign_drafts.sql`](../../supabase/migrations/20261128230000_campaign_drafts.sql) to save, reopen and approve content campaign drafts.
 28. Run [`20261130110000_meta_instagram_post_drafts.sql`](../../supabase/migrations/20261130110000_meta_instagram_post_drafts.sql) to save Instagram post drafts to the user's private account and reopen them across devices.
 29. Run [`20261130160000_harden_meta_instagram_post_drafts_rpc.sql`](../../supabase/migrations/20261130160000_harden_meta_instagram_post_drafts_rpc.sql) to make Instagram draft RPC access compatible with service-role API key formats.
+30. Run [`20261130170000_meta_publish_recent_history.sql`](../../supabase/migrations/20261130170000_meta_publish_recent_history.sql) so the publishing manager pages newest jobs first and can load older history safely.
 
 **Alternative: apply migrations with the Supabase CLI.** From the repository root, sign in, link the new empty project, and preview the migration list first:
 
