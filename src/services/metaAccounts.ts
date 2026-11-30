@@ -1,6 +1,8 @@
 import { supabase } from './authService';
 
 export interface MetaInstagramAccount { id: string; instagram_user_id: string; username: string; account_type: string; token_expires_at: string; permissions: string[]; }
+export type MetaConnectProvider = 'instagram_login' | 'facebook_login';
+export interface MetaConnectOptions { instagram_login: boolean; facebook_login: boolean; }
 export interface MetaPublishJob { id: string; account_id: string; username: string; generation_id: string; media_type: 'POST'|'REEL'|'STORY'; caption: string; scheduled_at: string; status: 'scheduled'|'processing'|'completed'|'failed'|'cancelled'; source: 'manual'|'automatic'; post_id?: string | null; error?: string | null; created_at: string; }
 export interface MetaPublishJobsCursor { createdAt: string; id: string; }
 export interface MetaPublishJobsPage { jobs: MetaPublishJob[]; nextCursor: MetaPublishJobsCursor | null; }
@@ -16,7 +18,8 @@ const request = async (path: string, init?: RequestInit) => {
   return payload;
 };
 export const listMetaAccounts = async (): Promise<MetaInstagramAccount[]> => (await request('/api/meta/accounts')).accounts;
-export const startMetaConnect = async (): Promise<string> => (await request('/api/meta/connect')).url;
+export const getMetaConnectOptions = async (): Promise<MetaConnectOptions> => (await request('/api/meta/connect?provider=options')).providers;
+export const startMetaConnect = async (provider: MetaConnectProvider): Promise<string> => (await request(`/api/meta/connect?provider=${provider}`)).url;
 export const disconnectMetaAccount = async (id: string): Promise<void> => { await request('/api/meta/accounts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'disconnect', id }) }); };
 export const listMetaPublishJobs = async (cursor?: MetaPublishJobsCursor): Promise<MetaPublishJobsPage> => {
   const query = cursor ? `?beforeCreatedAt=${encodeURIComponent(cursor.createdAt)}&beforeId=${encodeURIComponent(cursor.id)}` : '';

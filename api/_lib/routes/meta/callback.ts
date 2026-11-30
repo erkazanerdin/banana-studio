@@ -135,6 +135,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const redirectUri = process.env.META_INSTAGRAM_REDIRECT_URI?.trim();
   const db = createServiceRoleClient();
   if (!code || !appId || !appSecret || !redirectUri || !db) return redirectWith(res, 'error');
+  const { data: profile, error: profileError } = await db.from('profiles').select('role').eq('id', userId).maybeSingle();
+  if (profileError || profile?.role !== 'admin') return redirectWith(res, 'denied');
 
   try {
     const exchangeUrl = graphUrl('oauth/access_token');
