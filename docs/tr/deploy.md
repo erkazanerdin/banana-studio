@@ -59,6 +59,7 @@ Bu uygulamaya ayrılmış boş bir proje kullan. Başlangıç SQL'i sabit adlarl
 25. Hermes şifreli ayar kasasının servis rolü erişimini desteklemek için [`20261128180000_hermes_secret_role_claim_compat.sql`](../../supabase/migrations/20261128180000_hermes_secret_role_claim_compat.sql) migration'ını çalıştır.
 26. Hermes'i metin modeli sağlayıcısı olarak kullanmak için [`20261128190000_hermes_text_model.sql`](../../supabase/migrations/20261128190000_hermes_text_model.sql) migration'ını çalıştır.
 27. İçerik kampanyası taslaklarını kaydetmek, yeniden açmak ve onaylamak için [`20261128230000_campaign_drafts.sql`](../../supabase/migrations/20261128230000_campaign_drafts.sql) migration'ını çalıştır.
+28. Instagram gönderi taslaklarını hesaba özel kaydedip cihazlar arasında yeniden açmak için [`20261130110000_meta_instagram_post_drafts.sql`](../../supabase/migrations/20261130110000_meta_instagram_post_drafts.sql) migration'ını çalıştır.
 
 **Alternatif: Supabase CLI ile migration'ları uygula.** Repo kökünde CLI oturumunu aç, yeni boş projeye bağlan ve uygulanacak listeyi önce ön izle:
 

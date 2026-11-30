@@ -59,6 +59,7 @@ Use an empty project reserved for this application. The baseline creates tables 
 25. Run [`20261128180000_hermes_secret_role_claim_compat.sql`](../../supabase/migrations/20261128180000_hermes_secret_role_claim_compat.sql) to grant the service role access to the encrypted Hermes settings vault.
 26. Run [`20261128190000_hermes_text_model.sql`](../../supabase/migrations/20261128190000_hermes_text_model.sql) to use Hermes as a text model provider.
 27. Run [`20261128230000_campaign_drafts.sql`](../../supabase/migrations/20261128230000_campaign_drafts.sql) to save, reopen and approve content campaign drafts.
+28. Run [`20261130110000_meta_instagram_post_drafts.sql`](../../supabase/migrations/20261130110000_meta_instagram_post_drafts.sql) to save Instagram post drafts to the user's private account and reopen them across devices.
 
 **Alternative: apply migrations with the Supabase CLI.** From the repository root, sign in, link the new empty project, and preview the migration list first:
 

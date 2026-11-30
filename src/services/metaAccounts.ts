@@ -4,6 +4,7 @@ export interface MetaInstagramAccount { id: string; instagram_user_id: string; u
 export interface MetaPublishJob { id: string; account_id: string; username: string; generation_id: string; media_type: 'POST'|'REEL'|'STORY'; caption: string; scheduled_at: string; status: 'scheduled'|'processing'|'completed'|'failed'|'cancelled'; source: 'manual'|'automatic'; post_id?: string | null; error?: string | null; created_at: string; }
 export interface MetaPublishJobsCursor { scheduledAt: string; id: string; }
 export interface MetaPublishJobsPage { jobs: MetaPublishJob[]; nextCursor: MetaPublishJobsCursor | null; }
+export interface MetaInstagramPostDraft { id: string; generation_id: string; title: string; payload: Record<string, unknown>; updated_at: string; }
 export interface MetaPublishAutomation { account_id: string; enabled: boolean; image_media_type: 'POST'|'STORY'|null; video_media_type: 'REEL'|'STORY'|null; delay_minutes: number; caption_template: string; }
 const request = async (path: string, init?: RequestInit) => {
   const { data } = await supabase.auth.getSession();
@@ -23,6 +24,9 @@ export const listMetaPublishJobs = async (cursor?: MetaPublishJobsCursor): Promi
 };
 export const createMetaPublishJobs = async (input: { accountIds: string[]; generationId: string; mediaType: MetaPublishJob['media_type']; caption: string; scheduledAt: string }): Promise<string[]> => (await request('/api/meta/publish-jobs', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input) })).ids;
 export const createMetaPublishJob = async (input: { accountId: string; generationId: string; mediaType: MetaPublishJob['media_type']; caption: string; scheduledAt: string }): Promise<string> => (await request('/api/meta/publish-jobs', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input) })).id;
+export const listMetaInstagramDrafts = async (): Promise<MetaInstagramPostDraft[]> => (await request('/api/meta/publish-drafts')).drafts;
+export const saveMetaInstagramDraft = async (input: { id?: string; generationId: string; title: string; payload: Record<string, unknown> }): Promise<string> => (await request('/api/meta/publish-drafts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input) })).id;
+export const deleteMetaInstagramDraft = async (id: string): Promise<void> => { await request('/api/meta/publish-drafts', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) }); };
 export const cancelMetaPublishJob = async (id: string): Promise<void> => { await request('/api/meta/publish-jobs', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'cancel', id }) }); };
 export const getMetaPublishAutomation = async (): Promise<MetaPublishAutomation[]> => (await request('/api/meta/automation')).settings;
 export const saveMetaPublishAutomation = async (settings: MetaPublishAutomation[]): Promise<MetaPublishAutomation[]> => (await request('/api/meta/automation', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ settings }) })).settings;
