@@ -19,7 +19,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   applyCors(res);
   res.setHeader('Cache-Control', 'private, no-store');
   if (req.method === 'OPTIONS') return res.status(200).end();
-  if (!['GET', 'POST'].includes(req.method || '')) return res.status(405).json({ error: 'Method not allowed' });
+  if (!['GET', 'POST', 'DELETE'].includes(req.method || '')) return res.status(405).json({ error: 'Method not allowed' });
   const user = await requireUser(req, res);
   if (!user) return;
   const db = createServiceRoleClient();
@@ -34,6 +34,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   let body: any;
   try { body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body; }
   catch { return res.status(400).json({ error: 'Invalid JSON body.' }); }
+  if (req.method === 'DELETE') {
+    const { id } = body || {};
+    if (typeof id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) return res.status(400).json({ error: 'Invalid campaign draft.' });
+    const { data, error } = await db.from('campaign_drafts').delete().eq('id', id).eq('user_id', user.id).select('id').maybeSingle();
+    if (error) return res.status(503).json({ error: 'Campaign draft could not be deleted.' });
+    if (!data) return res.status(404).json({ error: 'Campaign draft was not found.' });
+    return res.status(200).json({ ok: true });
+  }
   const { id, title, status, brief, platform, audience, voice, dayCount, plan } = body || {};
   if (typeof id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)
     || typeof title !== 'string' || !title.trim() || title.length > 180

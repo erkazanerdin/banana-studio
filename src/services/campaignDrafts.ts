@@ -55,3 +55,11 @@ export const saveCampaignDraft = async (storageKey: string, draft: Omit<Campaign
   }
   return (await cloudRequest({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(next) })).draft as CampaignDraft;
 };
+
+export const deleteCampaignDraft = async (storageKey: string, id: string): Promise<void> => {
+  if (isLocalWorkspace()) {
+    setLocalDrafts(storageKey, getLocalDrafts(storageKey).filter(draft => draft.id !== id));
+    return;
+  }
+  await cloudRequest({ method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) });
+};

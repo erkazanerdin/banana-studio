@@ -1,9 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { BadgeCheck, Bookmark, CalendarDays, Check, Clipboard, Heart, Image as ImageIcon, Instagram, Loader2, MessageCircle, RefreshCw, Save, Search, Send, Sparkles, X } from 'lucide-react';
+import { BadgeCheck, Bookmark, CalendarDays, Check, Clipboard, Heart, Image as ImageIcon, Instagram, Loader2, MessageCircle, RefreshCw, Save, Search, Send, Sparkles, Trash2, X } from 'lucide-react';
 import { useLocale } from '../i18n/LocaleProvider';
 import { createCampaignPlan, regenerateCampaignDay, regenerateCampaignField, type CampaignDay, type CampaignDraftStatus, type CampaignFormat, type CampaignPlan, type CampaignPreviewMedia, type CampaignRewriteField } from '../services/campaignPlanner';
-import { listCampaignDrafts, saveCampaignDraft, type CampaignDraft } from '../services/campaignDrafts';
+import { deleteCampaignDraft, listCampaignDrafts, saveCampaignDraft, type CampaignDraft } from '../services/campaignDrafts';
 
 const STORAGE_PREFIX = 'banana-studio-campaign-draft:';
 const FORMATS: CampaignFormat[] = ['text', 'image', 'carousel', 'story', 'reel'];
@@ -19,6 +19,7 @@ export function CampaignPlannerDialog({ open, onClose, onUseVisualPrompt, storag
   const [voice, setVoice] = useState('');
   const [dayCount, setDayCount] = useState(7);
   const [plan, setPlan] = useState<CampaignPlan | null>(null);
+  const [campaignTitle, setCampaignTitle] = useState('');
   const [selectedDay, setSelectedDay] = useState(0);
   const [isGenerating, setIsGenerating] = useState(false);
   const [error, setError] = useState('');
@@ -32,6 +33,7 @@ export function CampaignPlannerDialog({ open, onClose, onUseVisualPrompt, storag
   const [draftStatus, setDraftStatus] = useState<CampaignDraftStatus>('draft');
   const [isLoadingDrafts, setIsLoadingDrafts] = useState(false);
   const [isSavingDraft, setIsSavingDraft] = useState(false);
+  const [deletingDraftId, setDeletingDraftId] = useState('');
   const [rewriting, setRewriting] = useState<string | null>(null);
   const storageId = useMemo(() => `${STORAGE_PREFIX}${storageKey}`, [storageKey]);
 
@@ -102,7 +104,7 @@ export function CampaignPlannerDialog({ open, onClose, onUseVisualPrompt, storag
   const generate = async () => {
     if (!brief.trim() || isGenerating) return;
     setIsGenerating(true); setError('');
-    try { const result = await createCampaignPlan({ brief, platform, audience, voice, days: dayCount, language }); setPlan(result); setSelectedDay(0); setSavedDraftId(''); setDraftStatus('draft'); }
+    try { const result = await createCampaignPlan({ brief, platform, audience, voice, days: dayCount, language }); setPlan(result); setCampaignTitle(result.title); setSelectedDay(0); setSavedDraftId(''); setDraftStatus('draft'); }
     catch (cause) { setError(cause instanceof Error ? cause.message : t('Could not create the campaign plan.')); }
     finally { setIsGenerating(false); }
   };
@@ -110,20 +112,32 @@ export function CampaignPlannerDialog({ open, onClose, onUseVisualPrompt, storag
     const draft = savedDrafts.find(item => item.id === id);
     if (!draft) return;
     setBrief(draft.brief); setPlatform(draft.platform); setAudience(draft.audience); setVoice(draft.voice); setDayCount(draft.dayCount);
-    setPlan(draft.plan); setSelectedDay(0); setSavedDraftId(draft.id); setDraftStatus(draft.status); setError('');
+    setPlan(draft.plan); setCampaignTitle(draft.title); setSelectedDay(0); setSavedDraftId(draft.id); setDraftStatus(draft.status); setError('');
   };
-  const persistDraft = async (status: CampaignDraftStatus) => {
+  const persistDraft = async (status: CampaignDraftStatus, asCopy = false) => {
     if (!plan || isSavingDraft) return;
     setIsSavingDraft(true); setError('');
     try {
+      const title = campaignTitle.trim() || plan.title || brief.slice(0, 180);
+      const savedTitle = asCopy ? `${title.slice(0, 172)} — ${t('Copy')}` : title;
       const draft = await saveCampaignDraft(storageKey, {
-        id: savedDraftId || crypto.randomUUID(), title: plan.title || brief.slice(0, 180), status,
+        id: asCopy || !savedDraftId ? crypto.randomUUID() : savedDraftId, title: savedTitle.slice(0, 180), status,
         brief, platform, audience, voice, dayCount, plan,
       });
-      setSavedDraftId(draft.id); setDraftStatus(status);
+      setSavedDraftId(draft.id); setCampaignTitle(draft.title); setDraftStatus(status);
       setSavedDrafts(current => [draft, ...current.filter(item => item.id !== draft.id)].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)));
     } catch (cause) { setError(cause instanceof Error ? cause.message : t('Campaign draft could not be saved.')); }
     finally { setIsSavingDraft(false); }
+  };
+  const removeSavedDraft = async (id: string) => {
+    if (!window.confirm(t('Delete this saved campaign?'))) return;
+    setDeletingDraftId(id); setError('');
+    try {
+      await deleteCampaignDraft(storageKey, id);
+      setSavedDrafts(current => current.filter(item => item.id !== id));
+      if (savedDraftId === id) { setSavedDraftId(''); setCampaignTitle(''); setDraftStatus('draft'); }
+    } catch (cause) { const message = cause instanceof Error ? cause.message : ''; setError(!message || message === 'Campaign draft could not be deleted.' ? t('Campaign draft could not be deleted.') : message); }
+    finally { setDeletingDraftId(''); }
   };
   const rewriteField = async (field: CampaignRewriteField) => {
     if (!plan || !selected || rewriting) return;
@@ -171,13 +185,14 @@ export function CampaignPlannerDialog({ open, onClose, onUseVisualPrompt, storag
           <p className="text-[11px] leading-relaxed text-gray-500">{t('The plan is a draft. Nothing is published or scheduled automatically.')}</p>
         </aside>
         <main className="min-h-[360px] p-4 lg:overflow-y-auto lg:p-6">
-          <div className="mb-4 flex items-center gap-2">
+            <div className="mb-4 flex items-center gap-2">
             <label className="min-w-0 flex-1 text-[11px] text-gray-400">{t('Saved campaigns')}<input readOnly value={savedDrafts.find(draft => draft.id === savedDraftId)?.title || ''} placeholder={isLoadingDrafts ? t('Loading saved campaigns…') : t('Choose a saved campaign')} className={`${fieldClass} mt-1.5 !py-2 text-xs`} /></label>
             <button type="button" onClick={() => { setSavedDraftSearch(''); setIsSavedCampaignPickerOpen(true); }} aria-label={t('Search saved campaigns')} title={t('Search saved campaigns')} className="mt-5 inline-flex h-10 w-11 shrink-0 items-center justify-center rounded-xl border border-violet-400/30 bg-violet-500/10 text-violet-200 transition hover:bg-violet-500/20"><Search className="h-4 w-4" /></button>
           </div>
+          {plan && <label className="mb-5 block text-[11px] text-gray-400">{t('Campaign description (optional)')}<input value={campaignTitle} onChange={event => setCampaignTitle(event.target.value)} maxLength={180} placeholder={plan.title} className={`${fieldClass} mt-1.5 !py-2 text-xs`} /></label>}
           {!plan && <div className="grid h-full min-h-[330px] place-items-center rounded-2xl border border-dashed border-white/10 bg-white/[0.015] p-8 text-center"><div className="max-w-md"><CalendarDays className="mx-auto h-10 w-10 text-violet-300/70" /><h3 className="mt-4 text-lg font-semibold text-white">{t('A week of content, from one brief')}</h3><p className="mt-2 text-sm leading-relaxed text-gray-400">{t('The planner proposes varied daily formats, post goals, editable captions, hashtags and visual prompts. Review every day before using it.')}</p></div></div>}
           {plan && selected && <>
-            <div className="mb-5 flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs font-medium uppercase tracking-wider text-violet-300">{t('Draft campaign')}</p><h3 className="mt-1 text-xl font-semibold text-white">{plan.title}</h3><p className="mt-1 text-xs text-gray-400">{t('Audience')}: {plan.audience}</p><span className={`mt-2 inline-flex items-center gap-1 rounded-full border px-2 py-1 text-[10px] ${draftStatus === 'ready' ? 'border-emerald-400/20 bg-emerald-400/5 text-emerald-200' : 'border-white/10 text-gray-400'}`}>{draftStatus === 'ready' ? <BadgeCheck className="h-3 w-3" /> : <Save className="h-3 w-3" />}{t(draftStatus === 'ready' ? 'Ready to publish' : 'Draft')}</span></div><div className="flex flex-wrap items-center gap-2"><span className="rounded-full border border-white/10 px-3 py-1 text-xs text-gray-300">{plan.days.length} {t('days')} · {platform}</span><button type="button" onClick={() => void persistDraft('draft')} disabled={isSavingDraft || !!rewriting} className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 px-3 py-2 text-xs font-medium text-gray-200 hover:bg-white/5 disabled:opacity-50">{isSavingDraft && draftStatus === 'draft' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}{t('Save as draft')}</button><button type="button" onClick={() => void persistDraft('ready')} disabled={isSavingDraft || !!rewriting} className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600/90 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50">{isSavingDraft && draftStatus !== 'ready' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <BadgeCheck className="h-3.5 w-3.5" />}{t('Approve as ready')}</button></div></div>
+            <div className="mb-5 flex flex-wrap items-start justify-between gap-3"><div className="min-w-0 flex-1"><p className="text-xs font-medium uppercase tracking-wider text-violet-300">{t('Draft campaign')}</p><h3 className="mt-1 text-xl font-semibold text-white">{plan.title}</h3><p className="mt-1 text-xs text-gray-400">{t('Audience')}: {plan.audience}</p><span className={`mt-2 inline-flex items-center gap-1 rounded-full border px-2 py-1 text-[10px] ${draftStatus === 'ready' ? 'border-emerald-400/20 bg-emerald-400/5 text-emerald-200' : 'border-white/10 text-gray-400'}`}>{draftStatus === 'ready' ? <BadgeCheck className="h-3 w-3" /> : <Save className="h-3 w-3" />}{t(draftStatus === 'ready' ? 'Ready to publish' : 'Draft')}</span></div><div className="flex flex-wrap items-center gap-2"><span className="rounded-full border border-white/10 px-3 py-1 text-xs text-gray-300">{plan.days.length} {t('days')} · {platform}</span><button type="button" onClick={() => void persistDraft('draft')} disabled={isSavingDraft || !!rewriting} className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 px-3 py-2 text-xs font-medium text-gray-200 hover:bg-white/5 disabled:opacity-50">{isSavingDraft && draftStatus === 'draft' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}{t('Save as draft')}</button><button type="button" onClick={() => void persistDraft('ready')} disabled={isSavingDraft || !!rewriting} className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600/90 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50">{isSavingDraft && draftStatus !== 'ready' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <BadgeCheck className="h-3.5 w-3.5" />}{t('Approve as ready')}</button><button type="button" onClick={() => void persistDraft(draftStatus, true)} disabled={isSavingDraft || !!rewriting} title={t('Save as a copy')} className="inline-flex items-center gap-1.5 rounded-lg border border-violet-400/30 px-3 py-2 text-xs text-violet-200 hover:bg-violet-500/10 disabled:opacity-50"><Bookmark className="h-3.5 w-3.5" />{t('Save as a copy')}</button></div></div>
             {error && <p role="alert" className="mb-4 rounded-lg border border-rose-400/20 bg-rose-400/5 px-3 py-2 text-xs text-rose-200">{error}</p>}
             <div className="mb-5 flex gap-2 overflow-x-auto pb-2">{plan.days.map((day, index) => <button key={day.day} onClick={() => { setSelectedDay(index); setCopied(false); }} aria-pressed={selectedDay === index} className={`min-w-24 rounded-xl border px-3 py-2 text-left transition ${selectedDay === index ? 'border-violet-400/50 bg-violet-500/15' : 'border-white/[0.08] bg-[#0b1018] hover:border-white/20'}`}><span className="block text-[10px] uppercase tracking-wide text-gray-500">{t('Day')} {day.day}{day.previewMediaId ? __bsT(" · ✓") : __bsT("")}</span><span className="mt-1 block max-w-32 truncate text-xs font-medium text-gray-200">{day.theme}</span></button>)}</div>
             <div className="mb-4 flex justify-end"><button type="button" onClick={() => void rewriteDay()} disabled={!!rewriting || isGenerating} className="inline-flex items-center gap-2 rounded-lg border border-violet-400/25 bg-violet-500/10 px-3 py-2 text-xs font-medium text-violet-100 hover:bg-violet-500/20 disabled:opacity-50">{rewriting === 'day' ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}{t('Regenerate this day')}</button></div>
@@ -226,7 +241,7 @@ export function CampaignPlannerDialog({ open, onClose, onUseVisualPrompt, storag
       <header className="flex items-center justify-between border-b border-white/[0.08] px-5 py-4"><div><h2 id="saved-campaigns-title" className="text-sm font-semibold text-white">{t('Saved campaigns')}</h2><p className="mt-1 text-[11px] text-gray-500">{isLoadingDrafts ? t('Loading saved campaigns…') : `${savedDrafts.length} ${t('saved campaigns count')}`}</p></div><button type="button" onClick={() => setIsSavedCampaignPickerOpen(false)} aria-label={t('Close')} className="rounded-lg p-2 text-gray-400 hover:bg-white/5 hover:text-white"><X className="h-4 w-4" /></button></header>
       <div className="border-b border-white/[0.08] p-4"><label className="relative block"><span className="sr-only">{t('Search saved campaigns')}</span><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500" /><input autoFocus value={savedDraftSearch} onChange={event => setSavedDraftSearch(event.target.value)} placeholder={t('Search saved campaigns')} className={`${fieldClass} !py-2.5 !pl-10`} /></label></div>
       <div className="min-h-0 flex-1 overflow-y-auto p-4">
-        {isLoadingDrafts ? <div role="status" className="rounded-xl border border-dashed border-white/10 px-3 py-8 text-center text-xs text-gray-500">{t('Loading saved campaigns…')}</div> : !savedDrafts.length ? <div className="rounded-xl border border-dashed border-white/10 px-3 py-8 text-center text-xs text-gray-500">{t('No saved campaigns yet')}</div> : !filteredDrafts.length ? <div className="rounded-xl border border-dashed border-white/10 px-3 py-8 text-center text-xs text-gray-500">{t('No matching campaigns')}</div> : <div className="grid gap-2 sm:grid-cols-2">{filteredDrafts.map(draft => <button key={draft.id} type="button" onClick={() => { openSavedDraft(draft.id); setIsSavedCampaignPickerOpen(false); }} disabled={isSavingDraft || !!rewriting} aria-current={savedDraftId === draft.id ? 'true' : undefined} className={`rounded-xl border px-4 py-3 text-left transition disabled:opacity-50 ${savedDraftId === draft.id ? 'border-violet-400/40 bg-violet-500/10' : 'border-white/[0.08] bg-white/[0.02] hover:border-white/20 hover:bg-white/[0.05]'}`}><span className="flex items-start justify-between gap-2"><span className="line-clamp-2 text-sm font-semibold leading-relaxed text-gray-100">{draft.title}</span><span className={`shrink-0 rounded-full px-2 py-0.5 text-[9px] ${draft.status === 'ready' ? 'bg-emerald-400/10 text-emerald-200' : 'bg-white/[0.07] text-gray-400'}`}>{t(draft.status === 'ready' ? 'Ready to publish' : 'Draft')}</span></span><span className="mt-2 block text-[10px] text-gray-500">{draft.dayCount} {t('days')} · {t('Updated')} {new Date(draft.updatedAt).toLocaleDateString(language === 'tr' ? 'tr-TR' : 'en-US')}</span><span className="mt-2 line-clamp-1 block text-[10px] text-gray-500">{draft.brief}</span></button>)}</div>}
+        {isLoadingDrafts ? <div role="status" className="rounded-xl border border-dashed border-white/10 px-3 py-8 text-center text-xs text-gray-500">{t('Loading saved campaigns…')}</div> : !savedDrafts.length ? <div className="rounded-xl border border-dashed border-white/10 px-3 py-8 text-center text-xs text-gray-500">{t('No saved campaigns yet')}</div> : !filteredDrafts.length ? <div className="rounded-xl border border-dashed border-white/10 px-3 py-8 text-center text-xs text-gray-500">{t('No matching campaigns')}</div> : <div className="grid gap-2 sm:grid-cols-2">{filteredDrafts.map(draft => <div key={draft.id} className={`rounded-xl border p-3 transition ${savedDraftId === draft.id ? 'border-violet-400/40 bg-violet-500/10' : 'border-white/[0.08] bg-white/[0.02]'}`}><div className="flex items-start gap-2"><button type="button" onClick={() => { openSavedDraft(draft.id); setIsSavedCampaignPickerOpen(false); }} disabled={isSavingDraft || !!rewriting || !!deletingDraftId} aria-current={savedDraftId === draft.id ? 'true' : undefined} className="min-w-0 flex-1 text-left disabled:opacity-50"><span className="flex items-start justify-between gap-2"><span className="line-clamp-2 text-sm font-semibold leading-relaxed text-gray-100">{draft.title}</span><span className={`shrink-0 rounded-full px-2 py-0.5 text-[9px] ${draft.status === 'ready' ? 'bg-emerald-400/10 text-emerald-200' : 'bg-white/[0.07] text-gray-400'}`}>{t(draft.status === 'ready' ? 'Ready to publish' : 'Draft')}</span></span><span className="mt-2 block text-[10px] text-gray-500">{draft.dayCount} {t('days')} · {t('Updated')} {new Date(draft.updatedAt).toLocaleDateString(language === 'tr' ? 'tr-TR' : 'en-US')}</span><span className="mt-2 line-clamp-1 block text-[10px] text-gray-500">{draft.brief}</span></button><button type="button" onClick={() => void removeSavedDraft(draft.id)} disabled={!!deletingDraftId} aria-label={`${t('Delete saved campaign')}: ${draft.title}`} title={t('Delete saved campaign')} className="shrink-0 rounded-lg p-2 text-gray-500 hover:bg-rose-500/10 hover:text-rose-300 disabled:opacity-50">{deletingDraftId === draft.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}</button></div></div>)}</div>}
       </div>
     </section>
   </div>}
