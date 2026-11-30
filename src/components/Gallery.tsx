@@ -1,3 +1,4 @@
+
 import { submitOnEnter } from './submitOnEnter';
 import { PROVIDER_LABELS } from '../lib/providers';
 import { videoProviderName, brokenVideoProviderLabel, brokenVideoExpiryText } from '../lib/video/videoProviderName';
@@ -128,21 +129,21 @@ const LazyImage: React.FC<LazyImageProps> = ({ src, thumbSrc, allowOriginalFallb
   const folderImageSource = useGalleryImageSource(src, thumbSrc, allowOriginalFallback);
   const [isLoaded, setIsLoaded] = useState(false);
   const [hasError, setHasError] = useState(false);
-  // Never start a remote original in the gallery grid while a legacy WebP
-  // thumbnail is still being resolved. Those originals can be several MB and
-  // a late thumbnail URL cannot undo an already-started download. Local
-  // object/data URLs are already on-device, so they remain a useful fallback.
-  const localSource = /^(blob:|data:)/i.test(src);
-  const [currentSrc, setCurrentSrc] = useState(thumbSrc || (localSource || allowOriginalFallback ? src : ''));
+  // Prefer the persisted preview; if absent, load the original only for visible cards.
+  
+  
+  
+  
+  const [currentSrc, setCurrentSrc] = useState(thumbSrc || src);
   const imgRef = useRef<HTMLDivElement>(null);
   const observerRef = useRef<IntersectionObserver | null>(null);
   const [isVisible, setIsVisible] = useState(false);
 
   useEffect(() => {
-    setCurrentSrc(thumbSrc || (localSource || allowOriginalFallback ? src : ''));
+    setCurrentSrc(thumbSrc || src);
     setIsLoaded(false);
     setHasError(false);
-  }, [src, thumbSrc, localSource, allowOriginalFallback]);
+  }, [src, thumbSrc]);
 
   useEffect(() => {
     if (!imgRef.current) return;
