@@ -12,7 +12,8 @@ const update = (db: any, id: string, status: 'scheduled'|'failed', error: string
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   res.setHeader('Cache-Control','no-store');
   const expected = process.env.CRON_SECRET ? Buffer.from(`Bearer ${process.env.CRON_SECRET}`) : null;
-  const actual = Buffer.from(typeof req.headers?.authorization === 'string' ? req.headers.authorization : '');
+  const authorization = req.headers?.['x-banana-cron-secret'] || req.headers?.authorization || req.headers?.Authorization;
+  const actual = Buffer.from(typeof authorization === 'string' ? authorization : '');
   if (!expected || actual.length !== expected.length || !timingSafeEqual(actual, expected)) {
     const fingerprint = (value: Buffer) => createHash('sha256').update(value).digest('hex').slice(0, 12);
     console.error('Cron auth mismatch', { route: 'meta-publish-sweep', expectedLength: expected?.length ?? 0, actualLength: actual.length, expectedFingerprint: expected ? fingerprint(expected) : null, actualFingerprint: actual.length ? fingerprint(actual) : null });
