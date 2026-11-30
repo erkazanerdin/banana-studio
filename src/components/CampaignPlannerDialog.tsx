@@ -1,12 +1,15 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { BadgeCheck, Bookmark, CalendarDays, Check, Clipboard, Heart, Image as ImageIcon, Instagram, Loader2, MessageCircle, RefreshCw, Save, Search, Send, Sparkles, Trash2, X } from 'lucide-react';
+import { BadgeCheck, Bookmark, CalendarClock, CalendarDays, Check, Clipboard, Heart, Image as ImageIcon, Instagram, Loader2, MessageCircle, RefreshCw, Save, Search, Send, Sparkles, Trash2, X } from 'lucide-react';
 import { useLocale } from '../i18n/LocaleProvider';
 import { createCampaignPlan, regenerateCampaignDay, regenerateCampaignField, type CampaignDay, type CampaignDraftStatus, type CampaignFormat, type CampaignPlan, type CampaignPreviewMedia, type CampaignRewriteField } from '../services/campaignPlanner';
 import { deleteCampaignDraft, listCampaignDrafts, saveCampaignDraft, type CampaignDraft } from '../services/campaignDrafts';
+import { createMetaPublishCampaignJobs, listMetaAccounts, type MetaInstagramAccount, type MetaPublishJob } from '../services/metaAccounts';
 
 const STORAGE_PREFIX = 'banana-studio-campaign-draft:';
 const FORMATS: CampaignFormat[] = ['text', 'image', 'carousel', 'story', 'reel'];
+const localDateValue = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+const defaultCampaignDate = () => { const date = new Date(); date.setDate(date.getDate() + 1); return localDateValue(date); };
 
 export function CampaignPlannerDialog({ open, onClose, onUseVisualPrompt, storageKey, images, initialDraftId, onInitialDraftOpened }: {
   open: boolean; onClose: () => void; onUseVisualPrompt: (prompt: string) => void; storageKey: string; images: CampaignPreviewMedia[]; initialDraftId?: string; onInitialDraftOpened?: () => void;
@@ -36,6 +39,12 @@ export function CampaignPlannerDialog({ open, onClose, onUseVisualPrompt, storag
   const [isSavingDraft, setIsSavingDraft] = useState(false);
   const [deletingDraftId, setDeletingDraftId] = useState('');
   const [rewriting, setRewriting] = useState<string | null>(null);
+  const [instagramAccounts, setInstagramAccounts] = useState<MetaInstagramAccount[]>([]);
+  const [selectedAccountIds, setSelectedAccountIds] = useState<string[]>([]);
+  const [campaignStartDate, setCampaignStartDate] = useState(defaultCampaignDate);
+  const [campaignPublishTime, setCampaignPublishTime] = useState('10:00');
+  const [isSchedulingCampaign, setIsSchedulingCampaign] = useState(false);
+  const [scheduledCampaignCount, setScheduledCampaignCount] = useState(0);
   const storageId = useMemo(() => `${STORAGE_PREFIX}${storageKey}`, [storageKey]);
 
   useEffect(() => {
@@ -65,6 +74,20 @@ export function CampaignPlannerDialog({ open, onClose, onUseVisualPrompt, storag
     setDraftsLoaded(false);
     void listCampaignDrafts(storageKey).then(setSavedDrafts).catch(cause => setError(cause instanceof Error ? cause.message : t('Saved campaigns could not be loaded.'))).finally(() => { setIsLoadingDrafts(false); setDraftsLoaded(true); });
   }, [open, storageKey, t]);
+
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
+    void listMetaAccounts().then(accounts => {
+      if (!active) return;
+      const available = accounts.filter(account => account.permissions?.includes('instagram_business_content_publish'));
+      setInstagramAccounts(available);
+      setSelectedAccountIds(current => current.filter(id => available.some(account => account.id === id)).length
+        ? current.filter(id => available.some(account => account.id === id))
+        : available.slice(0, 1).map(account => account.id));
+    }).catch(cause => { if (active) setError(cause instanceof Error ? cause.message : t('Instagram accounts could not be loaded.')); });
+    return () => { active = false; };
+  }, [open, t]);
 
   useEffect(() => {
     if (!open || !plan || !images.length) return;
@@ -172,6 +195,38 @@ export function CampaignPlannerDialog({ open, onClose, onUseVisualPrompt, storag
     try { await navigator.clipboard.writeText(text); setCopied(true); window.setTimeout(() => setCopied(false), 1800); }
     catch { setError(t('Clipboard access is unavailable.')); }
   };
+  const scheduleCampaign = async () => {
+    if (!plan || draftStatus !== 'ready' || isSchedulingCampaign) return;
+    const accountIds = selectedAccountIds.filter(id => instagramAccounts.some(account => account.id === id));
+    if (!accountIds.length) { setError(t('Select at least one Instagram account with publishing access.')); return; }
+    const firstPublishAt = new Date(`${campaignStartDate}T${campaignPublishTime}:00`);
+    if (!Number.isFinite(firstPublishAt.getTime()) || firstPublishAt.getTime() < Date.now() + 10 * 60_000) { setError(t('Choose a first publish time at least ten minutes from now.')); return; }
+    const items: Array<{ generationId: string; mediaType: MetaPublishJob['media_type']; caption: string; scheduledAt: string }> = [];
+    for (const [index, day] of plan.days.entries()) {
+      const media = images.find(image => image.id === day.previewMediaId);
+      if (!media) { setSelectedDay(index); setError(t('Select a generated image or video for every day before scheduling.')); return; }
+      let mediaType: MetaPublishJob['media_type'];
+      if (day.format === 'story') mediaType = 'STORY';
+      else if (day.format === 'reel') {
+        if (media.mediaType !== 'video') { setSelectedDay(index); setError(t('Reel days need a generated video.')); return; }
+        mediaType = 'REEL';
+      } else {
+        if (media.mediaType !== 'image') { setSelectedDay(index); setError(t('Feed post days need a generated image.')); return; }
+        mediaType = 'POST';
+      }
+      const scheduledForDay = new Date(firstPublishAt);
+      scheduledForDay.setDate(scheduledForDay.getDate() + index);
+      const caption = mediaType === 'STORY' ? '' : [day.headline, day.caption, day.hashtags.join(' ')].filter(Boolean).join('\n\n').slice(0, 2200);
+      items.push({ generationId: media.id, mediaType, caption, scheduledAt: scheduledForDay.toISOString() });
+    }
+    setIsSchedulingCampaign(true); setError(''); setScheduledCampaignCount(0);
+    try {
+      await createMetaPublishCampaignJobs({ accountIds, items });
+      setScheduledCampaignCount(items.length);
+      window.dispatchEvent(new Event('banana-meta-publish-jobs-changed'));
+    } catch (cause) { setError(cause instanceof Error ? cause.message : t('Campaign could not be scheduled.')); }
+    finally { setIsSchedulingCampaign(false); }
+  };
 
   return createPortal(<>
   <div role="presentation" onMouseDown={event => { if (event.target === event.currentTarget && !isGenerating) onClose(); }} className="fixed inset-0 z-[12000] flex items-center justify-center bg-black/75 p-3 backdrop-blur-sm sm:p-6">
@@ -202,8 +257,15 @@ export function CampaignPlannerDialog({ open, onClose, onUseVisualPrompt, storag
           {plan && <label className="mb-5 block text-[11px] text-gray-400">{t('Campaign description (optional)')}<input value={campaignTitle} onChange={event => setCampaignTitle(event.target.value)} maxLength={180} placeholder={plan.title} className={`${fieldClass} mt-1.5 !py-2 text-xs`} /></label>}
           {!plan && <div className="grid h-full min-h-[330px] place-items-center rounded-2xl border border-dashed border-white/10 bg-white/[0.015] p-8 text-center"><div className="max-w-md"><CalendarDays className="mx-auto h-10 w-10 text-violet-300/70" /><h3 className="mt-4 text-lg font-semibold text-white">{t('A week of content, from one brief')}</h3><p className="mt-2 text-sm leading-relaxed text-gray-400">{t('The planner proposes varied daily formats, post goals, editable captions, hashtags and visual prompts. Review every day before using it.')}</p></div></div>}
           {plan && selected && <>
-            <div className="mb-5 flex flex-wrap items-start justify-between gap-3"><div className="min-w-0 flex-1"><p className="text-xs font-medium uppercase tracking-wider text-violet-300">{t('Draft campaign')}</p><h3 className="mt-1 text-xl font-semibold text-white">{plan.title}</h3><p className="mt-1 text-xs text-gray-400">{t('Audience')}: {plan.audience}</p><span className={`mt-2 inline-flex items-center gap-1 rounded-full border px-2 py-1 text-[10px] ${draftStatus === 'ready' ? 'border-emerald-400/20 bg-emerald-400/5 text-emerald-200' : 'border-white/10 text-gray-400'}`}>{draftStatus === 'ready' ? <BadgeCheck className="h-3 w-3" /> : <Save className="h-3 w-3" />}{t(draftStatus === 'ready' ? 'Ready to publish' : 'Draft')}</span></div><div className="flex flex-wrap items-center gap-2"><span className="rounded-full border border-white/10 px-3 py-1 text-xs text-gray-300">{plan.days.length} {t('days')} · {platform}</span><button type="button" onClick={() => void persistDraft('draft')} disabled={isSavingDraft || !!rewriting} className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 px-3 py-2 text-xs font-medium text-gray-200 hover:bg-white/5 disabled:opacity-50">{isSavingDraft && draftStatus === 'draft' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}{t('Save as draft')}</button><button type="button" onClick={() => void persistDraft('ready')} disabled={isSavingDraft || !!rewriting} className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600/90 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50">{isSavingDraft && draftStatus !== 'ready' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <BadgeCheck className="h-3.5 w-3.5" />}{t('Approve as ready')}</button><button type="button" onClick={() => void persistDraft(draftStatus, true)} disabled={isSavingDraft || !!rewriting} title={t('Save as a copy')} className="inline-flex items-center gap-1.5 rounded-lg border border-violet-400/30 px-3 py-2 text-xs text-violet-200 hover:bg-violet-500/10 disabled:opacity-50"><Bookmark className="h-3.5 w-3.5" />{t('Save as a copy')}</button></div></div>
+            <div className="mb-5 space-y-3"><div className="min-w-0"><p className="text-xs font-medium uppercase tracking-wider text-violet-300">{t('Draft campaign')}</p><h3 className="mt-1 break-words text-xl font-semibold leading-snug text-white">{plan.title}</h3><p className="mt-1 text-xs text-gray-400">{t('Audience')}: {plan.audience}</p><span className={`mt-2 inline-flex items-center gap-1 rounded-full border px-2 py-1 text-[10px] ${draftStatus === 'ready' ? 'border-emerald-400/20 bg-emerald-400/5 text-emerald-200' : 'border-white/10 text-gray-400'}`}>{draftStatus === 'ready' ? <BadgeCheck className="h-3 w-3" /> : <Save className="h-3 w-3" />}{t(draftStatus === 'ready' ? 'Ready to publish' : 'Draft')}</span></div><div className="flex flex-wrap items-center gap-2"><span className="rounded-full border border-white/10 px-3 py-1 text-xs text-gray-300">{plan.days.length} {t('days')} · {platform}</span><button type="button" onClick={() => void persistDraft('draft')} disabled={isSavingDraft || !!rewriting} className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 px-3 py-2 text-xs font-medium text-gray-200 hover:bg-white/5 disabled:opacity-50">{isSavingDraft && draftStatus === 'draft' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}{t('Save as draft')}</button><button type="button" onClick={() => void persistDraft('ready')} disabled={isSavingDraft || !!rewriting} className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600/90 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50">{isSavingDraft && draftStatus !== 'ready' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <BadgeCheck className="h-3.5 w-3.5" />}{t('Approve as ready')}</button><button type="button" onClick={() => void persistDraft(draftStatus, true)} disabled={isSavingDraft || !!rewriting} title={t('Save as a copy')} className="inline-flex items-center gap-1.5 rounded-lg border border-violet-400/30 px-3 py-2 text-xs text-violet-200 hover:bg-violet-500/10 disabled:opacity-50"><Bookmark className="h-3.5 w-3.5" />{t('Save as a copy')}</button></div></div>
             {error && <p role="alert" className="mb-4 rounded-lg border border-rose-400/20 bg-rose-400/5 px-3 py-2 text-xs text-rose-200">{error}</p>}
+            {scheduledCampaignCount > 0 && <p role="status" className="mb-4 rounded-lg border border-emerald-400/20 bg-emerald-400/5 px-3 py-2 text-xs text-emerald-200">{t('Campaign scheduled successfully.')} {scheduledCampaignCount} {t('days')} · {t('You can review or cancel every item in Posts and schedule.')}</p>}
+            {platform === 'Instagram' && <section aria-label={t('Schedule campaign')} className="mb-5 space-y-3 rounded-2xl border border-fuchsia-400/20 bg-fuchsia-500/[0.04] p-4"><div className="flex items-start gap-2"><CalendarClock className="mt-0.5 h-4 w-4 shrink-0 text-fuchsia-200" /><div><h4 className="text-sm font-semibold text-white">{t('Schedule all campaign days')}</h4><p className="mt-1 text-[11px] leading-relaxed text-gray-400">{t('Choose the first day and time. The remaining days will be scheduled daily at the same local time. Select a generated image or video in each day preview first.')}</p></div></div>
+              <fieldset className="space-y-2"><legend className="text-[11px] font-medium text-gray-300">{t('Instagram accounts')}</legend>{instagramAccounts.length ? <div className="flex flex-wrap gap-2">{instagramAccounts.map(account => <label key={account.id} className={`inline-flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-xs ${selectedAccountIds.includes(account.id) ? 'border-fuchsia-400/40 bg-fuchsia-500/10 text-white' : 'border-white/10 bg-[#0b1018] text-gray-400'}`}><input type="checkbox" checked={selectedAccountIds.includes(account.id)} onChange={event => setSelectedAccountIds(current => event.target.checked ? [...current, account.id].slice(0, 20) : current.filter(id => id !== account.id))} className="accent-fuchsia-500" />@{account.username}</label>)}</div> : <p className="text-[11px] text-amber-200">{t('Connect an Instagram account with publishing access in AI settings.')}</p>}</fieldset>
+              <div className="grid gap-3 sm:grid-cols-2"><label className="block text-[11px] text-gray-400">{t('First publish date')}<input type="date" value={campaignStartDate} onChange={event => setCampaignStartDate(event.target.value)} className={`${fieldClass} mt-1.5 [color-scheme:dark]`} /></label><label className="block text-[11px] text-gray-400">{t('Daily publish time')}<input type="time" value={campaignPublishTime} onChange={event => setCampaignPublishTime(event.target.value)} className={`${fieldClass} mt-1.5 [color-scheme:dark]`} /></label></div>
+              <p className="text-[10px] leading-relaxed text-gray-500">{t('Text, feed and carousel days need an image and are queued as single-image posts. Reel days require a video. Story text is sent without a caption, so include any story copy in its image or video.')}</p>
+              <div className="flex flex-wrap items-center gap-3"><button type="button" onClick={() => void scheduleCampaign()} disabled={isSchedulingCampaign || draftStatus !== 'ready' || !instagramAccounts.length || !selectedAccountIds.length} className="inline-flex items-center gap-2 rounded-lg bg-fuchsia-600 px-3 py-2.5 text-xs font-semibold text-white hover:bg-fuchsia-500 disabled:cursor-not-allowed disabled:opacity-50">{isSchedulingCampaign ? <Loader2 className="h-4 w-4 animate-spin" /> : <CalendarClock className="h-4 w-4" />}{isSchedulingCampaign ? t('Scheduling campaign…') : t('Schedule all days')}</button>{draftStatus !== 'ready' && <span className="text-[10px] text-amber-200">{t('Approve this campaign before scheduling.')}</span>}</div>
+            </section>}
             <div className="mb-5 flex gap-2 overflow-x-auto pb-2">{plan.days.map((day, index) => <button key={day.day} onClick={() => { setSelectedDay(index); setCopied(false); }} aria-pressed={selectedDay === index} className={`min-w-24 rounded-xl border px-3 py-2 text-left transition ${selectedDay === index ? 'border-violet-400/50 bg-violet-500/15' : 'border-white/[0.08] bg-[#0b1018] hover:border-white/20'}`}><span className="block text-[10px] uppercase tracking-wide text-gray-500">{t('Day')} {day.day}{day.previewMediaId ? __bsT(" · ✓") : __bsT("")}</span><span className="mt-1 block max-w-32 truncate text-xs font-medium text-gray-200">{day.theme}</span></button>)}</div>
             <div className="mb-4 flex justify-end"><button type="button" onClick={() => void rewriteDay()} disabled={!!rewriting || isGenerating} className="inline-flex items-center gap-2 rounded-lg border border-violet-400/25 bg-violet-500/10 px-3 py-2 text-xs font-medium text-violet-100 hover:bg-violet-500/20 disabled:opacity-50">{rewriting === 'day' ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}{t('Regenerate this day')}</button></div>
             <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">

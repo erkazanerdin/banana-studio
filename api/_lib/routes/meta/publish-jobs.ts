@@ -40,6 +40,47 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
   const { generationId, mediaType, caption, scheduledAt } = body || {};
   const accountIds: unknown = Array.isArray(body?.accountIds) ? body.accountIds : typeof body?.accountId === 'string' ? [body.accountId] : null;
+  if (body?.campaign === true) {
+    const items: unknown = body.items;
+    if (!Array.isArray(accountIds) || accountIds.length < 1 || accountIds.length > 20
+      || accountIds.some(id => typeof id !== 'string' || !id) || new Set(accountIds).size !== accountIds.length
+      || !Array.isArray(items) || items.length < 1 || items.length > 14
+      || items.some(item => !item || typeof item.generationId !== 'string' || !item.generationId
+        || !['POST','REEL','STORY'].includes(item.mediaType) || typeof item.caption !== 'string' || item.caption.length > 2200
+        || typeof item.scheduledAt !== 'string' || !Number.isFinite(Date.parse(item.scheduledAt)))) {
+      return res.status(400).json({ error: 'Choose eligible media and valid schedule details for every campaign day.' });
+    }
+    const normalized = items.map(item => ({ ...item, scheduledAt: new Date(item.scheduledAt).toISOString() }));
+    const earliestAllowed = Date.now() + 10 * 60_000;
+    if (normalized.some(item => Date.parse(item.scheduledAt) < earliestAllowed || Date.parse(item.scheduledAt) > Date.now() + 365 * 24 * 60 * 60_000)) {
+      return res.status(400).json({ error: 'Campaign schedules must start at least ten minutes from now and within 365 days.' });
+    }
+    const ids: string[] = [];
+    for (const item of normalized) {
+      const { data, error } = await db.rpc('create_meta_publish_jobs', {
+        p_user_id: user.id, p_account_ids: accountIds, p_generation_id: item.generationId,
+        p_media_type: item.mediaType, p_caption: item.caption, p_scheduled_at: item.scheduledAt,
+      });
+      if (error) {
+        for (const id of ids) {
+          await db.rpc('cancel_meta_publish_job', { p_user_id: user.id, p_id: id });
+          await cleanupPreparedImage(db, id);
+        }
+        const allowedErrors = [
+          'Instagram Story videos must be 3 to 60 seconds long.',
+          'Instagram Reels must be 3 seconds to 15 minutes long.',
+          'Instagram Reels must be 15 minutes or shorter.',
+          'Instagram video publishing requires an MP4 or MOV file.',
+          'Instagram Story videos must be 100 MB or smaller.',
+          'Instagram Reels must be 300 MB or smaller.',
+        ];
+        const message = allowedErrors.find(candidate => error.message?.includes(candidate));
+        return res.status(400).json({ error: message || 'Campaign could not be fully scheduled. Any earlier items were cancelled.' });
+      }
+      if (Array.isArray(data)) ids.push(...data);
+    }
+    return res.status(201).json({ ids });
+  }
   if (!Array.isArray(accountIds) || accountIds.length < 1 || accountIds.length > 20
     || accountIds.some(id => typeof id !== 'string' || !id) || new Set(accountIds).size !== accountIds.length
     || typeof generationId !== 'string' || !['POST','REEL','STORY'].includes(mediaType)
