@@ -199,6 +199,7 @@ const tr: Record<string, string> = {
   'Describe the caption you want. You can include URLs or ask for web research.': 'İstediğiniz açıklamayı anlatın. Bağlantı ekleyebilir veya web araştırması isteyebilirsiniz.',
   'Research the web and prompt URLs': 'Web’i ve prompttaki bağlantıları araştır',
   'Searches the web for relevant pages and reads URLs included in your instructions. Review the sources before publishing.': 'İlgili sayfaları web’de arar ve talimatınızdaki bağlantıları okur. Yayımlamadan önce kaynakları inceleyin.',
+  'Research web sources': 'Web kaynaklarını araştır', 'Web sources added': 'Web kaynakları eklendi',
   'Sources used': 'Kullanılan kaynaklar',
   'Searching web sources…': 'Web kaynakları aranıyor…',
   'Add instructions for the caption first.': 'Önce açıklama talimatınızı yazın.',

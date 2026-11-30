@@ -148,9 +148,9 @@ const transferHermesImage = async (settings: { baseUrl: string; apiKey: string; 
   // exact returned file to a one-object Supabase signed URL; storage is then
   // checked server-side before we return the image to the app.
   const command = windowsPath
-    ? `curl.exe -sSfT ${powershellQuote(path)} -H ${powershellQuote(`Content-Type: ${mediaType}`)} ${powershellQuote(url)}`
+    ? `curl.exe --retry 3 --retry-all-errors --retry-delay 1 --max-time 120 -sSfT ${powershellQuote(path)} -H ${powershellQuote(`Content-Type: ${mediaType}`)} ${powershellQuote(url)}`
     : (() => {
-      return `curl -sSfT ${shellQuote(path)} -H ${shellQuote(`Content-Type: ${mediaType}`)} ${shellQuote(url)}`;
+      return `curl --retry 3 --retry-all-errors --retry-delay 1 --max-time 120 -sSfT ${shellQuote(path)} -H ${shellQuote(`Content-Type: ${mediaType}`)} ${shellQuote(url)}`;
     })();
   const response = await fetch(`${settings.baseUrl.replace(/\/+$/, '')}/responses`, { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(150_000),
     headers: { Authorization: `Bearer ${settings.apiKey}`, 'Content-Type': 'application/json', 'X-Client-Request-Id': auditId },
@@ -298,12 +298,12 @@ export async function requestImage(provider: AIProvider, model: string, input: R
       let error: any = null;
       // Supabase Storage can briefly lag behind a successful upload, especially
       // when the image was transferred from a separate Hermes worker.
-      for (let attempt = 0; attempt < 5; attempt++) {
+      for (let attempt = 0; attempt < 8; attempt++) {
         const result = await db.storage.from('media').download(transfer.path);
         file = result.data;
         error = result.error;
         if (file && !error) break;
-        if (attempt < 4) await new Promise(resolve => setTimeout(resolve, 350 * (attempt + 1)));
+        if (attempt < 7) await new Promise(resolve => setTimeout(resolve, 500 * (attempt + 1)));
       }
       if (error || !file) {
         console.warn('Hermes image transfer file was not found in storage', {
