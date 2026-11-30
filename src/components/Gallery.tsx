@@ -3216,7 +3216,7 @@ export const Gallery: React.FC<GalleryProps> = ({
       {searchDialog}
 
       {selectedMedia && !comparisonIds && !isSearchOpen && !isSelectionMode && !selectedMedia.isLoading && (
-        <div className="fixed inset-0 z-[150] flex flex-col md:flex-row bg-[#0d1117] animate-in fade-in duration-200 overflow-y-auto md:overflow-hidden">
+        <div key={selectedMedia.id} className="fixed inset-0 z-[150] flex flex-col md:flex-row bg-[#0d1117] animate-in fade-in duration-200 overflow-y-auto md:overflow-hidden">
           <div
             ref={viewerRef}
             className={`flex flex-col items-center ${detailViewerLayout} p-4 md:p-10 relative bg-black/80 backdrop-blur-sm min-w-0 md:h-full group shrink-0`}
