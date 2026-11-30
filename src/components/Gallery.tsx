@@ -1121,6 +1121,9 @@ export const Gallery: React.FC<GalleryProps> = ({
   const hasMoreImages = displayCount < allVisibleImages.length;
 
   const { selectedMedia } = useGalleryMediaDetails(images, selectedMediaId, galleryOwner?.user_id, userProfile?.id);
+  // Prefer the prompt saved from the composer for user-facing details. The
+  // provider prompt may contain internal English instructions and wrappers.
+  const detailPrompt = selectedMedia?.prompt || selectedMedia?.imageGenerationPrompt || '';
   const isViewerOpen = Boolean(selectedMedia && !selectedMedia.isLoading && !isSelectionMode);
   isOverlayOpenRef.current = Boolean(isViewerOpen || comparisonIds || isSearchOpen || isYouTubePreviewOpen || isHelpCenterOpen || previewRefImage || sharingFolder);
   const selectedEditSourceReference = selectedMedia ? getRecordedEditSourceReference(selectedMedia) : undefined;
@@ -3325,8 +3328,8 @@ export const Gallery: React.FC<GalleryProps> = ({
                 <div className="flex items-center justify-between mb-2">
                   <h4 className="text-xs font-bold text-gray-500 uppercase tracking-wider">{selectedMedia.prompt?.startsWith(`${__bsT('Uploaded image')}:`) ? __bsT('Image description') : __bsT('Generation prompt')}</h4>
                   <button
-                    onClick={() => handleCopyPrompt(selectedMedia.imageGenerationPrompt || selectedMedia.prompt || '')}
-                    disabled={!selectedMedia.imageGenerationPrompt && !selectedMedia.prompt}
+                    onClick={() => handleCopyPrompt(detailPrompt)}
+                    disabled={!detailPrompt}
                     className={`flex items-center gap-1.5 px-2 py-1 rounded-md text-[10px] font-semibold transition-colors ${
                       promptCopied
                         ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
@@ -3338,9 +3341,9 @@ export const Gallery: React.FC<GalleryProps> = ({
                     {promptCopied ? __bsT("Copied") : __bsT("Copy")}
                   </button>
                 </div>
-                <div className={`bg-gray-800/50 rounded-xl p-4 border border-gray-700/50 ${selectedMedia.imageGenerationPrompt ? 'max-h-80 overflow-y-auto' : ''}`}>
+                <div className={`bg-gray-800/50 rounded-xl p-4 border border-gray-700/50 ${detailPrompt.length > 1200 ? 'max-h-80 overflow-y-auto' : ''}`}>
                   <div className="whitespace-pre-wrap break-words text-sm text-gray-300 leading-relaxed">
-                    {selectedMedia.imageGenerationPrompt || selectedMedia.prompt}
+                    {detailPrompt}
                   </div>
                 </div>
               </div>
