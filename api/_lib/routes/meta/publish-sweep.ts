@@ -1,4 +1,4 @@
-import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
+import { randomUUID, timingSafeEqual } from 'node:crypto';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { createServiceRoleClient } from '../../auth.js';
 import { cleanupPreparedImage } from '../../metaMediaCleanup.js';
@@ -14,10 +14,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const expected = process.env.CRON_SECRET ? Buffer.from(`Bearer ${process.env.CRON_SECRET}`) : null;
   const authorization = req.headers?.['x-banana-cron-secret'] || req.headers?.authorization || req.headers?.Authorization;
   const actual = Buffer.from(typeof authorization === 'string' ? authorization : '');
-  if (!expected || actual.length !== expected.length || !timingSafeEqual(actual, expected)) {
-    const fingerprint = (value: Buffer) => createHash('sha256').update(value).digest('hex').slice(0, 12);
-    console.error('Cron auth mismatch', { route: 'meta-publish-sweep', expectedLength: expected?.length ?? 0, actualLength: actual.length, expectedFingerprint: expected ? fingerprint(expected) : null, actualFingerprint: actual.length ? fingerprint(actual) : null });
-    return res.status(401).json({ error: 'Unauthorized' });
+        return res.status(401).json({ error: 'Unauthorized' });
   }
   if (req.method !== 'GET' && req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
   if (process.env.VERCEL_ENV && process.env.VERCEL_ENV !== 'production') return res.status(503).json({ error: 'Production scheduler only' });
