@@ -9,7 +9,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const db = createServiceRoleClient(); if (!db) return res.status(503).json({ error: 'Publishing storage is unavailable.' });
   if (req.method === 'GET') {
     const { data, error } = await db.rpc('list_meta_instagram_post_drafts', { p_user_id: user.id });
-    if (error) return res.status(503).json({ error: 'Instagram drafts could not be loaded. Apply the Instagram drafts migration.' });
+    if (error) {
+      console.error('Instagram drafts list RPC failed:', {
+        code: error.code,
+        message: error.message,
+        details: error.details,
+        hint: error.hint,
+      });
+      return res.status(503).json({ error: 'Instagram taslakları yüklenemedi. Sunucu günlüklerinde listeleme hatasının ayrıntıları bulunuyor.' });
+    }
     return res.status(200).json({ drafts: data || [] });
   }
   let body: any;
