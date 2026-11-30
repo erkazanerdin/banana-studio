@@ -7,7 +7,7 @@ import { isLocalWorkspace } from '../lib/config/runtimeConfig';
 import { getPersonGroups, getPersonId } from '../lib/references/personReferences';
 import { personColor } from './PersonAssignment';
 import { getImageOutputRatio, getImageResolutionLabel, hasImageSizeMismatch, RECOVERABLE_IMAGE_MODELS, SUNBURST_MODEL } from '../lib/images/openaiImage';
-import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useCallback, useRef, useMemo } from 'react';
 import JSZip from 'jszip';
 import { isMobilePhotoDevice, preparePhotosForSharing, sharePreparedPhotos } from '../services/photoShareService';
 import { Link as ShareLink, Download, X, ZoomIn, ImagePlus, Grid3X3, Sparkles, Info, Copy, Check, Trash2, Image as ImageIcon, ChevronLeft, ChevronRight, ChevronDown, RotateCcw, RefreshCw, FolderPlus, Folder as FolderIcon, FolderOpen, ArrowLeft, MoreVertical, MousePointer2, Scan, Ratio, Layers, Pencil, Heart, MoreHorizontal, AlertCircle, Shuffle, Bell, CheckCircle, AlertTriangle, Loader2, Play, Pause, Video, Film, Clock, Volume2, VolumeX, CircleQuestionMark, ShieldCheck, Maximize2, Rewind, FastForward, Minus, Plus, Search, PanelRightClose, PanelRightOpen } from 'lucide-react';
@@ -20,7 +20,6 @@ import { ImageEditDetails, PromptPreparationDetails } from './GenerationDetails'
 import { getRecordedEditSourceReference, getRecordedGenerationTime } from './recordedGenerationDetails';
 import { useGalleryMediaDetails } from './useGalleryMediaDetails';
 import { DetailImage } from './GalleryDetailImage';
-import { useGalleryImageSource } from './useGalleryImageSource';
 import { buildGalleryFolderStats } from './galleryFolderStats';
 import type { GallerySearchEntry } from './gallerySearch';
 import { getComparisonSelection, isComparableImage } from './imageComparison';
@@ -126,26 +125,32 @@ interface LazyImageProps {
 
 const LazyImage: React.FC<LazyImageProps> = ({ src, thumbSrc, allowOriginalFallback = false, alt, className, onError, onLoadedDimensions, onOriginalLoaded }) => {
   const { t: __bsT } = useLocale();
-  const folderImageSource = useGalleryImageSource(src, thumbSrc, allowOriginalFallback);
   const [isLoaded, setIsLoaded] = useState(false);
   const [hasError, setHasError] = useState(false);
-  const [sourceRetry, setSourceRetry] = useState(0);
-  // Prefer the persisted preview; if absent, load the original only for visible cards.
-  
-  
-  
-  
+  const attemptedUrls = useRef(new Set<string>());
   const [currentSrc, setCurrentSrc] = useState(thumbSrc || src);
+  const preferredSrc = thumbSrc || src;
   const imgRef = useRef<HTMLDivElement>(null);
+  const imageRef = useRef<HTMLImageElement>(null);
   const observerRef = useRef<IntersectionObserver | null>(null);
   const [isVisible, setIsVisible] = useState(false);
+  const sourceVersion = useRef(0);
 
   useEffect(() => {
-    setCurrentSrc(thumbSrc || src);
-    setIsLoaded(false);
+    sourceVersion.current++;
+    setCurrentSrc(preferredSrc);
     setHasError(false);
-    setSourceRetry(0);
-  }, [src, thumbSrc]);
+    attemptedUrls.current.clear();
+    return () => { sourceVersion.current++; };
+  }, [preferredSrc]);
+
+  // A history refresh can renew the original URL without changing the thumbnail.
+  // Only the actual displayed source controls readiness. Cached images can be
+  // complete before React attaches onLoad, so inspect the DOM too.
+  useLayoutEffect(() => {
+    const image = imageRef.current;
+    setIsLoaded(Boolean(image?.complete && image.naturalWidth > 0));
+  }, [currentSrc, isVisible]);
 
   useEffect(() => {
     if (!imgRef.current) return;
@@ -153,7 +158,7 @@ const LazyImage: React.FC<LazyImageProps> = ({ src, thumbSrc, allowOriginalFallb
     observerRef.current = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
-          setIsVisible(entry.isIntersecting);
+          if (entry.isIntersecting) { setIsVisible(true); observerRef.current?.disconnect(); }
           // If it goes out of view, we don't necessarily need to reset isLoaded
           // because when it comes back into view, it will load instantly from cache
           // and we want it to show up without a fade delay if possible.
@@ -173,31 +178,28 @@ const LazyImage: React.FC<LazyImageProps> = ({ src, thumbSrc, allowOriginalFallb
   }, []);
 
   const handleError = () => {
-    if (allowOriginalFallback) {
-      folderImageSource.onError();
-      if (folderImageSource.url === thumbSrc) return;
-    }
-    if (currentSrc !== src && thumbSrc && allowOriginalFallback) {
-      // Inside an explicitly opened folder, preserve a usable image even when
-      // an older item's thumbnail is missing or unavailable.
-      setCurrentSrc(src);
-      return;
-    }
-    // Renew a stale signed storage URL once before treating the card as broken.
-    if (!allowOriginalFallback && sourceRetry === 0 && /\/storage\/v1\/object\/(?:sign|authenticated)\//.test(currentSrc)) {
-      setSourceRetry(1);
+    const version = sourceVersion.current;
+    if (!attemptedUrls.current.has(currentSrc) && /\/storage\/v1\/object\/(?:sign|authenticated)\//.test(currentSrc)) {
+      attemptedUrls.current.add(currentSrc);
       void refreshMediaAccessUrl(currentSrc, false).then(url => {
-        setCurrentSrc(`${url}${url.includes('?') ? '&' : '?'}gallery_retry=${Date.now()}`);
-        setIsLoaded(false);
-        setHasError(false);
+        if (sourceVersion.current !== version) return;
+        attemptedUrls.current.add(url);
+        setCurrentSrc(url);
+        if (url === currentSrc) {
+          if (currentSrc !== src) setCurrentSrc(src);
+          else { setHasError(true); onError?.(); }
+        }
       }).catch(() => {
-        setHasError(true);
-        onError?.();
+        if (sourceVersion.current !== version) return;
+        if (currentSrc !== src) setCurrentSrc(src);
+        else { setHasError(true); onError?.(); }
       });
       return;
     }
-    // On the main gallery, a failed thumbnail must not trigger a multi-megabyte
-    // original download for every card. Opening the card loads it on demand.
+    if (currentSrc !== src && !attemptedUrls.current.has(src)) {
+      setCurrentSrc(src);
+      return;
+    }
     setHasError(true);
     onError?.();
   };
@@ -215,30 +217,22 @@ const LazyImage: React.FC<LazyImageProps> = ({ src, thumbSrc, allowOriginalFallb
       {!isLoaded && isVisible && (
         <div className="absolute inset-0 bg-gray-800 animate-pulse" />
       )}
-      {isVisible && (allowOriginalFallback ? folderImageSource.url : currentSrc) && (
+      {isVisible && currentSrc && (
         <img
-          src={allowOriginalFallback ? folderImageSource.url : currentSrc}
+          ref={imageRef}
+          src={currentSrc}
           crossOrigin="anonymous"
           alt={alt}
           draggable={false}
           className={`w-full h-full object-contain transition-opacity duration-300 ${isLoaded ? 'opacity-100' : 'opacity-0'
             }`}
           onLoad={(event) => {
-            if (allowOriginalFallback) {
-              folderImageSource.onLoad();
-              setIsLoaded(true);
-              if (!folderImageSource.preview) {
-                onLoadedDimensions?.(event.currentTarget.naturalWidth, event.currentTarget.naturalHeight);
-                void onOriginalLoaded?.(event.currentTarget);
-              }
-              return;
-            }
             setIsLoaded(true);
             if (currentSrc === src && onOriginalLoaded) {
               onLoadedDimensions?.(event.currentTarget.naturalWidth, event.currentTarget.naturalHeight);
-              void onOriginalLoaded(event.currentTarget).then(optimizedUrl => {
-                if (optimizedUrl) setCurrentSrc(previous => previous === src ? optimizedUrl : previous);
-              });
+              // Persist the optimized preview for future visits. Do not replace
+              // an already displayed image with an unverified URL mid-session.
+              void onOriginalLoaded(event.currentTarget).catch(() => {});
             } else if (currentSrc === src) {
               onLoadedDimensions?.(event.currentTarget.naturalWidth, event.currentTarget.naturalHeight);
             }

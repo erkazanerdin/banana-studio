@@ -1,3 +1,4 @@
+import { isStoryResizeOnly, createStoryResize } from '../storyResize.js';
 import { chooseProviderForUser, providerKeyForUser } from '../providerSecrets.js';
 import { PROVIDER_LABELS, type AIProvider } from '../../../src/lib/providers.js';
 import { imageProviderModel, requestImage } from '../imageProviders.js';
@@ -175,7 +176,11 @@ export async function executeOpenAIImage(req:VercelRequest,res:VercelResponse,co
       return res.status(409).json({ code:'IMAGE_CLAIM_LOST', error:'The saved worker claim is no longer active. No provider request was sent.' });
     }
     outcome = 'failed';
-    const response = await requestImage(provider, body.model, input, db, key, guard.id);
+    const resizeOnly = !protectedSource && isStoryResizeOnly(storedPrompt, generationReferences.length);
+    const response = resizeOnly
+      ? await createStoryResize(db, generationReferences[0].data)
+      : await requestImage(provider, body.model, input, db, key, guard.id);
+    if (resizeOnly) metadata.imageOperation = 'story_resize';
     providerStatus = response.status;
     const data = await response.json().catch(() => null);
     metadata.openaiRequestId = response.headers.get('x-request-id');
@@ -197,7 +202,7 @@ export async function executeOpenAIImage(req:VercelRequest,res:VercelResponse,co
       error.status = response.status;
       throw error;
     }
-    const usd = provider === 'openai' ? calculateOpenAIImageCost(data?.usage) : typeof data?.usage?.cost === 'number' && Number.isFinite(data.usage.cost) && data.usage.cost >= 0 ? data.usage.cost : null;
+    const usd = resizeOnly ? 0 : provider === 'openai' ? calculateOpenAIImageCost(data?.usage) : typeof data?.usage?.cost === 'number' && Number.isFinite(data.usage.cost) && data.usage.cost >= 0 ? data.usage.cost : null;
     metadata.openaiUsage = data?.usage ?? null;
     metadata.generationCost = usd == null ? null : { usd, source: 'provider_usage' };
     // Log returned usage before storage, since a storage failure doesn't undo
@@ -239,7 +244,7 @@ export async function executeOpenAIImage(req:VercelRequest,res:VercelResponse,co
     const url = await signedMediaUrl(db.storage.from('media'), storagePath);
     metadata.generationCompletedAt = Date.now();
     metadata.generationTime = Math.max(1, Math.round((Date.now() - startedAt) / 1000));
-    const { error: saveError } = await db.from('generations').update({ status: 'completed', url: '', storage_path: storagePath, metadata }).eq('id', body.id).eq('user_id', user.id);
+    const { error: saveError } = await db.from('generations').update({ status: 'completed', url: '', storage_path: storagePath, metadata, ...(resizeOnly ? { aspect_ratio: '9:16' } : {}) }).eq('id', body.id).eq('user_id', user.id);
     if (saveError) metadata.persistenceWarning = 'Image stored; gallery metadata could not be updated.';
     outcome = 'completed';
     await guard.finish('completed', typeof metadata.openaiRequestId === 'string' ? metadata.openaiRequestId : null, providerStatus);
