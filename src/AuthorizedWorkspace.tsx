@@ -1,6 +1,7 @@
 import { useLocale } from './i18n/LocaleProvider';
 import { isLocalWorkspace } from './lib/config/runtimeConfig';
 import { WorkspaceBar } from './components/WorkspaceBar';
+import type { MetaInstagramPostDraft } from './services/metaAccounts';
 import { GuideTour } from './components/GuideTour';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { flushSync } from 'react-dom';
@@ -206,6 +207,8 @@ export const AuthorizedWorkspace: React.FC<{
   // Navigation State
   const [currentFolderId, setCurrentFolderId] = useState<string | null>(null);
   const [selectedImageId, setSelectedImageId] = useState<string | null>(null);
+  const [instagramDraftToOpen, setInstagramDraftToOpen] = useState<MetaInstagramPostDraft | null>(null);
+  const [campaignDraftToOpen, setCampaignDraftToOpen] = useState('');
   const [isHistoryOpen, setIsHistoryOpen] = useState<boolean>(false);
 
   // --- URL Hash Sync ---
@@ -1889,7 +1892,7 @@ export const AuthorizedWorkspace: React.FC<{
   return (
     <div className="relative h-screen w-full bg-[#0d1117] text-white font-sans selection:bg-violet-500/30 flex flex-col overflow-hidden">
 
-      <WorkspaceBar profile={userProfile} onOpenAdmin={() => { setHasOpenedAdminPanel(true); setIsAdminPanelOpen(true); }} onSignOut={handleSignOut} onOpenMedia={id => { setCurrentFolderId(null); setSelectedImageId(id); }} images={generatedMedia} />
+      <WorkspaceBar profile={userProfile} onOpenAdmin={() => { setHasOpenedAdminPanel(true); setIsAdminPanelOpen(true); }} onSignOut={handleSignOut} onOpenMedia={id => { setCurrentFolderId(null); setSelectedImageId(id); }} images={generatedMedia} storageKey={userId} onOpenInstagramDraft={draft => { setInstagramDraftToOpen(draft); setCurrentFolderId(null); setSelectedImageId(draft.generation_id); }} onOpenCampaign={id => setCampaignDraftToOpen(id)} />
       {/* Admin Panel */}
       {!isLocalWorkspace() && userProfile?.role === 'admin' && hasOpenedAdminPanel && <React.Suspense fallback={isAdminPanelOpen ? <div role="status" className="fixed inset-0 z-[150] grid place-items-center bg-black/70 text-sm text-gray-300">{__bsT("Loading admin panel…")}</div> : null}><AdminPanel
         isOpen={isAdminPanelOpen}
@@ -1905,6 +1908,8 @@ export const AuthorizedWorkspace: React.FC<{
         onFolderSelect={setCurrentFolderId}
         selectedImageId={selectedImageId}
         onImageSelect={setSelectedImageId}
+        instagramDraftToOpen={instagramDraftToOpen}
+        onInstagramDraftOpened={() => setInstagramDraftToOpen(null)}
         onClear={handleClearHistory}
         onToggleHistory={() => setIsHistoryOpen(!isHistoryOpen)}
         onUseAsReference={handleUseAsReference}
@@ -1950,6 +1955,8 @@ export const AuthorizedWorkspace: React.FC<{
           onGenerate={handleGenerate}
           onBrainstormGenerate={handleBrainstormGenerate}
           campaignStorageKey={userId}
+          campaignDraftToOpen={campaignDraftToOpen}
+          onCampaignDraftOpened={() => setCampaignDraftToOpen('')}
           campaignImages={[...generatedMedia].filter(media => !media.isLoading && media.status !== 'failed' && !!media.url).sort((a, b) => b.createdAt - a.createdAt).slice(0, 40).map(({ id, url, thumbnailUrl, prompt, originalPrompt, mediaType, aspectRatio, videoAspectRatio }) => ({ id, url, thumbnailUrl, prompt, originalPrompt, mediaType, aspectRatio: mediaType === 'video' ? videoAspectRatio : aspectRatio }))}
           isBrainstormPreparing={isBrainstormPreparing}
           activeRequests={activeRequests}

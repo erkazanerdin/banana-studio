@@ -34,6 +34,7 @@ import { useMountedRef } from './useMountedRef';
 import { FolderPreview } from './FolderPreview';
 import { ImageResizeTool } from './ImageResizeTool';
 import { MetaPublishDialog } from './MetaPublishDialog';
+import type { MetaInstagramPostDraft } from '../services/metaAccounts';
 import { buildFolderPreviewIndex } from './folderPreviews';
 import { describeBatchDelete } from '../lib/gallery/deleteConfirmation';
 import { groupBrainstormImages } from './galleryOrdering';
@@ -78,6 +79,8 @@ interface GalleryProps {
   onFolderSelect: (id: string | null) => void;
   selectedImageId: string | null;
   onImageSelect: (id: string | null) => void;
+  instagramDraftToOpen?: MetaInstagramPostDraft | null;
+  onInstagramDraftOpened?: () => void;
   onClear: () => void;
   onUseAsReference: (image: GeneratedMedia) => void;
   onRecreate: (image: GeneratedMedia) => void;
@@ -775,6 +778,8 @@ export const Gallery: React.FC<GalleryProps> = ({
   onFolderSelect,
   selectedImageId,
   onImageSelect,
+  instagramDraftToOpen,
+  onInstagramDraftOpened,
   onClear,
   onUseAsReference,
   onRecreate,
@@ -3650,7 +3655,7 @@ export const Gallery: React.FC<GalleryProps> = ({
 
             <div className="p-6 border-t border-gray-800 space-y-3 bg-[#161b22] sticky bottom-0">
               {!isReadOnly && selectedMedia.mediaType === 'image' && selectedMedia.status === 'completed' && <ImageResizeTool key={selectedMedia.id} media={selectedMedia} />}
-              {!isReadOnly && !isLocalWorkspace() && selectedMedia.status === 'completed' && selectedMedia.storagePath && <MetaPublishDialog key={selectedMedia.id} media={selectedMedia} />}
+              {!isReadOnly && !isLocalWorkspace() && selectedMedia.status === 'completed' && selectedMedia.storagePath && <MetaPublishDialog key={selectedMedia.id} media={selectedMedia} initialDraftId={instagramDraftToOpen?.generation_id === selectedMedia.id ? instagramDraftToOpen.id : undefined} onInitialDraftOpened={onInstagramDraftOpened} />}
               {isComparableImage(selectedMedia) && <button type="button" aria-label={__bsT("Preview thumbnail on YouTube")} onClick={() => setIsYouTubePreviewOpen(true)}
                 className="w-full py-3 bg-gray-800 text-gray-200 rounded-xl flex items-center justify-center gap-2 hover:bg-gray-700 transition-colors border border-gray-700 font-medium">
                 <Play className="w-4 h-4 text-red-400" /> {__bsT("YouTube Preview")}</button>}

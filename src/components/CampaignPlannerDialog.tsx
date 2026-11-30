@@ -8,8 +8,8 @@ import { deleteCampaignDraft, listCampaignDrafts, saveCampaignDraft, type Campai
 const STORAGE_PREFIX = 'banana-studio-campaign-draft:';
 const FORMATS: CampaignFormat[] = ['text', 'image', 'carousel', 'story', 'reel'];
 
-export function CampaignPlannerDialog({ open, onClose, onUseVisualPrompt, storageKey, images }: {
-  open: boolean; onClose: () => void; onUseVisualPrompt: (prompt: string) => void; storageKey: string; images: CampaignPreviewMedia[];
+export function CampaignPlannerDialog({ open, onClose, onUseVisualPrompt, storageKey, images, initialDraftId, onInitialDraftOpened }: {
+  open: boolean; onClose: () => void; onUseVisualPrompt: (prompt: string) => void; storageKey: string; images: CampaignPreviewMedia[]; initialDraftId?: string; onInitialDraftOpened?: () => void;
 }) {
   const { t: __bsT } = useLocale();
   const { t, language } = useLocale();
@@ -32,6 +32,7 @@ export function CampaignPlannerDialog({ open, onClose, onUseVisualPrompt, storag
   const [isSavedCampaignPickerOpen, setIsSavedCampaignPickerOpen] = useState(false);
   const [draftStatus, setDraftStatus] = useState<CampaignDraftStatus>('draft');
   const [isLoadingDrafts, setIsLoadingDrafts] = useState(false);
+  const [draftsLoaded, setDraftsLoaded] = useState(false);
   const [isSavingDraft, setIsSavingDraft] = useState(false);
   const [deletingDraftId, setDeletingDraftId] = useState('');
   const [rewriting, setRewriting] = useState<string | null>(null);
@@ -61,7 +62,8 @@ export function CampaignPlannerDialog({ open, onClose, onUseVisualPrompt, storag
   useEffect(() => {
     if (!open) return;
     setIsLoadingDrafts(true);
-    void listCampaignDrafts(storageKey).then(setSavedDrafts).catch(cause => setError(cause instanceof Error ? cause.message : t('Saved campaigns could not be loaded.'))).finally(() => setIsLoadingDrafts(false));
+    setDraftsLoaded(false);
+    void listCampaignDrafts(storageKey).then(setSavedDrafts).catch(cause => setError(cause instanceof Error ? cause.message : t('Saved campaigns could not be loaded.'))).finally(() => { setIsLoadingDrafts(false); setDraftsLoaded(true); });
   }, [open, storageKey, t]);
 
   useEffect(() => {
@@ -114,6 +116,14 @@ export function CampaignPlannerDialog({ open, onClose, onUseVisualPrompt, storag
     setBrief(draft.brief); setPlatform(draft.platform); setAudience(draft.audience); setVoice(draft.voice); setDayCount(draft.dayCount);
     setPlan(draft.plan); setCampaignTitle(draft.title); setSelectedDay(0); setSavedDraftId(draft.id); setDraftStatus(draft.status); setError('');
   };
+  useEffect(() => {
+    if (!open || !initialDraftId || isLoadingDrafts || !draftsLoaded) return;
+    const draft = savedDrafts.find(item => item.id === initialDraftId);
+    if (!draft) { setError(t('Saved campaign could not be found.')); onInitialDraftOpened?.(); return; }
+    openSavedDraft(draft.id);
+    setIsSavedCampaignPickerOpen(false);
+    onInitialDraftOpened?.();
+  }, [open, initialDraftId, isLoadingDrafts, draftsLoaded, savedDrafts]);
   const persistDraft = async (status: CampaignDraftStatus, asCopy = false) => {
     if (!plan || isSavingDraft) return;
     setIsSavingDraft(true); setError('');

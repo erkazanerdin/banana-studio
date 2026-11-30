@@ -19,9 +19,9 @@ const localDateTime = (date: Date) => {
 };
 const suggestedScheduleTime = () => localDateTime(new Date(Date.now() + 15 * 60_000));
 
-export function MetaPublishDialog({ media }: { media: GeneratedMedia; key?: string }) {
+export function MetaPublishDialog({ media, initialDraftId, onInitialDraftOpened }: { media: GeneratedMedia; key?: string; initialDraftId?: string; onInitialDraftOpened?: () => void }) {
   const { t: __bsT, language } = useLocale();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(!!initialDraftId);
   const [accounts, setAccounts] = useState<MetaInstagramAccount[]>([]);
   const [accountIds, setAccountIds] = useState<string[]>([]);
   const [mediaType, setMediaType] = useState<MetaPublishJob['media_type']>(media.mediaType === 'video' ? 'REEL' : 'POST');
@@ -71,7 +71,8 @@ export function MetaPublishDialog({ media }: { media: GeneratedMedia; key?: stri
       setSavingDraft(false);
     }
   };
-  const loadDraft = async (id: string) => { const draft = drafts.find(row => row.id === id); if (!draft) return; const payload = draft.payload as any; const draftMedia = draft.generation_id === activeMedia.id ? activeMedia : await getImageById(draft.generation_id); if (!draftMedia) { setError(__bsT('The image used by this draft is no longer available.')); return; } setActiveMedia(draftMedia); setDraftId(draft.id); setDraftTitle(draft.title); setMediaType(payload.mediaType); setCaption(payload.caption); setCaptionInstruction(payload.captionInstruction); setResearchSources(payload.researchSources); setAccountIds(payload.accountIds); setPublishNow(payload.publishNow); setScheduledAt(payload.scheduledAt); setShowDrafts(false); setDraftSaved(false); };
+  const applyDraft = async (draft: MetaInstagramPostDraft) => { const payload = draft.payload as any; const draftMedia = draft.generation_id === activeMedia.id ? activeMedia : await getImageById(draft.generation_id); if (!draftMedia) { setError(__bsT('The image used by this draft is no longer available.')); return; } setActiveMedia(draftMedia); setDraftId(draft.id); setDraftTitle(draft.title); setMediaType(payload.mediaType || 'POST'); setCaption(payload.caption || ''); setCaptionInstruction(payload.captionInstruction || ''); setResearchSources(payload.researchSources ?? true); setAccountIds(Array.isArray(payload.accountIds) ? payload.accountIds : []); setPublishNow(payload.publishNow ?? false); setScheduledAt(payload.scheduledAt || suggestedScheduleTime()); setShowDrafts(false); setDraftSaved(false); };
+  const loadDraft = async (id: string) => { const draft = drafts.find(row => row.id === id); if (draft) await applyDraft(draft); };
   const deleteDraft = async (id: string) => { if (!window.confirm(__bsT('Delete this Instagram draft?'))) return; try { await deleteMetaInstagramDraft(id); const rows = drafts.filter(row => row.id !== id); setDrafts(rows); if (draftId === id) { setDraftId(undefined); setDraftTitle(''); setDraftSaved(false); } } catch (cause) { const message = (cause as Error).message; setError(message === 'Instagram draft could not be deleted.' ? __bsT('Instagram draft could not be deleted.') : message); throw cause; } };
   const videoSeconds = Number(activeMedia.videoOutputDuration || detectedVideoSeconds);
   const hasVideoDuration = activeMedia.mediaType === 'video' && Number.isFinite(videoSeconds) && videoSeconds > 0;
@@ -83,6 +84,19 @@ export function MetaPublishDialog({ media }: { media: GeneratedMedia; key?: stri
   const publishAccounts = accounts.filter(account => account.permissions?.includes('instagram_business_content_publish'));
   const selectedAccountCount = accountIds.filter(id => publishAccounts.some(account => account.id === id)).length;
   const filteredInstagramDrafts = drafts.filter(draft => `${draft.title} ${typeof draft.payload.caption === 'string' ? draft.payload.caption : ''}`.toLocaleLowerCase(language === 'tr' ? 'tr-TR' : 'en-US').includes(draftSearch.trim().toLocaleLowerCase(language === 'tr' ? 'tr-TR' : 'en-US')));
+  useEffect(() => {
+    if (!open || !initialDraftId) return;
+    let active = true;
+    void listMetaInstagramDrafts().then(async rows => {
+      if (!active) return;
+      setDrafts(rows);
+      const draft = rows.find(row => row.id === initialDraftId);
+      if (!draft) { setError(__bsT('Instagram draft could not be loaded.')); onInitialDraftOpened?.(); return; }
+      await applyDraft(draft);
+      if (active) onInitialDraftOpened?.();
+    }).catch(cause => { if (active) { setError((cause as Error).message || __bsT('Instagram draft could not be loaded.')); onInitialDraftOpened?.(); } });
+    return () => { active = false; };
+  }, [initialDraftId, open, media.id]);
   useEffect(() => {
     if (!open || activeMedia.mediaType !== 'video' || Number(activeMedia.videoOutputDuration) > 0) return;
     let active = true;
