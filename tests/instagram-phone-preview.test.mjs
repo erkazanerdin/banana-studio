@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {build} from 'esbuild';
+const require=createRequire(import.meta.url), React=require('react'), {renderToStaticMarkup}=require('react-dom/server');
+const out=await build({entryPoints:['src/components/InstagramPhonePreview.tsx'],bundle:true,write:false,format:'cjs',platform:'node',external:['react','react-dom'],plugins:[{name:'preview-fixtures',setup(b){b.onResolve({filter:/useGalleryImageSource|LocaleProvider/},a=>({path:a.path,namespace:'fixture'}));b.onLoad({filter:/.*/,namespace:'fixture'},a=>({contents:a.path.includes('LocaleProvider')?"export const useLocale=()=>({t:x=>x});":"export const useGalleryImageSource=(src)=>({url:src,onLoad(){},onError(){},retry(){}});",loader:'js'}));}}]});
+const mod={exports:{}};new Function('module','exports','require',out.outputFiles[0].text)(mod,mod.exports,require);
+const render=(format,type='image',caption='My editable caption')=>renderToStaticMarkup(React.createElement(mod.exports.InstagramPhonePreview,{media:{id:'test',url:'https://example.com/image.png',mediaType:type},format,caption,username:'nova'}));
+test('post displays account and live caption',()=>{const html=render('POST');assert.ok(html.includes('@nova'));assert.ok(html.includes('My editable caption'));assert.ok(html.includes('overflow-y-auto'));});
+test('Story hides post captions and renders vertical message UI',()=>{const html=render('STORY');assert.ok(!html.includes('My editable caption'));assert.ok(html.includes('Send message'));assert.ok(html.includes('9 / 16'));});
+test('Reels support playable video and expandable long captions',()=>{const html=render('REEL','video','A'.repeat(300));assert.ok(html.includes('<video'));assert.ok(html.includes('controls'));assert.ok(html.includes('Show more'));});
