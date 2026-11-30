@@ -1,4 +1,4 @@
-import { createHash, timingSafeEqual } from 'node:crypto';
+import { timingSafeEqual } from 'node:crypto';
 import type { VercelRequest,VercelResponse } from '@vercel/node';
 import { createServiceRoleClient } from '../auth.js';
 import { publishImageJob, type ImageJobMessage } from '../imageJobQueue.js';
@@ -10,8 +10,6 @@ export default async function handler(req:VercelRequest,res:VercelResponse){
   const authorization=req.headers?.['x-banana-cron-secret']||req.headers?.authorization||req.headers?.Authorization;
   const actual=Buffer.from(typeof authorization==='string'?authorization:'');
   if(!expected||actual.length!==expected.length||!timingSafeEqual(actual,expected)) {
-    const fingerprint=(value:Buffer)=>createHash('sha256').update(value).digest('hex').slice(0,12);
-    console.error('Cron auth mismatch',{route:'image-job-sweep',expectedLength:expected?.length??0,actualLength:actual.length,expectedFingerprint:expected?fingerprint(expected):null,actualFingerprint:actual.length?fingerprint(actual):null});
     return res.status(401).json({error:'Unauthorized'});
   }
   if(req.method!=='GET'&&req.method!=='POST') return res.status(405).json({error:'Method not allowed'});
