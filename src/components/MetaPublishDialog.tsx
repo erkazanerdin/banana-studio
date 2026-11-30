@@ -37,13 +37,35 @@ export function MetaPublishDialog({ media }: { media: GeneratedMedia; key?: stri
   const [checkingVideoDuration, setCheckingVideoDuration] = useState(false);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [savingDraft, setSavingDraft] = useState(false);
+  const [draftSaved, setDraftSaved] = useState(false);
   const [error, setError] = useState('');
   const [activeMedia, setActiveMedia] = useState(media);
   const [drafts, setDrafts] = useState<MetaInstagramPostDraft[]>([]);
   const [draftId, setDraftId] = useState<string>();
   const [showDrafts, setShowDrafts] = useState(false);
   const readDrafts = async () => { const rows = await listMetaInstagramDrafts(); setDrafts(rows); return rows; };
-  const saveDraft = async () => { const id = await saveMetaInstagramDraft({ ...(draftId ? { id: draftId } : {}), generationId: activeMedia.id, title: caption.trim().slice(0, 100) || captionInstruction.trim().slice(0, 100) || __bsT('Untitled Instagram draft'), payload: { mediaType, caption, captionInstruction, researchSources, accountIds, publishNow, scheduledAt } }); setDraftId(id); await readDrafts(); setError(''); };
+  const saveDraft = async () => {
+    if (busy || savingDraft || generatingCaption) return;
+    setSavingDraft(true);
+    setDraftSaved(false);
+    setError('');
+    try {
+      const id = await saveMetaInstagramDraft({ ...(draftId ? { id: draftId } : {}), generationId: activeMedia.id, title: caption.trim().slice(0, 100) || captionInstruction.trim().slice(0, 100) || __bsT('Untitled Instagram draft'), payload: { mediaType, caption, captionInstruction, researchSources, accountIds, publishNow, scheduledAt } });
+      setDraftId(id);
+      setDraftSaved(true);
+      try {
+        await readDrafts();
+      } catch {
+        // The save has already succeeded; a list refresh must not turn it into a false save failure.
+      }
+    } catch (reason) {
+      const message = (reason as Error).message;
+      setError(!message || message === 'Instagram draft could not be saved.' ? __bsT('Instagram draft could not be saved.') : message);
+    } finally {
+      setSavingDraft(false);
+    }
+  };
   const loadDraft = async (id: string) => { const draft = drafts.find(row => row.id === id); if (!draft) return; const payload = draft.payload as any; const draftMedia = draft.generation_id === activeMedia.id ? activeMedia : await getImageById(draft.generation_id); if (!draftMedia) { setError(__bsT('The image used by this draft is no longer available.')); return; } setActiveMedia(draftMedia); setDraftId(draft.id); setMediaType(payload.mediaType); setCaption(payload.caption); setCaptionInstruction(payload.captionInstruction); setResearchSources(payload.researchSources); setAccountIds(payload.accountIds); setPublishNow(payload.publishNow); setScheduledAt(payload.scheduledAt); setShowDrafts(false); };
   const deleteDraft = async (id: string) => { await deleteMetaInstagramDraft(id); const rows = drafts.filter(row => row.id !== id); setDrafts(rows); if (draftId === id) setDraftId(undefined); };
   const videoSeconds = Number(activeMedia.videoOutputDuration || detectedVideoSeconds);
@@ -67,7 +89,7 @@ export function MetaPublishDialog({ media }: { media: GeneratedMedia; key?: stri
   }, [open, activeMedia.id, activeMedia.url, activeMedia.mediaType, activeMedia.videoOutputDuration, activeMedia.videoDuration]);
   useEffect(() => { if (open) void listMetaAccounts().then(rows => { setAccounts(rows); const allowed = rows.filter(row => row.permissions?.includes('instagram_business_content_publish')); setAccountIds(current => current.filter(id => allowed.some(account => account.id === id)).length ? current.filter(id => allowed.some(account => account.id === id)) : allowed.slice(0, 1).map(account => account.id)); }).catch(reason => setError((reason as Error).message)); }, [open]);
   const submit = async (event: React.FormEvent) => {
-    event.preventDefault(); setBusy(true); setError('');
+    event.preventDefault(); if (busy || savingDraft) return; setBusy(true); setError('');
     try {
       if (!supportedInstagramVideo) throw new Error('Instagram video publishing requires an MP4 or MOV file.');
       if (activeMedia.mediaType === 'video' && mediaType === 'STORY' && hasVideoSize && videoSizeBytes > 100 * 1024 * 1024) throw new Error('Instagram Story videos must be 100 MB or smaller.');
@@ -111,9 +133,9 @@ export function MetaPublishDialog({ media }: { media: GeneratedMedia; key?: stri
     finally { setCaptionResearching(false); setGeneratingCaption(false); }
   };
   return <>
-    <button type="button" onClick={event => { event.stopPropagation(); setError(''); setActiveMedia(media); setMediaType(media.mediaType === 'video' ? 'REEL' : 'POST'); setCaption(''); setCaptionInstruction(''); setCaptionSources([]); setResearchSources(true); setPublishNow(true); setScheduledAt(suggestedScheduleTime()); setDraftId(undefined); setOpen(true); void readDrafts().catch(e => setError(e.message)); }} className="w-full py-3 bg-fuchsia-700/80 hover:bg-fuchsia-600 text-white rounded-xl flex items-center justify-center gap-2 transition-colors border border-fuchsia-400/30 font-medium">{saved ? <Check className="w-4 h-4" /> : <CalendarClock className="w-4 h-4" />}{saved ? __bsT("Instagram content scheduled") : __bsT("Schedule Instagram")}</button>
+    <button type="button" onClick={event => { event.stopPropagation(); setError(''); setDraftSaved(false); setActiveMedia(media); setMediaType(media.mediaType === 'video' ? 'REEL' : 'POST'); setCaption(''); setCaptionInstruction(''); setCaptionSources([]); setResearchSources(true); setPublishNow(true); setScheduledAt(suggestedScheduleTime()); setDraftId(undefined); setOpen(true); void readDrafts().catch(e => setError(e.message)); }} className="w-full py-3 bg-fuchsia-700/80 hover:bg-fuchsia-600 text-white rounded-xl flex items-center justify-center gap-2 transition-colors border border-fuchsia-400/30 font-medium">{saved ? <Check className="w-4 h-4" /> : <CalendarClock className="w-4 h-4" />}{saved ? __bsT("Instagram content scheduled") : __bsT("Schedule Instagram")}</button>
     {open && createPortal(<div onKeyDown={event => event.stopPropagation()} onClick={event => event.stopPropagation()} className="fixed inset-0 z-[200] flex items-center justify-center bg-black/75 p-4" onMouseDown={event => { event.stopPropagation(); if (event.target === event.currentTarget) setOpen(false); }}>
-      <form role="dialog" aria-modal="true" aria-labelledby="meta-publish-title" onSubmit={event => { event.preventDefault(); event.stopPropagation(); void submit(event); }} className="max-h-[92vh] overflow-y-auto w-full max-w-5xl rounded-2xl border border-white/10 bg-[#161b22] p-6 text-white shadow-2xl">
+      <form role="dialog" aria-modal="true" aria-labelledby="meta-publish-title" onChangeCapture={() => setDraftSaved(false)} onSubmit={event => { event.preventDefault(); event.stopPropagation(); void submit(event); }} className="max-h-[92vh] overflow-y-auto w-full max-w-5xl rounded-2xl border border-white/10 bg-[#161b22] p-6 text-white shadow-2xl">
         <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_340px]"><div className="min-w-0 space-y-4">
         <div className="flex items-center justify-between"><div><h2 id="meta-publish-title" className="text-lg font-semibold">{__bsT("Schedule Instagram content")}</h2><p className="mt-1 text-xs text-gray-400">{__bsT("Choose one or more accounts, format and publish time.")}</p></div><div className="flex gap-2"><button type="button" onClick={() => { setShowDrafts(!showDrafts); void readDrafts().then(setDrafts).catch(e => setError(e.message)); }} className="rounded-lg border border-gray-700 px-2 py-1.5 text-xs"><FolderOpen size={14} className="mr-1 inline" />{__bsT("Drafts")} ({drafts.length})</button><button type="button" aria-label={__bsT("Close")} onClick={() => setOpen(false)} className="rounded-lg p-2 text-gray-400 hover:bg-white/5"><X size={18} /></button></div></div>
         {showDrafts && <div className="max-h-36 space-y-1 overflow-y-auto rounded-lg border border-gray-700 p-2">{drafts.length ? drafts.map(draft => <div key={draft.id} className="flex items-center gap-2"><button type="button" onClick={() => void loadDraft(draft.id)} className="min-w-0 flex-1 truncate text-left text-xs text-violet-200">{draft.title} · {new Date(draft.updated_at).toLocaleString()}</button><button type="button" aria-label={__bsT("Delete draft")} onClick={() => void deleteDraft(draft.id).catch(e => setError(e.message))}><Trash2 size={14} /></button></div>) : <p className="text-xs text-gray-500">{__bsT("No saved drafts yet")}</p>}</div>}
@@ -130,7 +152,8 @@ export function MetaPublishDialog({ media }: { media: GeneratedMedia; key?: stri
         {error && <p role="alert" className="text-xs text-red-300">{error}</p>}
         {!supportedInstagramVideo && <p role="alert" className="text-xs text-amber-200">{__bsT("Instagram accepts MP4 or MOV video files. This saved file cannot be scheduled.")}</p>}
         {activeMedia.mediaType === 'video' && hasVideoSize && videoSizeBytes > 300 * 1024 * 1024 && <p role="alert" className="text-xs text-amber-200">{__bsT("This video exceeds Instagram’s 300 MB Reel limit.")}</p>}
-        <div className="grid grid-cols-2 gap-2"><button type="button" disabled={busy || generatingCaption} onClick={() => void saveDraft().catch(e => setError(e.message))} className="flex items-center justify-center gap-2 rounded-lg border border-violet-400/60 px-3 py-3 text-sm"><Save size={15} />{__bsT("Save draft")}</button><button type="submit" disabled={busy || generatingCaption || !publishAccounts.length || selectedAccountCount === 0 || selectedAccountCount > 20 || !supportedInstagramVideo || activeMedia.mediaType === 'video' && !hasVideoDuration || activeMedia.mediaType === 'video' && mediaType === 'STORY' && !supportsStory || activeMedia.mediaType === 'video' && mediaType === 'REEL' && !supportsReel} className="flex items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-violet-600 to-fuchsia-600 px-3 py-3 text-sm font-semibold disabled:opacity-50">{busy ? <LoaderCircle size={16} className="animate-spin" /> : <CalendarClock size={16} />}{publishNow ? __bsT("Publish as soon as possible") : selectedAccountCount ? `Schedule for ${selectedAccountCount} account${selectedAccountCount === 1 ? '' : 's'}` : __bsT("Select an account")}</button></div>
+        {draftSaved && <p role="status" className="flex items-center gap-1.5 text-xs text-emerald-300"><Check size={14} />{__bsT('Instagram draft saved.')}</p>}
+        <div className="grid grid-cols-2 gap-2"><button type="button" disabled={busy || savingDraft || generatingCaption} onClick={() => void saveDraft()} className="flex items-center justify-center gap-2 rounded-lg border border-violet-400/60 px-3 py-3 text-sm disabled:opacity-50">{savingDraft ? <LoaderCircle size={15} className="animate-spin" /> : draftSaved ? <Check size={15} /> : <Save size={15} />}{savingDraft ? __bsT('Saving draft…') : draftSaved ? __bsT('Draft saved') : __bsT("Save draft")}</button><button type="submit" disabled={busy || savingDraft || generatingCaption || !publishAccounts.length || selectedAccountCount === 0 || selectedAccountCount > 20 || !supportedInstagramVideo || activeMedia.mediaType === 'video' && !hasVideoDuration || activeMedia.mediaType === 'video' && mediaType === 'STORY' && !supportsStory || activeMedia.mediaType === 'video' && mediaType === 'REEL' && !supportsReel} className="flex items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-violet-600 to-fuchsia-600 px-3 py-3 text-sm font-semibold disabled:opacity-50">{busy ? <LoaderCircle size={16} className="animate-spin" /> : <CalendarClock size={16} />}{publishNow ? __bsT("Publish as soon as possible") : selectedAccountCount ? `Schedule for ${selectedAccountCount} account${selectedAccountCount === 1 ? '' : 's'}` : __bsT("Select an account")}</button></div>
         </div><InstagramPhonePreview media={activeMedia} format={mediaType} caption={caption} username={publishAccounts.find(account => accountIds.includes(account.id))?.username || 'instagram'} /></div>
       </form>
     </div>, document.body)}

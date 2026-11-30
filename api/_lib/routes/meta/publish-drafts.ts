@@ -39,6 +39,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const { data, error } = await db.rpc('save_meta_instagram_post_draft', {
     p_user_id: user.id, p_id: id, p_generation_id: generationId, p_title: title.trim(), p_payload: payload,
   });
-  if (error) return res.status(400).json({ error: error.message?.includes('invalid Instagram draft') ? 'The selected image is not available for a draft.' : 'Instagram draft could not be saved.' });
+  if (error) {
+    console.error('Instagram draft save RPC failed:', {
+      code: error.code,
+      message: error.message,
+      details: error.details,
+      hint: error.hint,
+    });
+    return res.status(400).json({ error: error.message?.includes('invalid Instagram draft') ? 'The selected image is not available for a draft.' : 'Instagram draft could not be saved.' });
+  }
   return res.status(200).json({ id: data });
 }
