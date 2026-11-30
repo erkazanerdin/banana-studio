@@ -1097,7 +1097,7 @@ export const saveImage = async (media: GeneratedMedia, expectedUserId?: string, 
   publicUrl: string;
   thumbnailUrl?: string;
   storagePath: string;
-  thumbnailPath: string;
+  thumbnailPath?: string;
 } | undefined> => {
   const operationUserId = await bindMediaSession();
   if (supabase && !operationUserId) return undefined;
@@ -1185,21 +1185,29 @@ export const saveImage = async (media: GeneratedMedia, expectedUserId?: string, 
         if (uploadError) throw new Error(`Storage upload failed: ${uploadError.message}`);
       }
 
+      let resolvedThumbnailPath: string | null = null;
       if (thumbBlob) {
         await assertSameUser();
-        await supabase.storage
+        const { error: thumbnailUploadError } = await supabase.storage
           .from(MEDIA_BUCKET_NAME)
           .upload(thumbnailPath, thumbBlob, {
             contentType: thumbBlob.type || 'image/webp',
             cacheControl: '86400',
             upsert: true
           });
+        if (thumbnailUploadError) {
+          // A preview is optional. Keep the original and let the gallery load it directly.
+          console.warn('Image thumbnail upload failed; keeping the original image:', thumbnailUploadError.message);
+        } else {
+          resolvedThumbnailPath = thumbnailPath;
+        }
       }
 
       const publicUrl = await createMediaAccessUrl(storagePath);
       if (!publicUrl) throw new Error('Could not authorize access to the saved image.');
-      const resolvedThumbnailPath = thumbBlob ? thumbnailPath : null;
-      const thumbnailUrl = thumbBlob ? await createMediaAccessUrl(thumbnailPath) : undefined;
+      const thumbnailUrl = resolvedThumbnailPath
+        ? await createMediaAccessUrl(resolvedThumbnailPath).catch(() => undefined)
+        : undefined;
 
       // Retain diagnostics and prompt/edit metadata when enriching the saved
       // image; upsert replaces the JSON column wholesale.
@@ -1252,7 +1260,7 @@ export const saveImage = async (media: GeneratedMedia, expectedUserId?: string, 
 
       const generationInsertWithPaths = {
         ...generationInsertBase,
-        thumbnail_url: thumbBlob ? getStorageReferenceUrl(thumbnailPath) : null,
+        thumbnail_url: resolvedThumbnailPath ? getStorageReferenceUrl(resolvedThumbnailPath) : null,
         storage_path: storagePath,
         thumbnail_path: resolvedThumbnailPath
       };
@@ -1289,12 +1297,17 @@ export const saveImage = async (media: GeneratedMedia, expectedUserId?: string, 
       if (dbError) throw new Error(`DB upsert failed: ${dbError.message}`);
 
       await deleteImagesFromIndexedDb([media.id]);
-      return { publicUrl, thumbnailUrl, storagePath, thumbnailPath: resolvedThumbnailPath || thumbnailPath };
+      return { publicUrl, thumbnailUrl, storagePath, thumbnailPath: resolvedThumbnailPath || undefined };
     } catch (e: any) {
       if (e.message && e.message.includes('42703')) {
         console.error("Missing DB Column: Please run the provided SQL migration.");
       }
       console.warn("Supabase save failed, falling back to local DB.", e.message || e);
+      // Blob URLs are scoped to this page lifetime. Persisting one as a local
+      // fallback creates an entry that becomes a broken image after refresh.
+      if (media.url.startsWith('blob:')) {
+        throw new Error(`Cloud image upload failed: ${e?.message || 'unknown storage error'}`);
+      }
     }
   }
 

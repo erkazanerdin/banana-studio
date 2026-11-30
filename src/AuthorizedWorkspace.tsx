@@ -49,7 +49,7 @@ const resolveImageModel = (value: unknown): GenerationConfig['imageModel'] => ge
 
 const mergeSavedMedia = (
   media: GeneratedMedia,
-  savedResult?: { publicUrl: string; thumbnailUrl?: string; storagePath: string; thumbnailPath: string }
+  savedResult?: { publicUrl: string; thumbnailUrl?: string; storagePath: string; thumbnailPath?: string }
 ): GeneratedMedia => {
   if (!savedResult) return media;
 
@@ -1435,7 +1435,14 @@ export const AuthorizedWorkspace: React.FC<{
         aspectRatio, resolution: '1K', createdAt: Date.now(), referenceImages: [], mediaType: 'image',
         imageModel: DEFAULT_IMAGE_MODEL, folderId: currentFolderId, status: 'completed',
       };
-      const savedResult = await saveImage(media);
+      const savedResult = await saveImage(media).catch(error => {
+        const message = error instanceof Error ? error.message : String(error);
+        const cloudFailurePrefix = 'Cloud image upload failed:';
+        if (message.startsWith(cloudFailurePrefix)) {
+          throw new Error(`${__bsT(cloudFailurePrefix)}${message.slice(cloudFailurePrefix.length)}`);
+        }
+        throw error;
+      });
       if (!savedResult && !isLocalWorkspace()) throw new Error(__bsT('Image could not be saved to the gallery. Check your connection and try again.'));
       // Use the row and signed URLs produced by the same read path as a page
       // refresh. This avoids leaving a just-uploaded card backed by a stale or
