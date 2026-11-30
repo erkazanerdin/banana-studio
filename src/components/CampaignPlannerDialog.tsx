@@ -99,7 +99,6 @@ export function CampaignPlannerDialog({ open, onClose, onUseVisualPrompt, storag
   const filteredDrafts = savedDrafts.filter(draft => `${draft.title} ${draft.brief} ${draft.status}`.toLocaleLowerCase(language === 'tr' ? 'tr-TR' : 'en-US').includes(savedDraftSearch.trim().toLocaleLowerCase(language === 'tr' ? 'tr-TR' : 'en-US')));
   useEffect(() => { setLoadedMediaRatio(undefined); }, [previewMedia?.id]);
 
-  if (!open) return null;
   const fieldClass = 'w-full rounded-xl border border-white/10 bg-[#0b1018] px-3 py-2.5 text-sm text-white outline-none placeholder:text-gray-500 focus:border-violet-400/60';
   const formatLabel = (format: CampaignFormat) => t(({ text: 'Text only', image: 'Image post', carousel: 'Carousel', story: 'Story', reel: 'Reel' } as const)[format]);
   const patchDay = (patch: Partial<CampaignDay>) => { setDraftStatus('draft'); setPlan(current => current ? ({ ...current, days: current.days.map((day, index) => index === selectedDay ? { ...day, ...patch } : day) }) : current); };
@@ -124,6 +123,7 @@ export function CampaignPlannerDialog({ open, onClose, onUseVisualPrompt, storag
     setIsSavedCampaignPickerOpen(false);
     onInitialDraftOpened?.();
   }, [open, initialDraftId, isLoadingDrafts, draftsLoaded, savedDrafts]);
+  if (!open) return null;
   const persistDraft = async (status: CampaignDraftStatus, asCopy = false) => {
     if (!plan || isSavingDraft) return;
     setIsSavingDraft(true); setError('');
