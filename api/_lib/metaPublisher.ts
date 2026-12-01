@@ -160,6 +160,14 @@ export async function ensurePublishContainer(db: any, job: any, token: string): 
     fields.set('media_type', 'STORIES');
     fields.set(isVideo ? 'video_url' : 'image_url', mediaUrl);
   }
+  if (job.audio_id) {
+    if (job.media_type !== 'REEL') throw new MetaPublishError('Instagram music can only be attached to Reels.', 422, false);
+    fields.set('audio_configuration', JSON.stringify({
+      audio_id: String(job.audio_id),
+      audio_volume: Math.min(100, Math.max(1, Number(job.audio_volume) || 100)),
+      video_volume: Math.min(100, Math.max(1, Number(job.video_volume) || 100)),
+    }));
+  }
   fields.set('is_ai_generated', 'true');
   if (job.caption && job.media_type !== 'STORY') fields.set('caption', job.caption);
   const created = await request(apiUrl(job, `${encodeURIComponent(job.instagram_user_id)}/media`), {

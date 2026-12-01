@@ -40,7 +40,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       if (releaseError) console.error('Instagram token refresh lock release failed; it will expire automatically.');
     }
   }));
-  const { data: jobs, error } = await db.rpc('claim_meta_publish_jobs', { p_limit: 12 });
+  const { data: jobs, error } = await db.rpc('claim_meta_publish_jobs_with_audio', { p_limit: 12 });
   if (error) { console.error('Meta publishing RPC failed:', error.code || 'unknown', error.message.slice(0, 240)); return res.status(503).json({ error: 'Publishing queue unavailable' }); }
   if (!Array.isArray(jobs)) return res.status(503).json({ error: 'Publishing queue unavailable' });
   const outcomes = await Promise.allSettled(jobs.map(async (job: any) => {

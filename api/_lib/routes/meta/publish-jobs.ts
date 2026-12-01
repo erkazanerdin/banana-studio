@@ -1,6 +1,7 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { applyCors, createServiceRoleClient, requireUser } from '../../auth.js';
 import { cleanupPreparedImage } from '../../metaMediaCleanup.js';
+import { decryptServerSecret } from '../../secretEncryption.js';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   applyCors(res); res.setHeader('Cache-Control', 'private, no-store');
@@ -38,9 +39,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     await cleanupPreparedImage(db, body.id);
     return res.status(200).json({ ok: true });
   }
-  const { generationId, mediaType, caption, scheduledAt } = body || {};
+  const { generationId, mediaType, caption, scheduledAt, audioId, audioVolume = 100, videoVolume = 100 } = body || {};
   const accountIds: unknown = Array.isArray(body?.accountIds) ? body.accountIds : typeof body?.accountId === 'string' ? [body.accountId] : null;
   if (body?.campaign === true) {
+    if (body.audioId) return res.status(400).json({ error: 'Instagram music can be selected for an individual Reel schedule.' });
     const items: unknown = body.items;
     if (!Array.isArray(accountIds) || accountIds.length < 1 || accountIds.length > 20
       || accountIds.some(id => typeof id !== 'string' || !id) || new Set(accountIds).size !== accountIds.length
@@ -87,10 +89,40 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     || typeof caption !== 'string' || caption.length > 2200 || typeof scheduledAt !== 'string' || !Number.isFinite(Date.parse(scheduledAt))) {
     return res.status(400).json({ error: 'Choose one or more unique accounts and enter valid media, caption and schedule details.' });
   }
-  const { data, error } = await db.rpc('create_meta_publish_jobs', {
-    p_user_id: user.id, p_account_ids: accountIds, p_generation_id: generationId,
-    p_media_type: mediaType, p_caption: caption, p_scheduled_at: new Date(scheduledAt).toISOString(),
-  });
+  if (audioId !== undefined && audioId !== null && audioId !== ''
+    && (typeof audioId !== 'string' || !/^\d{5,30}$/.test(audioId) || mediaType !== 'REEL'
+      || !Number.isInteger(audioVolume) || audioVolume < 1 || audioVolume > 100
+      || !Number.isInteger(videoVolume) || videoVolume < 1 || videoVolume > 100)) {
+    return res.status(400).json({ error: 'Instagram music can only be attached to Reels. Choose a valid track and volume.' });
+  }
+  if (audioId) {
+    for (const accountId of accountIds as string[]) {
+      const { data: rows, error: accountError } = await db.rpc('get_meta_instagram_account', { p_user_id: user.id, p_id: accountId });
+      const account = Array.isArray(rows) ? rows[0] : null;
+      if (accountError || !account) return res.status(400).json({ error: 'An Instagram account could not be verified for music publishing.' });
+      try {
+        const credentials = JSON.parse(decryptServerSecret(`meta-instagram:${user.id}:${account.instagram_user_id}:v1`, {
+          ciphertext: account.ciphertext, nonce: account.nonce, auth_tag: account.auth_tag,
+        }));
+        if (credentials.version !== 2 || credentials.authMethod === 'instagram_login' || !credentials.userAccessToken) {
+          return res.status(409).json({ error: 'Instagram music is available only for accounts connected through Facebook Login. Remove Instagram Login accounts from this schedule.' });
+        }
+      } catch (cause) {
+        if (cause instanceof SyntaxError) return res.status(401).json({ error: 'Reconnect an Instagram account before scheduling music.' });
+        return res.status(401).json({ error: 'Reconnect an Instagram account before scheduling music.' });
+      }
+    }
+  }
+  const { data, error } = audioId
+    ? await db.rpc('create_meta_publish_jobs_with_audio', {
+      p_user_id: user.id, p_account_ids: accountIds, p_generation_id: generationId,
+      p_media_type: mediaType, p_caption: caption, p_scheduled_at: new Date(scheduledAt).toISOString(),
+      p_audio_id: audioId, p_audio_volume: audioVolume, p_video_volume: videoVolume,
+    })
+    : await db.rpc('create_meta_publish_jobs', {
+      p_user_id: user.id, p_account_ids: accountIds, p_generation_id: generationId,
+      p_media_type: mediaType, p_caption: caption, p_scheduled_at: new Date(scheduledAt).toISOString(),
+    });
   if (error) {
     const allowedErrors = [
       'Instagram Story videos must be 3 to 60 seconds long.',

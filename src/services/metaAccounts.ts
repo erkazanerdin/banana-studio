@@ -1,6 +1,7 @@
 import { supabase } from './authService';
 
-export interface MetaInstagramAccount { id: string; instagram_user_id: string; username: string; account_type: string; token_expires_at: string; permissions: string[]; }
+export interface MetaInstagramAccount { id: string; instagram_user_id: string; username: string; account_type: string; token_expires_at: string; permissions: string[]; auth_method?: 'facebook_login'|'instagram_login'|'unknown'; }
+export interface MetaInstagramAudio { audio_id: string; title: string; artist: string; duration_in_ms: number; cover_artwork_thumbnail_url: string | null; preview_url: string | null; preview_link: string | null; is_ads_eligible: boolean; }
 export type MetaConnectProvider = 'instagram_login' | 'facebook_login';
 export interface MetaConnectOptions { instagram_login: boolean; facebook_login: boolean; }
 export interface MetaPublishJob { id: string; account_id: string; username: string; generation_id: string; media_type: 'POST'|'REEL'|'STORY'; caption: string; scheduled_at: string; status: 'scheduled'|'processing'|'completed'|'failed'|'cancelled'; source: 'manual'|'automatic'; post_id?: string | null; error?: string | null; created_at: string; }
@@ -18,6 +19,16 @@ const request = async (path: string, init?: RequestInit) => {
   return payload;
 };
 export const listMetaAccounts = async (): Promise<MetaInstagramAccount[]> => (await request('/api/meta/accounts')).accounts;
+export const searchMetaInstagramAudio = async (accountId: string, query = ''): Promise<MetaInstagramAudio[]> => {
+  const params = new URLSearchParams({ accountId });
+  if (query.trim()) params.set('q', query.trim());
+  return (await request(`/api/meta/audio?${params}`)).audio;
+};
+export const getMetaInstagramAudio = async (accountId: string, audioId: string): Promise<MetaInstagramAudio | null> => {
+  const params = new URLSearchParams({ accountId, audioId });
+  const rows = (await request(`/api/meta/audio?${params}`)).audio;
+  return Array.isArray(rows) ? rows[0] || null : null;
+};
 export const getMetaConnectOptions = async (): Promise<MetaConnectOptions> => (await request('/api/meta/connect?provider=options')).providers;
 export const startMetaConnect = async (provider: MetaConnectProvider): Promise<string> => (await request(`/api/meta/connect?provider=${provider}`)).url;
 export const disconnectMetaAccount = async (id: string): Promise<void> => { await request('/api/meta/accounts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'disconnect', id }) }); };
@@ -25,7 +36,7 @@ export const listMetaPublishJobs = async (cursor?: MetaPublishJobsCursor): Promi
   const query = cursor ? `?beforeCreatedAt=${encodeURIComponent(cursor.createdAt)}&beforeId=${encodeURIComponent(cursor.id)}` : '';
   return request(`/api/meta/publish-jobs${query}`);
 };
-export const createMetaPublishJobs = async (input: { accountIds: string[]; generationId: string; mediaType: MetaPublishJob['media_type']; caption: string; scheduledAt: string }): Promise<string[]> => (await request('/api/meta/publish-jobs', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input) })).ids;
+export const createMetaPublishJobs = async (input: { accountIds: string[]; generationId: string; mediaType: MetaPublishJob['media_type']; caption: string; scheduledAt: string; audioId?: string; audioVolume?: number; videoVolume?: number }): Promise<string[]> => (await request('/api/meta/publish-jobs', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input) })).ids;
 export const createMetaPublishCampaignJobs = async (input: { accountIds: string[]; items: Array<{ generationId: string; mediaType: MetaPublishJob['media_type']; caption: string; scheduledAt: string }> }): Promise<string[]> => (await request('/api/meta/publish-jobs', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...input, campaign: true }) })).ids;
 export const createMetaPublishJob = async (input: { accountId: string; generationId: string; mediaType: MetaPublishJob['media_type']; caption: string; scheduledAt: string }): Promise<string> => (await request('/api/meta/publish-jobs', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input) })).id;
 export const listMetaInstagramDrafts = async (): Promise<MetaInstagramPostDraft[]> => (await request('/api/meta/publish-drafts')).drafts;
