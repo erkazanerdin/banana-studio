@@ -3,6 +3,40 @@ import { applyCors, createServiceRoleClient, requireUser } from '../../auth.js';
 import { cleanupPreparedImage } from '../../metaMediaCleanup.js';
 import { decryptServerSecret } from '../../secretEncryption.js';
 
+const queueErrorReasons: Array<{ match: string; code: string; message: string }> = [
+  { match: 'schedule time outside allowed window', code: 'SCHEDULE_TIME_OUT_OF_RANGE', message: 'Choose a publish time at least 2 minutes from now and within 365 days.' },
+  { match: 'media not available', code: 'MEDIA_NOT_AVAILABLE', message: 'The selected media is still uploading or is not available in your gallery. Refresh the gallery and select it again.' },
+  { match: 'media is outside account storage', code: 'MEDIA_STORAGE_MISMATCH', message: 'The selected video is not stored in your account’s cloud gallery. Upload it again before scheduling.' },
+  { match: 'media type mismatch', code: 'MEDIA_TYPE_MISMATCH', message: 'Select a video for Reel publishing.' },
+  { match: 'publishing permission unavailable', code: 'PUBLISH_PERMISSION_MISSING', message: 'Your Instagram account is missing publishing permission. Reconnect it in AI settings and grant publishing access.' },
+  { match: 'invalid publishing options', code: 'INVALID_PUBLISH_OPTIONS', message: 'The publishing options are invalid. Check the selected account, caption, format, and schedule.' },
+  { match: 'invalid Instagram Reel audio configuration', code: 'INVALID_REEL_AUDIO', message: 'Instagram music settings are invalid. Remove the track and retry, or reconnect the account through Facebook Login.' },
+  { match: 'Instagram Reel audio could not be saved', code: 'REEL_AUDIO_SAVE_FAILED', message: 'Instagram music settings could not be saved for this Reel. Remove the track and retry.' },
+  { match: 'Instagram Story videos must be 3 to 60 seconds long.', code: 'STORY_DURATION_UNSUPPORTED', message: 'Instagram Story videos must be 3 to 60 seconds long.' },
+  { match: 'Instagram Reels must be 3 seconds to 15 minutes long.', code: 'REEL_DURATION_UNSUPPORTED', message: 'Instagram Reels must be 3 seconds to 15 minutes long.' },
+  { match: 'Instagram Reels must be 15 minutes or shorter.', code: 'REEL_DURATION_UNSUPPORTED', message: 'Instagram Reels must be 15 minutes or shorter.' },
+  { match: 'Instagram video publishing requires an MP4 or MOV file.', code: 'VIDEO_FORMAT_UNSUPPORTED', message: 'Instagram video publishing requires an MP4 or MOV file.' },
+  { match: 'Instagram Story videos must be 100 MB or smaller.', code: 'STORY_FILE_TOO_LARGE', message: 'Instagram Story videos must be 100 MB or smaller.' },
+  { match: 'Instagram Reels must be 300 MB or smaller.', code: 'REEL_FILE_TOO_LARGE', message: 'Instagram Reels must be 300 MB or smaller.' },
+];
+
+function queueFailure(error: any, fallback: string, rollbackMessage?: string) {
+  const databaseMessage = typeof error?.message === 'string' ? error.message : '';
+  const reason = queueErrorReasons.find(item => databaseMessage.includes(item.match));
+  if (reason) return { status: 400, body: { error: reason.message, errorCode: reason.code } };
+
+  // Keep PostgREST's diagnostic on the server while returning no database
+  // internals or user media paths to the browser.
+  console.error('[meta-publish-jobs] queue RPC failed', {
+    code: typeof error?.code === 'string' ? error.code : undefined,
+    message: databaseMessage || 'Unknown database error',
+  });
+  return {
+    status: 503,
+    body: { error: rollbackMessage || fallback, errorCode: 'QUEUE_VALIDATION_FAILED' },
+  };
+}
+
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   applyCors(res); res.setHeader('Cache-Control', 'private, no-store');
   if (req.method === 'OPTIONS') return res.status(200).end();
@@ -68,16 +102,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           await db.rpc('cancel_meta_publish_job', { p_user_id: user.id, p_id: id });
           await cleanupPreparedImage(db, id);
         }
-        const allowedErrors = [
-          'Instagram Story videos must be 3 to 60 seconds long.',
-          'Instagram Reels must be 3 seconds to 15 minutes long.',
-          'Instagram Reels must be 15 minutes or shorter.',
-          'Instagram video publishing requires an MP4 or MOV file.',
-          'Instagram Story videos must be 100 MB or smaller.',
-          'Instagram Reels must be 300 MB or smaller.',
-        ];
-        const message = allowedErrors.find(candidate => error.message?.includes(candidate));
-        return res.status(400).json({ error: message || 'Campaign could not be fully scheduled. Any earlier items were cancelled.' });
+        const failure = queueFailure(error, 'Campaign could not be fully scheduled.', 'Campaign could not be fully scheduled. Any earlier items were cancelled.');
+        return res.status(failure.status).json(failure.body);
       }
       if (Array.isArray(data)) ids.push(...data);
     }
@@ -124,16 +150,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       p_media_type: mediaType, p_caption: caption, p_scheduled_at: new Date(scheduledAt).toISOString(),
     });
   if (error) {
-    const allowedErrors = [
-      'Instagram Story videos must be 3 to 60 seconds long.',
-      'Instagram Reels must be 3 seconds to 15 minutes long.',
-      'Instagram Reels must be 15 minutes or shorter.',
-      'Instagram video publishing requires an MP4 or MOV file.',
-      'Instagram Story videos must be 100 MB or smaller.',
-      'Instagram Reels must be 300 MB or smaller.',
-    ];
-    const message = allowedErrors.find(candidate => error.message?.includes(candidate));
-    return res.status(400).json({ error: message || 'The media or schedule is not eligible for publishing.' });
+    const failure = queueFailure(error, 'Queue could not be created because of a server error. Please try again.');
+    return res.status(failure.status).json(failure.body);
   }
   return res.status(201).json({ ids: data, id: Array.isArray(data) ? data[0] : null });
 }

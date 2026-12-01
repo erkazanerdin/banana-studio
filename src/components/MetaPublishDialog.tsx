@@ -251,7 +251,7 @@ export function MetaPublishDialog({ media, initialDraftId, onInitialDraftOpened 
         {!publishNow && <label className="block space-y-1.5"><span className="text-xs text-gray-300">{__bsT("Publish at your local time")}</span><input type="datetime-local" required min={localDateTime(new Date(Date.now() + 2 * 60_000))} value={scheduledAt} onChange={event => setScheduledAt(event.target.value)} className="w-full rounded-lg border border-gray-700 bg-gray-900 px-3 py-2.5 text-sm [color-scheme:dark]" /></label>}
         {publishNow && <p className="text-[11px] leading-relaxed text-amber-200">{__bsT("Your post enters the publishing queue now and is sent on the next scheduler run. Instagram may take additional time to process it.")}</p>}
         <p className="text-[11px] leading-relaxed text-gray-500"><Instagram className="mr-1 inline h-3 w-3" />{__bsT("The server sends this to Instagram at the scheduled time. The original media stays in your private gallery.")}</p>
-        {error && <p role="alert" className="text-xs text-red-300">{error}</p>}
+        {error && <p role="alert" className="text-xs text-red-300">{__bsT(error)}</p>}
         {!supportedInstagramVideo && <p role="alert" className="text-xs text-amber-200">{__bsT("Instagram accepts MP4 or MOV video files. This saved file cannot be scheduled.")}</p>}
         {activeMedia.mediaType === 'video' && hasVideoSize && videoSizeBytes > 300 * 1024 * 1024 && <p role="alert" className="text-xs text-amber-200">{__bsT("This video exceeds Instagram’s 300 MB Reel limit.")}</p>}
         {draftSaved && <p role="status" className="flex items-center gap-1.5 text-xs text-emerald-300"><Check size={14} />{__bsT('Instagram draft saved.')}</p>}
