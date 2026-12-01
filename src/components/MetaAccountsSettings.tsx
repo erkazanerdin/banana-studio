@@ -10,7 +10,7 @@ function canPublish(account: MetaInstagramAccount) {
     && account.permissions?.includes('instagram_business_content_publish');
 }
 
-export function MetaAccountsSettings({ isAdmin, onOpenPublishing }: { isAdmin: boolean; onOpenPublishing: () => void }) {
+export function MetaAccountsSettings({ onOpenPublishing }: { onOpenPublishing: () => void }) {
   const { t } = useLocale();
   const [accounts, setAccounts] = useState<MetaInstagramAccount[]>([]);
   const [accountsLoaded, setAccountsLoaded] = useState(false);
@@ -34,9 +34,9 @@ export function MetaAccountsSettings({ isAdmin, onOpenPublishing }: { isAdmin: b
     void refresh().catch(error => setMessage((error as Error).message));
     void getMetaConnectOptions().then(options => {
       setConnectOptions(options);
-      setSelectedProvider(options.instagram_login ? 'instagram_login' : isAdmin && options.facebook_login ? 'facebook_login' : null);
+      setSelectedProvider(options.instagram_login ? 'instagram_login' : options.facebook_login ? 'facebook_login' : null);
     }).catch(error => setMessage((error as Error).message));
-  }, [isAdmin]);
+  }, []);
 
   const connect = async (provider = selectedProvider) => {
     if (!provider) return;
@@ -61,7 +61,10 @@ export function MetaAccountsSettings({ isAdmin, onOpenPublishing }: { isAdmin: b
 
   const hasReadyAccount = accounts.some(canPublish);
   const canSelectInstagram = Boolean(connectOptions?.instagram_login);
-  const canSelectFacebook = isAdmin && Boolean(connectOptions?.facebook_login);
+  // The server computes this option using the authenticated profile role and
+  // configured credentials. Keep one source of truth so a stale client role
+  // cannot make the admin-only method flash and then disappear.
+  const canSelectFacebook = Boolean(connectOptions?.facebook_login);
   const stepOneDone = accounts.length > 0;
   const stepTwoDone = Boolean(selectedProvider);
 
