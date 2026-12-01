@@ -63,6 +63,7 @@ Bu uygulamaya ayrılmış boş bir proje kullan. Başlangıç SQL'i sabit adlarl
 29. Instagram taslak RPC erişimini servis rolü anahtar biçimleriyle uyumlu hale getirmek için [`20261130160000_harden_meta_instagram_post_drafts_rpc.sql`](../../supabase/migrations/20261130160000_harden_meta_instagram_post_drafts_rpc.sql) migration'ını çalıştır.
 30. Yayın yönetiminde en yeni işleri önce göstermek ve geçmişi güvenli sayfalamak için [`20261130170000_meta_publish_recent_history.sql`](../../supabase/migrations/20261130170000_meta_publish_recent_history.sql) migration'ını çalıştır.
 31. Zamanlanmış Reels gönderilerinde isteğe bağlı Instagram müzik parçasını ve ses düzeylerini saklamak için [`20261201120000_meta_instagram_audio.sql`](../../supabase/migrations/20261201120000_meta_instagram_audio.sql) migration'ını çalıştır. Bu müzik özelliği Facebook Login ile bağlanan hesaplarda kullanılabilir.
+32. Supabase `sb_secret` anahtarıyla gelen servis rolü claim'ini tüm sunucu RPC'lerinde doğrulamak için [`20261201130000_service_role_claims_compat.sql`](../../supabase/migrations/20261201130000_service_role_claims_compat.sql) migration'ını çalıştır. Bu, müzikli Reels kuyruğu ve yayın işçisinin RPC çağrılarını da kapsar.
 
 **Alternatif: Supabase CLI ile migration'ları uygula.** Repo kökünde CLI oturumunu aç, yeni boş projeye bağlan ve uygulanacak listeyi önce ön izle:
 
