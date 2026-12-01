@@ -57,6 +57,7 @@ interface ControlsProps {
   onBrainstormGenerate?: (request: BrainstormGenerationRequest) => void;
   campaignStorageKey: string;
   campaignDraftToOpen?: string;
+  openCampaignRequest?: number;
   onCampaignDraftOpened?: () => void;
   campaignImages: CampaignPreviewMedia[];
   isBrainstormPreparing?: boolean;
@@ -365,6 +366,7 @@ export const Controls: React.FC<ControlsProps> = ({
   onBrainstormGenerate,
   campaignStorageKey,
   campaignDraftToOpen,
+  openCampaignRequest = 0,
   onCampaignDraftOpened,
   campaignImages,
   isBrainstormPreparing = false,
@@ -501,6 +503,7 @@ export const Controls: React.FC<ControlsProps> = ({
   const [brainstormIdeaCount, setBrainstormIdeaCount] = useState(5);
   const [isCampaignPlannerOpen, setIsCampaignPlannerOpen] = useState(false);
   useEffect(() => { if (campaignDraftToOpen) setIsCampaignPlannerOpen(true); }, [campaignDraftToOpen]);
+  useEffect(() => { if (openCampaignRequest > 0) setIsCampaignPlannerOpen(true); }, [openCampaignRequest]);
   const brainstormButtonRef = useRef<HTMLButtonElement>(null);
   const brainstormPanelRef = useRef<HTMLDivElement>(null);
   const [brainstormPanelPos, setBrainstormPanelPos] = useState({ bottom: 0, left: 0 });

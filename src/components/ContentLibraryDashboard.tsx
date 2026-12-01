@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { CalendarDays, Clock3, Image as ImageIcon, Instagram, Loader2, Search, Trash2, X } from 'lucide-react';
+import { CalendarDays, Clock3, Image as ImageIcon, Instagram, Loader2, Plus, Search, Trash2, X } from 'lucide-react';
 import { useLocale } from '../i18n/LocaleProvider';
 import { deleteCampaignDraft, listCampaignDrafts, type CampaignDraft } from '../services/campaignDrafts';
 import { deleteMetaInstagramDraft, listMetaInstagramDrafts, type MetaInstagramPostDraft } from '../services/metaAccounts';
@@ -8,15 +8,18 @@ import type { GeneratedMedia } from '../types';
 
 type LibraryTab = 'instagram' | 'campaigns';
 
-export function ContentLibraryDashboard({ onClose, storageKey, images, onOpenInstagramDraft, onOpenCampaign }: {
+export function ContentLibraryDashboard({ onClose, storageKey, images, onOpenInstagramDraft, onOpenCampaign, onCreateCampaign, initialTab = 'instagram', campaignOnly = false }: {
   onClose: () => void;
   storageKey: string;
   images: GeneratedMedia[];
   onOpenInstagramDraft: (draft: MetaInstagramPostDraft) => void;
   onOpenCampaign: (id: string) => void;
+  onCreateCampaign?: () => void;
+  initialTab?: LibraryTab;
+  campaignOnly?: boolean;
 }) {
   const { t, language } = useLocale();
-  const [tab, setTab] = useState<LibraryTab>('instagram');
+  const [tab, setTab] = useState<LibraryTab>(initialTab);
   const [instagramDrafts, setInstagramDrafts] = useState<MetaInstagramPostDraft[]>([]);
   const [campaigns, setCampaigns] = useState<CampaignDraft[]>([]);
   const [query, setQuery] = useState('');
@@ -28,7 +31,10 @@ export function ContentLibraryDashboard({ onClose, storageKey, images, onOpenIns
   useEffect(() => {
     let active = true;
     setLoading(true);
-    void Promise.all([listMetaInstagramDrafts(), listCampaignDrafts(storageKey)]).then(([draftRows, campaignRows]) => {
+    const loadRows = campaignOnly
+      ? listCampaignDrafts(storageKey).then(campaignRows => [[], campaignRows] as [MetaInstagramPostDraft[], CampaignDraft[]])
+      : Promise.all([listMetaInstagramDrafts(), listCampaignDrafts(storageKey)]);
+    void loadRows.then(([draftRows, campaignRows]) => {
       if (!active) return;
       setInstagramDrafts(draftRows);
       setCampaigns(campaignRows);
@@ -38,7 +44,7 @@ export function ContentLibraryDashboard({ onClose, storageKey, images, onOpenIns
     const closeOnEscape = (event: KeyboardEvent) => { if (event.key === 'Escape' && !busyId) onClose(); };
     window.addEventListener('keydown', closeOnEscape);
     return () => { active = false; window.removeEventListener('keydown', closeOnEscape); };
-  }, [storageKey, t, onClose]);
+  }, [storageKey, t, onClose, campaignOnly]);
 
   const filteredInstagram = useMemo(() => instagramDrafts.filter(draft => `${draft.title} ${draft.payload.caption || ''} ${draft.payload.captionInstruction || ''}`.toLocaleLowerCase(locale).includes(query.trim().toLocaleLowerCase(locale))), [instagramDrafts, locale, query]);
   const filteredCampaigns = useMemo(() => campaigns.filter(draft => `${draft.title} ${draft.brief} ${draft.platform} ${draft.status}`.toLocaleLowerCase(locale).includes(query.trim().toLocaleLowerCase(locale))), [campaigns, locale, query]);
@@ -61,12 +67,14 @@ export function ContentLibraryDashboard({ onClose, storageKey, images, onOpenIns
   return createPortal(<div role="presentation" onMouseDown={event => { if (event.target === event.currentTarget && !busyId) onClose(); }} className="fixed inset-0 z-[14000] flex items-center justify-center bg-black/75 p-3 backdrop-blur-sm sm:p-6">
     <section role="dialog" aria-modal="true" aria-labelledby="content-library-title" className="flex max-h-[90dvh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#101720] text-white shadow-2xl">
       <header className="flex items-center justify-between border-b border-white/[0.08] px-5 py-4">
-        <div><h2 id="content-library-title" className="text-base font-semibold">{t('Content library')}</h2><p className="mt-1 text-xs text-gray-400">{t('Manage Instagram drafts and saved campaigns from one place.')}</p></div>
+        <div><h2 id="content-library-title" className="text-base font-semibold">{campaignOnly ? t('Campaign management') : t('Content library')}</h2><p className="mt-1 text-xs text-gray-400">{campaignOnly ? t('Create, find and edit your saved campaigns.') : t('Manage Instagram drafts and saved campaigns from one place.')}</p></div>
         <button type="button" onClick={onClose} aria-label={t('Close')} className="rounded-lg p-2 text-gray-400 hover:bg-white/5 hover:text-white"><X size={18} /></button>
       </header>
       <div className="flex flex-wrap items-center gap-2 border-b border-white/[0.08] px-5 py-3">
-        <button type="button" onClick={() => setTab('instagram')} className={`inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs ${tab === 'instagram' ? 'bg-fuchsia-500/15 text-fuchsia-200' : 'text-gray-400 hover:bg-white/5'}`}><Instagram size={14} />{t('Instagram drafts')}<span className="text-[10px] opacity-70">{instagramDrafts.length}</span></button>
-        <button type="button" onClick={() => setTab('campaigns')} className={`inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs ${tab === 'campaigns' ? 'bg-violet-500/15 text-violet-200' : 'text-gray-400 hover:bg-white/5'}`}><CalendarDays size={14} />{t('Saved campaigns')}<span className="text-[10px] opacity-70">{campaigns.length}</span></button>
+        {!campaignOnly && <button type="button" onClick={() => setTab('instagram')} className={`inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs ${tab === 'instagram' ? 'bg-fuchsia-500/15 text-fuchsia-200' : 'text-gray-400 hover:bg-white/5'}`}><Instagram size={14} />{t('Instagram drafts')}<span className="text-[10px] opacity-70">{instagramDrafts.length}</span></button>}
+        {!campaignOnly && <button type="button" onClick={() => setTab('campaigns')} className={`inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs ${tab === 'campaigns' ? 'bg-violet-500/15 text-violet-200' : 'text-gray-400 hover:bg-white/5'}`}><CalendarDays size={14} />{t('Saved campaigns')}<span className="text-[10px] opacity-70">{campaigns.length}</span></button>}
+        {campaignOnly && <span className="inline-flex items-center gap-2 rounded-lg bg-violet-500/15 px-3 py-2 text-xs text-violet-200"><CalendarDays size={14} />{t('Saved campaigns')}<span className="text-[10px] opacity-70">{campaigns.length}</span></span>}
+        {campaignOnly && onCreateCampaign && <button type="button" onClick={onCreateCampaign} className="inline-flex items-center gap-2 rounded-lg bg-violet-600 px-3 py-2 text-xs font-medium text-white transition-colors hover:bg-violet-500"><Plus size={14} />{t('New campaign')}</button>}
         <label className="relative ml-auto block min-w-[220px] flex-1 sm:max-w-sm"><span className="sr-only">{tab === 'instagram' ? t('Search Instagram drafts') : t('Search saved campaigns')}</span><Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" /><input value={query} onChange={event => setQuery(event.target.value)} placeholder={tab === 'instagram' ? t('Search Instagram drafts') : t('Search saved campaigns')} className="w-full rounded-xl border border-gray-700 bg-gray-900 py-2 pl-9 pr-3 text-xs outline-none focus:border-violet-400/60" /></label>
       </div>
       {error && <div role="alert" className="mx-5 mt-4 rounded-xl border border-rose-400/20 bg-rose-400/5 px-3 py-2 text-xs text-rose-200">{error}</div>}

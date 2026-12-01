@@ -209,6 +209,7 @@ export const AuthorizedWorkspace: React.FC<{
   const [selectedImageId, setSelectedImageId] = useState<string | null>(null);
   const [instagramDraftToOpen, setInstagramDraftToOpen] = useState<MetaInstagramPostDraft | null>(null);
   const [campaignDraftToOpen, setCampaignDraftToOpen] = useState('');
+  const [openCampaignRequest, setOpenCampaignRequest] = useState(0);
   const [isHistoryOpen, setIsHistoryOpen] = useState<boolean>(false);
 
   // --- URL Hash Sync ---
@@ -1953,7 +1954,7 @@ export const AuthorizedWorkspace: React.FC<{
   return (
     <div className="relative flex h-screen w-full flex-row overflow-hidden bg-[#0d1117] font-sans text-white selection:bg-violet-500/30">
 
-      <WorkspaceBar profile={userProfile} onOpenAdmin={() => { setHasOpenedAdminPanel(true); setIsAdminPanelOpen(true); }} onSignOut={handleSignOut} onOpenMedia={id => { setCurrentFolderId(null); setSelectedImageId(id); }} images={generatedMedia} storageKey={userId} onOpenInstagramDraft={draft => { setInstagramDraftToOpen(draft); setCurrentFolderId(null); setSelectedImageId(draft.generation_id); }} onOpenCampaign={id => setCampaignDraftToOpen(id)} />
+      <WorkspaceBar profile={userProfile} onOpenAdmin={() => { setHasOpenedAdminPanel(true); setIsAdminPanelOpen(true); }} onSignOut={handleSignOut} onOpenMedia={id => { setCurrentFolderId(null); setSelectedImageId(id); }} images={generatedMedia} storageKey={userId} onOpenInstagramDraft={draft => { setInstagramDraftToOpen(draft); setCurrentFolderId(null); setSelectedImageId(draft.generation_id); }} onOpenCampaign={id => setCampaignDraftToOpen(id)} onCreateCampaign={() => setOpenCampaignRequest(request => request + 1)} />
       {/* Admin Panel */}
       {!isLocalWorkspace() && userProfile?.role === 'admin' && hasOpenedAdminPanel && <React.Suspense fallback={isAdminPanelOpen ? <div role="status" className="fixed inset-0 z-[150] grid place-items-center bg-black/70 text-sm text-gray-300">{__bsT("Loading admin panel…")}</div> : null}><AdminPanel
         isOpen={isAdminPanelOpen}
@@ -2019,6 +2020,7 @@ export const AuthorizedWorkspace: React.FC<{
           onBrainstormGenerate={handleBrainstormGenerate}
           campaignStorageKey={userId}
           campaignDraftToOpen={campaignDraftToOpen}
+          openCampaignRequest={openCampaignRequest}
           onCampaignDraftOpened={() => setCampaignDraftToOpen('')}
           campaignImages={[...generatedMedia].filter(media => !media.isLoading && media.status !== 'failed' && !!media.url).sort((a, b) => b.createdAt - a.createdAt).slice(0, 40).map(({ id, url, thumbnailUrl, prompt, originalPrompt, mediaType, aspectRatio, videoAspectRatio }) => ({ id, url, thumbnailUrl, prompt, originalPrompt, mediaType, aspectRatio: mediaType === 'video' ? videoAspectRatio : aspectRatio }))}
           isBrainstormPreparing={isBrainstormPreparing}

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { CalendarDays, Instagram, KeyRound, Library, LogOut, PanelsTopLeft, Settings, Shield, X } from 'lucide-react';
+import { CalendarDays, Instagram, KeyRound, Library, LogOut, Megaphone, PanelsTopLeft, Settings, Shield, X } from 'lucide-react';
 import { isLocalWorkspace } from '../lib/config/runtimeConfig';
 import type { GeneratedMedia, UserProfile } from '../types';
 import { postNativeAction } from '../../desktop/shared/nativeBridge';
@@ -23,17 +23,20 @@ type WorkspaceBarProps = {
   storageKey: string;
   onOpenInstagramDraft: (draft: MetaInstagramPostDraft) => void;
   onOpenCampaign: (id: string) => void;
+  onCreateCampaign: () => void;
 };
 
-export function WorkspaceBar({ profile, onOpenAdmin, onSignOut, onOpenMedia, images, storageKey, onOpenInstagramDraft, onOpenCampaign }: WorkspaceBarProps) {
+export function WorkspaceBar({ profile, onOpenAdmin, onSignOut, onOpenMedia, images, storageKey, onOpenInstagramDraft, onOpenCampaign, onCreateCampaign }: WorkspaceBarProps) {
   const { language, setLanguage, t } = useLocale();
   const local = isLocalWorkspace();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [publishingOpen, setPublishingOpen] = useState(false);
   const [libraryOpen, setLibraryOpen] = useState(false);
+  const [libraryMode, setLibraryMode] = useState<'all' | 'campaigns'>('all');
   const [settingsTarget, setSettingsTarget] = useState<'provider-keys' | 'meta-accounts' | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const closePublishing = useCallback(() => setPublishingOpen(false), []);
+  const closeLibrary = useCallback(() => setLibraryOpen(false), []);
   const openSettings = (target: typeof settingsTarget = null) => {
     setSettingsTarget(target);
     setSettingsOpen(true);
@@ -98,8 +101,11 @@ export function WorkspaceBar({ profile, onOpenAdmin, onSignOut, onOpenMedia, ima
         <div aria-current="page" title={t('Studio')} className={`${navButton} bg-violet-500/[0.14] text-violet-200 ring-1 ring-inset ring-violet-400/20`}>
           <PanelsTopLeft size={17} className="shrink-0" /><span className={navLabel}>{t('Studio')}</span>
         </div>
-        <button type="button" onClick={() => setLibraryOpen(true)} title={t('Content library')} className={`${navButton} ${inactive}`}>
+        <button type="button" onClick={() => { setLibraryMode('all'); setLibraryOpen(true); }} title={t('Content library')} className={`${navButton} ${inactive}`}>
           <Library size={17} className="shrink-0" /><span className={navLabel}>{t('Content library')}</span>
+        </button>
+        <button type="button" onClick={() => { setLibraryMode('campaigns'); setLibraryOpen(true); }} title={t('Campaigns')} className={`${navButton} ${inactive}`}>
+          <Megaphone size={17} className="shrink-0" /><span className={navLabel}>{t('Campaigns')}</span>
         </button>
         {!local && <button type="button" onClick={() => setPublishingOpen(true)} title={t('Publishing')} className={`${navButton} ${inactive}`}>
           <CalendarDays size={17} className="shrink-0" /><span className={navLabel}>{t('Publishing')}</span>
@@ -138,6 +144,6 @@ export function WorkspaceBar({ profile, onOpenAdmin, onSignOut, onOpenMedia, ima
       </section>
     </dialog>
     {publishingOpen && <React.Suspense fallback={<div role="status" className="fixed inset-0 z-[300] grid place-items-center bg-black/75 text-sm text-gray-300">{t('Loading publishing dashboard…')}</div>}><MetaPublishDashboard onClose={closePublishing} onOpenMedia={onOpenMedia ? id => { closePublishing(); onOpenMedia(id); } : undefined} images={images} /></React.Suspense>}
-    {libraryOpen && <React.Suspense fallback={<div role="status" className="fixed inset-0 z-[300] grid place-items-center bg-black/75 text-sm text-gray-300">{t('Loading content library…')}</div>}><ContentLibraryDashboard onClose={() => setLibraryOpen(false)} storageKey={storageKey} images={images} onOpenInstagramDraft={draft => { setLibraryOpen(false); onOpenInstagramDraft(draft); }} onOpenCampaign={id => { setLibraryOpen(false); onOpenCampaign(id); }} /></React.Suspense>}
+    {libraryOpen && <React.Suspense fallback={<div role="status" className="fixed inset-0 z-[300] grid place-items-center bg-black/75 text-sm text-gray-300">{t('Loading content library…')}</div>}><ContentLibraryDashboard onClose={closeLibrary} storageKey={storageKey} images={images} initialTab={libraryMode === 'campaigns' ? 'campaigns' : 'instagram'} campaignOnly={libraryMode === 'campaigns'} onCreateCampaign={libraryMode === 'campaigns' ? () => { closeLibrary(); onCreateCampaign(); } : undefined} onOpenInstagramDraft={draft => { closeLibrary(); onOpenInstagramDraft(draft); }} onOpenCampaign={id => { closeLibrary(); onOpenCampaign(id); }} /></React.Suspense>}
   </>;
 }
