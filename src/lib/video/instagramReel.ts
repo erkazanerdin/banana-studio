@@ -45,3 +45,14 @@ export async function normalizeInstagramReel(source: Blob, onProgress?: (percent
     input.dispose();
   }
 }
+
+/** Detect whether a Reel contains original audio before attaching library music. */
+export async function hasInstagramReelAudio(source: Blob): Promise<boolean> {
+  const { ALL_FORMATS, BlobSource, Input } = await import('mediabunny');
+  const input = new Input({ source: new BlobSource(source), formats: ALL_FORMATS });
+  try {
+    return Boolean(await input.getPrimaryAudioTrack());
+  } finally {
+    input.dispose();
+  }
+}

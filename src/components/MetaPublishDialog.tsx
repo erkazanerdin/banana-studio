@@ -13,7 +13,7 @@ import { InstagramImageEditor } from './InstagramImageEditor';
 import { getImageById } from '../services/storageService';
 import { WORKSPACE_IMPORTED_EVENT } from '../lib/workspaceTransferEvents';
 import { createStillImageReel, type StillImageReelDuration } from '../lib/video/stillImageReel';
-import { normalizeInstagramReel } from '../lib/video/instagramReel';
+import { hasInstagramReelAudio, normalizeInstagramReel } from '../lib/video/instagramReel';
 import { refreshMediaAccessUrl, saveVideo } from '../services/storageService';
 
 const localDateTime = (date: Date) => {
@@ -195,6 +195,7 @@ export function MetaPublishDialog({ media, initialDraftId, onInitialDraftOpened 
       const publishTime = publishNow ? new Date(Date.now() + 3 * 60_000) : new Date(scheduledAt);
       if (audioId && (!audioAvailable || !selectedAudioAccount || selectedAccountIds.length !== 1)) throw new Error(__bsT('Choose one Facebook Login account to publish a Reel with music.'));
       let publishMedia = activeMedia;
+      let publishVideoVolume = videoVolume;
       if (mediaType === 'REEL') {
         setNormalizingVideo(true);
         setNormalizationProgress(0);
@@ -202,6 +203,15 @@ export function MetaPublishDialog({ media, initialDraftId, onInitialDraftOpened 
         const sourceResponse = await fetch(sourceUrl);
         if (!sourceResponse.ok) throw new Error('The saved Reel video could not be downloaded for preparation.');
         const sourceBlob = await sourceResponse.blob();
+        if (audioId) {
+          const hasOriginalAudio = await hasInstagramReelAudio(sourceBlob);
+          if (!hasOriginalAudio) {
+            // Meta's library-audio Reel configuration must mute the source
+            // track when the uploaded MP4 has no original audio stream.
+            publishVideoVolume = 0;
+            setVideoVolume(0);
+          }
+        }
         const normalizedBlob = await normalizeInstagramReel(sourceBlob, setNormalizationProgress);
         const temporaryUrl = URL.createObjectURL(normalizedBlob);
         try {
@@ -234,7 +244,7 @@ export function MetaPublishDialog({ media, initialDraftId, onInitialDraftOpened 
           URL.revokeObjectURL(temporaryUrl);
         }
       }
-      await createMetaPublishJobs({ accountIds: selectedAccountIds, generationId: publishMedia.id, mediaType, caption: mediaType === 'STORY' ? '' : caption, scheduledAt: publishTime.toISOString(), ...(audioId ? { audioId, audioVolume, videoVolume } : {}) });
+      await createMetaPublishJobs({ accountIds: selectedAccountIds, generationId: publishMedia.id, mediaType, caption: mediaType === 'STORY' ? '' : caption, scheduledAt: publishTime.toISOString(), ...(audioId ? { audioId, audioVolume, videoVolume: publishVideoVolume } : {}) });
       window.dispatchEvent(new Event('banana-meta-publish-jobs-changed'));
       setSaved(true); if (draftId) await deleteDraft(draftId).catch(() => undefined);
       setOpen(false);
