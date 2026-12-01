@@ -18,6 +18,7 @@ export function MetaAccountsSettings({ onOpenPublishing }: { onOpenPublishing: (
   const [selectedProvider, setSelectedProvider] = useState<MetaConnectProvider | null>(null);
   const [busy, setBusy] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [addAccountOpen, setAddAccountOpen] = useState(false);
   const [message, setMessage] = useState('');
 
   const refresh = async () => {
@@ -98,7 +99,8 @@ export function MetaAccountsSettings({ onOpenPublishing }: { onOpenPublishing: (
         </li>
       </ol>
 
-      {!hasReadyAccount && <div className="mt-3 space-y-3">
+      {hasReadyAccount && <button type="button" aria-expanded={addAccountOpen} onClick={() => setAddAccountOpen(open => !open)} className="mt-4 rounded-lg border border-emerald-300/20 px-3 py-2 text-xs font-medium text-emerald-100 hover:bg-emerald-300/[0.06]">{addAccountOpen ? t('Hide connection options') : t('Connect another Instagram account')}</button>}
+      {(!hasReadyAccount || addAccountOpen) && <div className="mt-3 space-y-3">
         <div className="grid gap-2 sm:grid-cols-2">
           {canSelectInstagram && <button type="button" aria-pressed={selectedProvider === 'instagram_login'} disabled={busy} onClick={() => setSelectedProvider('instagram_login')} className={`flex min-h-[76px] items-start gap-3 rounded-lg border p-3 text-left transition-colors ${selectedProvider === 'instagram_login' ? 'border-violet-400/50 bg-violet-400/10' : 'border-white/10 bg-black/10 hover:bg-white/[0.04]'}`}><Instagram size={17} className="mt-0.5 shrink-0 text-fuchsia-300" /><span><span className="block text-xs font-semibold text-gray-100">{t('Connect directly with Instagram')}</span><span className="mt-1 block text-[10px] leading-relaxed text-gray-400">{t('No Facebook Page is needed. The Instagram account must be Business or Creator.')}</span></span></button>}
           {canSelectFacebook && <button type="button" aria-pressed={selectedProvider === 'facebook_login'} disabled={busy} onClick={() => setSelectedProvider('facebook_login')} className={`flex min-h-[76px] items-start gap-3 rounded-lg border p-3 text-left transition-colors ${selectedProvider === 'facebook_login' ? 'border-blue-400/50 bg-blue-400/10' : 'border-white/10 bg-black/10 hover:bg-white/[0.04]'}`}><Facebook size={17} className="mt-0.5 shrink-0 text-blue-300" /><span><span className="block text-xs font-semibold text-gray-100">{t('Connect through a Facebook Page')}</span><span className="mt-1 block text-[10px] leading-relaxed text-gray-400">{t('The professional Instagram account must be linked to a Facebook Page you can access.')}</span></span></button>}

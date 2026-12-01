@@ -3,6 +3,8 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 export type Language = 'tr' | 'en';
 const STORAGE_KEY = 'banana-studio-language';
 const tr: Record<string, string> = {
+  'Connect another Instagram account': 'Başka bir Instagram hesabı bağla',
+  'Hide connection options': 'Bağlantı seçeneklerini gizle',
   'Resize image · no AI': 'Görseli boyutlandır · Yapay zekâsız',
   'Preset': 'Hazır ölçüler',
   'Width (px)': 'Genişlik (px)',
