@@ -476,6 +476,7 @@ Object.assign(tr, {
   'Instagram content scheduled': 'Instagram içeriği zamanlandı', 'Reconnect and grant publishing access': 'Yeniden bağlanıp yayınlama izni verin',
   'No connected account': 'Bağlı hesap yok', 'The server checks the saved video size when scheduling.': 'Zamanlama sırasında sunucu kaydedilmiş video boyutunu denetler.',
   'Could not read video duration.': 'Video süresi okunamadı.', 'Select an account': 'Bir hesap seçin', 'Scheduled': 'Zamanlandı',
+  'Schedule for 1 account': '1 hesap için zamanla', 'Schedule for {count} accounts': '{count} hesap için zamanla',
   'Protected edits preserve the source canvas': 'Korunan düzenlemeler kaynak tuvali korur', 'Custom image dimensions': 'Özel görsel boyutları',
   'Choose a person. Edit details in People.': 'Bir kişi seçin. Ayrıntıları Kişiler bölümünde düzenleyin.', 'Remove frame roles to assign people.': 'Kişi atamak için kare rollerini kaldırın.',
   'Personal key saved': 'Kişisel anahtar kaydedildi', 'Workspace key available': 'Çalışma alanı anahtarı kullanılabilir', 'Disabled by workspace': 'Çalışma alanı tarafından devre dışı bırakıldı',
