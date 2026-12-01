@@ -2101,8 +2101,22 @@ export const Controls: React.FC<ControlsProps> = ({
     ? uploadingReferenceVideos === 0 && !hasStaleEnhancedPrompt && (isH3VideoConfig ? !h3InputError : config.prompt.trim().length > 0 && (!requiresSourceVideo || (config.referenceVideos?.length || 0) > 0))
     : uploadingReferenceVideos === 0 && !isBrainstormActive && !sunburstError && !hasStaleEnhancedPrompt && (config.prompt.trim().length > 0 || (!isSunburst && config.referenceImages.length > 0)));
 
+  const campaignPlannerDialog = <CampaignPlannerDialog
+    open={isCampaignPlannerOpen}
+    onClose={() => setIsCampaignPlannerOpen(false)}
+    storageKey={campaignStorageKey}
+    initialDraftId={campaignDraftToOpen}
+    onInitialDraftOpened={onCampaignDraftOpened}
+    images={campaignImages}
+    onUseVisualPrompt={prompt => {
+      onChange(current => ({ ...current, mode: 'image', prompt, originalPrompt: undefined, enhancedPrompt: undefined, enhancedForImageContextKey: undefined, promptPreparation: undefined }));
+      setIsCampaignPlannerOpen(false);
+    }}
+  />;
+
   if (isMinimized) {
     return (
+      <>
         <div ref={generationBarRef} className="fixed bottom-4 left-[calc(50%+34px)] z-[120] w-[calc(100%-100px)] max-w-[480px] -translate-x-1/2 sm:bottom-5 sm:w-auto md:left-[calc(50%+116px)]">
             <button onClick={() => setIsMinimized(false)} className="group flex h-16 w-full min-w-0 items-center justify-between gap-3 rounded-[1.4rem] border border-white/[0.1] bg-[#121821]/95 py-2 pl-2.5 pr-3.5 shadow-[0_18px_64px_rgba(0,0,0,0.58),0_0_0_1px_rgba(139,92,246,0.04)] backdrop-blur-2xl transition-all hover:-translate-y-0.5 hover:border-violet-400/25 hover:bg-[#171e29] animate-in slide-in-from-bottom-2 sm:min-w-[380px] sm:px-3">
                 <div className="flex min-w-0 items-center gap-3">
@@ -2119,6 +2133,8 @@ export const Controls: React.FC<ControlsProps> = ({
                 </div>
             </button>
         </div>
+        {campaignPlannerDialog}
+      </>
     );
   }
 
@@ -3266,18 +3282,7 @@ export const Controls: React.FC<ControlsProps> = ({
         </div>
 
       </div>
-      <CampaignPlannerDialog
-        open={isCampaignPlannerOpen}
-        onClose={() => setIsCampaignPlannerOpen(false)}
-        storageKey={campaignStorageKey}
-        initialDraftId={campaignDraftToOpen}
-        onInitialDraftOpened={onCampaignDraftOpened}
-        images={campaignImages}
-        onUseVisualPrompt={prompt => {
-          onChange(current => ({ ...current, mode: 'image', prompt, originalPrompt: undefined, enhancedPrompt: undefined, enhancedForImageContextKey: undefined, promptPreparation: undefined }));
-          setIsCampaignPlannerOpen(false);
-        }}
-      />
+      {campaignPlannerDialog}
     </div>
   );
 };
