@@ -199,8 +199,8 @@ export async function hasPublishCapacity(job: any, token: string): Promise<boole
 
 export async function publishReadyContainer(db: any, job: any, token: string, containerId: string): Promise<'waiting'|'completed'> {
   const statusUrl = new URL(apiUrl(job, encodeURIComponent(containerId)));
-  statusUrl.search = new URLSearchParams({ fields: 'status_code,status' }).toString();
-  const status = await request(statusUrl.toString(), { headers: { Authorization: `Bearer ${token}` } }) as { status_code?: string };
+  statusUrl.search = new URLSearchParams({ fields: 'status_code,status,error_code' }).toString();
+  const status = await request(statusUrl.toString(), { headers: { Authorization: `Bearer ${token}` } }) as { status_code?: string; status?: string; error_code?: string | number };
   if (status.status_code === 'PUBLISHED') {
     const { error } = await db.rpc('update_meta_publish_job', { p_id: job.id, p_status: 'completed', p_error: null });
     if (error) throw new MetaPublishError('Published status could not be saved.', 503);
@@ -213,7 +213,14 @@ export async function publishReadyContainer(db: any, job: any, token: string, co
     if (error) throw new MetaPublishError('Media processing status could not be saved.', 503);
     return 'waiting';
   }
-  if (status.status_code === 'ERROR' || status.status_code === 'EXPIRED') throw new MetaPublishError('Instagram could not process this media. Try another file.', 422, false);
+  if (status.status_code === 'ERROR' || status.status_code === 'EXPIRED') {
+    const detail = typeof status.status === 'string' && status.status.trim() && status.status.trim().toUpperCase() !== status.status_code
+      ? status.status.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 240)
+      : '';
+    const code = typeof status.error_code === 'string' || typeof status.error_code === 'number' ? ` (Meta ${String(status.error_code).slice(0, 24)})` : '';
+    const explanation = detail ? ` ${detail}` : code ? '' : ' Try an H.264 MP4 video and try again.';
+    throw new MetaPublishError(`Instagram could not process this media.${code}${explanation}`, 422, false);
+  }
   if (status.status_code !== 'FINISHED') throw new MetaPublishError('Instagram returned an unknown media status.', 502);
   // Meta enforces the rolling publishing limit at media_publish. Recheck here
   // because a container may have been created before the account reached quota.

@@ -13,6 +13,7 @@ import { InstagramImageEditor } from './InstagramImageEditor';
 import { getImageById } from '../services/storageService';
 import { WORKSPACE_IMPORTED_EVENT } from '../lib/workspaceTransferEvents';
 import { createStillImageReel, type StillImageReelDuration } from '../lib/video/stillImageReel';
+import { normalizeInstagramReel } from '../lib/video/instagramReel';
 import { refreshMediaAccessUrl, saveVideo } from '../services/storageService';
 
 const localDateTime = (date: Date) => {
@@ -59,6 +60,8 @@ export function MetaPublishDialog({ media, initialDraftId, onInitialDraftOpened 
   const [reelDuration, setReelDuration] = useState<StillImageReelDuration>(5);
   const [creatingReel, setCreatingReel] = useState(false);
   const [reelProgress, setReelProgress] = useState(0);
+  const [normalizingVideo, setNormalizingVideo] = useState(false);
+  const [normalizationProgress, setNormalizationProgress] = useState(0);
   const readDrafts = async () => { const rows = await listMetaInstagramDrafts(); setDrafts(rows); return rows; };
   const saveDraft = async (asCopy = false) => {
     if (busy || savingDraft || generatingCaption) return;
@@ -191,12 +194,52 @@ export function MetaPublishDialog({ media, initialDraftId, onInitialDraftOpened 
       // one minute of transport margin; the minute-based worker publishes next.
       const publishTime = publishNow ? new Date(Date.now() + 3 * 60_000) : new Date(scheduledAt);
       if (audioId && (!audioAvailable || !selectedAudioAccount || selectedAccountIds.length !== 1)) throw new Error(__bsT('Choose one Facebook Login account to publish a Reel with music.'));
-      await createMetaPublishJobs({ accountIds: selectedAccountIds, generationId: activeMedia.id, mediaType, caption: mediaType === 'STORY' ? '' : caption, scheduledAt: publishTime.toISOString(), ...(audioId ? { audioId, audioVolume, videoVolume } : {}) });
+      let publishMedia = activeMedia;
+      if (mediaType === 'REEL') {
+        setNormalizingVideo(true);
+        setNormalizationProgress(0);
+        const sourceUrl = await refreshMediaAccessUrl(activeMedia.url, false);
+        const sourceResponse = await fetch(sourceUrl);
+        if (!sourceResponse.ok) throw new Error('The saved Reel video could not be downloaded for preparation.');
+        const sourceBlob = await sourceResponse.blob();
+        const normalizedBlob = await normalizeInstagramReel(sourceBlob, setNormalizationProgress);
+        const temporaryUrl = URL.createObjectURL(normalizedBlob);
+        try {
+          const normalizedMedia: GeneratedMedia = {
+            ...activeMedia,
+            id: crypto.randomUUID(),
+            url: temporaryUrl,
+            thumbnailUrl: activeMedia.thumbnailUrl || activeMedia.url,
+            prompt: activeMedia.prompt,
+            originalPrompt: activeMedia.originalPrompt || activeMedia.prompt,
+            createdAt: Date.now(),
+            videoQuality: '720p',
+            videoOutputDuration: videoSeconds,
+            videoOutputSizeBytes: normalizedBlob.size,
+            status: 'completed',
+          };
+          const stored = await saveVideo(normalizedMedia, undefined, { sourceBlob: normalizedBlob, throwOnFailure: true });
+          if (!stored?.storagePath || !stored.publicUrl) throw new Error('The Instagram-ready video could not be saved to your gallery.');
+          publishMedia = {
+            ...normalizedMedia,
+            url: stored.publicUrl,
+            storagePath: stored.storagePath,
+            thumbnailUrl: stored.thumbnailUrl || normalizedMedia.thumbnailUrl,
+            thumbnailPath: stored.thumbnailPath,
+            videoOutputSizeBytes: stored.storageSizeBytes || normalizedBlob.size,
+            syncStatus: 'synced',
+          };
+          window.dispatchEvent(new Event(WORKSPACE_IMPORTED_EVENT));
+        } finally {
+          URL.revokeObjectURL(temporaryUrl);
+        }
+      }
+      await createMetaPublishJobs({ accountIds: selectedAccountIds, generationId: publishMedia.id, mediaType, caption: mediaType === 'STORY' ? '' : caption, scheduledAt: publishTime.toISOString(), ...(audioId ? { audioId, audioVolume, videoVolume } : {}) });
       window.dispatchEvent(new Event('banana-meta-publish-jobs-changed'));
       setSaved(true); if (draftId) await deleteDraft(draftId).catch(() => undefined);
       setOpen(false);
     } catch (reason) { setError((reason as Error).message); }
-    finally { setBusy(false); }
+    finally { setBusy(false); setNormalizingVideo(false); }
   };
   const generateCaption = async () => {
     const instruction = captionInstruction.trim();
@@ -235,6 +278,7 @@ export function MetaPublishDialog({ media, initialDraftId, onInitialDraftOpened 
         {mediaType === 'REEL' && activeMedia.mediaType === 'image' && <section className="space-y-3 rounded-xl border border-violet-400/20 bg-violet-500/5 p-3"><div><h3 className="text-xs font-semibold text-gray-100">{__bsT('Turn this photo into a Reel')}</h3><p className="mt-1 text-[11px] leading-relaxed text-gray-400">{__bsT('Creates a silent vertical MP4 locally, keeps the entire original image visible, and saves the video to your gallery. No AI generation is used.')}</p></div><div className="flex items-center gap-2"><label className="flex items-center gap-2 text-xs text-gray-300">{__bsT('Reel length')}<select value={reelDuration} disabled={creatingReel} onChange={event => setReelDuration(Number(event.target.value) as StillImageReelDuration)} className="rounded-lg border border-gray-700 bg-gray-900 px-2.5 py-2"><option value={5}>5 {__bsT('seconds')}</option><option value={10}>10 {__bsT('seconds')}</option><option value={15}>15 {__bsT('seconds')}</option></select></label><button type="button" disabled={creatingReel || busy} onClick={() => void createReelVideo()} className="ml-auto rounded-lg bg-violet-600 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">{creatingReel ? `${__bsT('Creating Reel video…')} ${reelProgress}%` : __bsT('Create Reel video')}</button></div></section>}
         {activeMedia.mediaType === 'image' && <div className="flex items-center gap-2"><InstagramImageEditor media={activeMedia} onSave={edited => { setActiveMedia(edited); window.dispatchEvent(new Event(WORKSPACE_IMPORTED_EVENT)); }} /><span className="text-[10px] text-gray-500">{__bsT("Creates and saves an edited copy in the gallery.")}</span></div>}
         {activeMedia.mediaType === 'video' && <p className="-mt-2 text-[10px] text-gray-500">{hasVideoSize ? `Saved video: ${(videoSizeBytes / (1024 * 1024)).toFixed(1)} MB.` : __bsT("The server checks the saved video size when scheduling.")}{hasVideoDuration ? ` Duration: ${videoSeconds.toFixed(1)} seconds.` : checkingVideoDuration ? __bsT(" Checking video duration…") : __bsT(" Could not read video duration.")} {__bsT("Reels: 3 seconds–15 minutes, up to 300 MB · Stories: 3–60 seconds, up to 100 MB.")}</p>}
+        {normalizingVideo && <p role="status" className="text-xs text-violet-200">{__bsT('Preparing Reel for Instagram…')} {normalizationProgress}%</p>}
         {mediaType === 'REEL' && activeMedia.mediaType === 'video' && <section className="space-y-3 rounded-xl border border-white/10 bg-black/15 p-3" aria-label={__bsT('Instagram music')}>
           <div className="flex items-center gap-2"><Music2 size={16} className="text-violet-300" /><div><h3 className="text-xs font-semibold text-gray-100">{__bsT('Instagram music')}</h3><p className="mt-0.5 text-[10px] text-gray-500">{__bsT('Search Meta’s authorized music catalog and attach a track to this Reel.')}</p></div></div>
           {!audioAvailable ? <><p className="rounded-lg border border-amber-400/20 bg-amber-400/5 p-2.5 text-[11px] leading-relaxed text-amber-100">{selectedPublishAccounts.length > 1 ? __bsT('Select exactly one Facebook Login account to search and attach music.') : selectedPublishAccounts[0]?.auth_method === 'instagram_login' ? __bsT('Music is disabled for Instagram Login accounts. Connect this account through Facebook Login to use the music catalog.') : __bsT('Select one account connected through Facebook Login to enable Instagram music.')}</p>{audioId && <div className="flex items-center justify-between gap-2 rounded-lg border border-white/10 p-2.5 text-xs"><span className="truncate">{selectedAudio?.title || __bsT('Selected music track')}</span><button type="button" onClick={() => { setAudioId(undefined); setSelectedAudio(undefined); }} className="shrink-0 text-[10px] text-gray-400 underline">{__bsT('Remove music')}</button></div>}</> : <>
@@ -255,7 +299,7 @@ export function MetaPublishDialog({ media, initialDraftId, onInitialDraftOpened 
         {!supportedInstagramVideo && <p role="alert" className="text-xs text-amber-200">{__bsT("Instagram accepts MP4 or MOV video files. This saved file cannot be scheduled.")}</p>}
         {activeMedia.mediaType === 'video' && hasVideoSize && videoSizeBytes > 300 * 1024 * 1024 && <p role="alert" className="text-xs text-amber-200">{__bsT("This video exceeds Instagram’s 300 MB Reel limit.")}</p>}
         {draftSaved && <p role="status" className="flex items-center gap-1.5 text-xs text-emerald-300"><Check size={14} />{__bsT('Instagram draft saved.')}</p>}
-        <div className={`grid gap-2 ${draftId ? 'grid-cols-3' : 'grid-cols-2'}`}><button type="button" disabled={busy || savingDraft || generatingCaption || creatingReel} onClick={() => void saveDraft()} className="flex items-center justify-center gap-2 rounded-lg border border-violet-400/60 px-3 py-3 text-sm disabled:opacity-50">{savingDraft ? <LoaderCircle size={15} className="animate-spin" /> : draftSaved ? <Check size={15} /> : <Save size={15} />}{savingDraft ? __bsT('Saving draft…') : draftSaved ? __bsT('Draft saved') : __bsT("Save draft")}</button>{draftId && <button type="button" disabled={busy || savingDraft || generatingCaption || creatingReel} onClick={() => void saveDraft(true)} className="flex items-center justify-center gap-2 rounded-lg border border-white/10 px-3 py-3 text-sm text-gray-200 disabled:opacity-50"><Save size={15} />{__bsT('Save as a copy')}</button>}<button type="submit" disabled={busy || savingDraft || generatingCaption || creatingReel || !publishAccounts.length || selectedAccountCount === 0 || selectedAccountCount > 20 || !supportedInstagramVideo || mediaType === 'REEL' && activeMedia.mediaType !== 'video' || activeMedia.mediaType === 'video' && !hasVideoDuration || activeMedia.mediaType === 'video' && mediaType === 'STORY' && !supportsStory || activeMedia.mediaType === 'video' && mediaType === 'REEL' && !supportsReel} className="flex items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-violet-600 to-fuchsia-600 px-3 py-3 text-sm font-semibold disabled:opacity-50">{busy ? <LoaderCircle size={16} className="animate-spin" /> : <CalendarClock size={16} />}{publishNow ? __bsT("Publish as soon as possible") : selectedAccountCount ? selectedAccountCount === 1 ? __bsT('Schedule for 1 account') : __bsT('Schedule for {count} accounts').replace('{count}', String(selectedAccountCount)) : __bsT("Select an account")}</button></div>
+        <div className={`grid gap-2 ${draftId ? 'grid-cols-3' : 'grid-cols-2'}`}><button type="button" disabled={busy || savingDraft || generatingCaption || creatingReel} onClick={() => void saveDraft()} className="flex items-center justify-center gap-2 rounded-lg border border-violet-400/60 px-3 py-3 text-sm disabled:opacity-50">{savingDraft ? <LoaderCircle size={15} className="animate-spin" /> : draftSaved ? <Check size={15} /> : <Save size={15} />}{savingDraft ? __bsT('Saving draft…') : draftSaved ? __bsT('Draft saved') : __bsT("Save draft")}</button>{draftId && <button type="button" disabled={busy || savingDraft || generatingCaption || creatingReel} onClick={() => void saveDraft(true)} className="flex items-center justify-center gap-2 rounded-lg border border-white/10 px-3 py-3 text-sm text-gray-200 disabled:opacity-50"><Save size={15} />{__bsT('Save as a copy')}</button>}<button type="submit" disabled={busy || savingDraft || generatingCaption || creatingReel || !publishAccounts.length || selectedAccountCount === 0 || selectedAccountCount > 20 || !supportedInstagramVideo || mediaType === 'REEL' && activeMedia.mediaType !== 'video' || activeMedia.mediaType === 'video' && !hasVideoDuration || activeMedia.mediaType === 'video' && mediaType === 'STORY' && !supportsStory || activeMedia.mediaType === 'video' && mediaType === 'REEL' && !supportsReel} className="flex items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-violet-600 to-fuchsia-600 px-3 py-3 text-sm font-semibold disabled:opacity-50">{busy ? <LoaderCircle size={16} className="animate-spin" /> : <CalendarClock size={16} />}{normalizingVideo ? `${__bsT('Preparing Reel for Instagram…')} ${normalizationProgress}%` : publishNow ? __bsT("Publish as soon as possible") : selectedAccountCount ? selectedAccountCount === 1 ? __bsT('Schedule for 1 account') : __bsT('Schedule for {count} accounts').replace('{count}', String(selectedAccountCount)) : __bsT("Select an account")}</button></div>
         </div><InstagramPhonePreview media={activeMedia} format={mediaType} caption={caption} username={publishAccounts.find(account => accountIds.includes(account.id))?.username || 'instagram'} /></div>
       </form>
     </div>, document.body)}
