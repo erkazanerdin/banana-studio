@@ -1,16 +1,16 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Activity, AlertTriangle, BarChart3, CalendarClock, CheckCircle2, Clock3, ExternalLink, Film, Image as ImageIcon, LoaderCircle, RefreshCw, Search, Send, X } from 'lucide-react';
+import { Activity, AlertTriangle, BarChart3, CalendarClock, CheckCircle2, Clock3, ExternalLink, Film, Image as ImageIcon, LoaderCircle, Music2, RefreshCw, Search, Send, X } from 'lucide-react';
 import { useLocale } from '../i18n/LocaleProvider';
 import { cancelMetaPublishJob, listMetaPublishJobs, type MetaPublishJob, type MetaPublishJobsCursor } from '../services/metaAccounts';
 import type { GeneratedMedia } from '../types';
 
 type JobFilter = 'all' | MetaPublishJob['status'];
 
-function PublishMediaPreview({ id, mediaType, images }: { id: string; mediaType: MetaPublishJob['media_type']; images: GeneratedMedia[] }) {
-  const media = images.find(item => item.id === id);
+function PublishMediaPreview({ job, images }: { job: MetaPublishJob; images: GeneratedMedia[] }) {
+  const media = job.generation_id ? images.find(item => item.id === job.generation_id) : undefined;
   return <div className="h-28 w-28 shrink-0 overflow-hidden rounded-xl border border-white/10 bg-[#0b1018] sm:h-32 sm:w-32">
-    {media?.url && media.mediaType === 'image' ? <img src={media.thumbnailUrl || media.url} alt="" loading="lazy" className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center text-violet-300">{mediaType === 'REEL' ? <Film size={25} /> : <ImageIcon size={25} />}</div>}
+    {job.media_url && job.media_kind === 'video' ? <video src={job.media_url} controls preload="metadata" className="h-full w-full object-cover" /> : job.media_url ? <img src={job.media_url} alt="" loading="lazy" className="h-full w-full object-cover" /> : media?.url && media.mediaType === 'image' ? <img src={media.thumbnailUrl || media.url} alt="" loading="lazy" className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center text-violet-300">{job.media_type === 'REEL' || job.media_kind === 'video' || media?.mediaType === 'video' ? <Film size={25} /> : <ImageIcon size={25} />}</div>}
   </div>;
 }
 
@@ -26,6 +26,7 @@ export function MetaPublishDashboard({ onClose, onOpenMedia, images }: { onClose
   const [error, setError] = useState('');
   const [now, setNow] = useState(Date.now());
   const [visibleCount, setVisibleCount] = useState(20);
+  const [expandedCaptionIds, setExpandedCaptionIds] = useState<Set<string>>(() => new Set());
   const busyIdRef = useRef<string | null>(null);
   busyIdRef.current = busyId;
 
@@ -131,14 +132,15 @@ export function MetaPublishDashboard({ onClose, onOpenMedia, images }: { onClose
           const overdue = job.status === 'scheduled' && Date.parse(job.scheduled_at) <= now;
           const statusTone = job.status === 'completed' ? 'emerald' : job.status === 'failed' || overdue ? 'rose' : job.status === 'processing' ? 'sky' : job.status === 'cancelled' ? 'gray' : 'violet';
           return <article key={job.id} className="flex flex-col gap-3 rounded-2xl border border-white/[0.08] bg-white/[0.02] p-3 sm:flex-row sm:items-start sm:gap-4 sm:p-4">
-            <PublishMediaPreview id={job.generation_id} mediaType={job.media_type} images={images} />
+            <PublishMediaPreview job={job} images={images} />
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2"><span className="text-sm font-semibold text-gray-100">@{job.username}</span><span className="rounded-md border border-white/10 px-1.5 py-0.5 text-[10px] text-gray-400">{t(job.media_type === 'POST' ? 'Image post' : job.media_type === 'REEL' ? 'Reel' : 'Story')}</span><span className="rounded-md border border-white/10 px-1.5 py-0.5 text-[10px] text-gray-400">{job.source === 'automatic' ? t('Automatic') : t('Manual')}</span><span className={`rounded-full border px-2 py-0.5 text-[10px] ${statusTone === 'emerald' ? 'border-emerald-400/20 bg-emerald-400/10 text-emerald-200' : statusTone === 'rose' ? 'border-rose-400/20 bg-rose-400/10 text-rose-200' : statusTone === 'sky' ? 'border-sky-400/20 bg-sky-400/10 text-sky-200' : statusTone === 'gray' ? 'border-white/10 bg-white/[0.04] text-gray-400' : 'border-violet-400/20 bg-violet-400/10 text-violet-200'}`}>{statusLabel(job)}</span></div>
-              <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-gray-400"><span>{t('Publish time')}: {formatDate(job.scheduled_at)}</span><span className={overdue ? 'font-medium text-rose-300' : 'text-violet-300'}>{relativeTime(job)}</span><span>{t('Added')}: {formatDate(job.created_at)}</span></div>
-              {job.caption && <p className="mt-2 line-clamp-3 whitespace-pre-wrap break-words text-xs leading-relaxed text-gray-300">{job.caption}</p>}
+              <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-gray-400"><span>{t('Publish time')}: {formatDate(job.scheduled_at)}</span><span className={overdue ? 'font-medium text-rose-300' : 'text-violet-300'}>{relativeTime(job)}</span><span>{job.completed_at ? `${t('Published at')}: ${formatDate(job.completed_at)}` : `${t('Added')}: ${formatDate(job.created_at)}`}</span></div>
+              {job.caption && <><p className={`mt-2 whitespace-pre-wrap break-words text-xs leading-relaxed text-gray-300 ${expandedCaptionIds.has(job.id) ? '' : 'line-clamp-3'}`}>{job.caption}</p>{job.caption.length > 180 && <button type="button" onClick={() => setExpandedCaptionIds(current => { const next = new Set(current); next.has(job.id) ? next.delete(job.id) : next.add(job.id); return next; })} className="mt-1 text-[10px] text-violet-300 underline">{t(expandedCaptionIds.has(job.id) ? 'Show less' : 'Show full caption')}</button>}</>}
+              {job.audio_title && <p className="mt-2 flex items-center gap-1.5 text-[11px] text-violet-200"><Music2 size={12} />{job.audio_title}{job.audio_artist ? ` · ${job.audio_artist}` : ''}</p>}
               {job.error && <p className={`mt-2 rounded-lg px-2.5 py-2 text-[11px] leading-relaxed ${job.status === 'scheduled' ? 'bg-amber-400/5 text-amber-200' : 'bg-rose-400/5 text-rose-200'}`}>{job.error}</p>}
               {job.post_id && <p className="mt-2 break-all text-[10px] text-gray-500">{t('Instagram media ID')}: {job.post_id}</p>}
-              <div className="mt-3 flex flex-wrap gap-2">{onOpenMedia && <button type="button" onClick={() => onOpenMedia(job.generation_id)} className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 px-2.5 py-1.5 text-[11px] text-gray-300 hover:bg-white/5"><ImageIcon size={13} />{t('View source in gallery')}</button>}{job.status === 'scheduled' && <button type="button" disabled={busyId !== null} onClick={() => void cancel(job)} className="inline-flex items-center gap-1.5 rounded-lg border border-rose-400/20 px-2.5 py-1.5 text-[11px] text-rose-200 hover:bg-rose-400/10 disabled:opacity-50">{busyId === job.id ? <LoaderCircle size={13} className="animate-spin" /> : <X size={13} />}{t('Cancel schedule')}</button>}{job.status === 'completed' && <a href={`https://www.instagram.com/${job.username}/`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 px-2.5 py-1.5 text-[11px] text-gray-300 hover:bg-white/5"><ExternalLink size={13} />{t('Open Instagram profile')}</a>}</div>
+              <div className="mt-3 flex flex-wrap gap-2">{onOpenMedia && job.generation_id && <button type="button" onClick={() => onOpenMedia(job.generation_id!)} className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 px-2.5 py-1.5 text-[11px] text-gray-300 hover:bg-white/5"><ImageIcon size={13} />{t('View source in gallery')}</button>}{job.status === 'scheduled' && <button type="button" disabled={busyId !== null} onClick={() => void cancel(job)} className="inline-flex items-center gap-1.5 rounded-lg border border-rose-400/20 px-2.5 py-1.5 text-[11px] text-rose-200 hover:bg-rose-400/10 disabled:opacity-50">{busyId === job.id ? <LoaderCircle size={13} className="animate-spin" /> : <X size={13} />}{t('Cancel schedule')}</button>}{job.status === 'completed' && <a href={job.published_permalink || `https://www.instagram.com/${job.username}/`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 px-2.5 py-1.5 text-[11px] text-gray-300 hover:bg-white/5"><ExternalLink size={13} />{t(job.published_permalink ? 'Open published post' : 'Open Instagram profile')}</a>}</div>
             </div>
           </article>;
         })}</div>}

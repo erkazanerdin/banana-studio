@@ -246,5 +246,15 @@ export async function publishReadyContainer(db: any, job: any, token: string, co
   if (!result.id) throw new MetaPublishError('Instagram did not confirm the published post.', 502);
   const { error } = await db.rpc('update_meta_publish_job', { p_id: job.id, p_status: 'completed', p_post_id: result.id, p_error: null });
   if (error) throw new MetaPublishError('Published status could not be saved.', 503);
+  try {
+    const permalinkUrl = new URL(apiUrl(job, encodeURIComponent(result.id)));
+    permalinkUrl.search = new URLSearchParams({ fields: 'permalink' }).toString();
+    const published = await request(permalinkUrl.toString(), { headers: { Authorization: `Bearer ${token}` } }) as { permalink?: string };
+    if (published.permalink) await db.rpc('set_meta_publish_permalink', { p_id: job.id, p_permalink: published.permalink });
+  } catch (error) {
+    // Permalink enrichment is best-effort; a successful Instagram publication
+    // must remain completed even when the extra metadata lookup is unavailable.
+    console.warn('[meta-publisher] published permalink unavailable', { jobId: job.id, error: error instanceof Error ? error.message : String(error) });
+  }
   return 'completed';
 }

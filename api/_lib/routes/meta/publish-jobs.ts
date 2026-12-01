@@ -3,6 +3,48 @@ import { applyCors, createServiceRoleClient, requireUser } from '../../auth.js';
 import { cleanupPreparedImage } from '../../metaMediaCleanup.js';
 import { decryptServerSecret } from '../../secretEncryption.js';
 
+function sourceMediaPath(row: any): string | null {
+  const stored = typeof row?.storage_path === 'string' ? row.storage_path : '';
+  if (stored) return stored;
+  const url = typeof row?.url === 'string' ? row.url.split('?')[0] : '';
+  const match = url.match(/\/storage\/v1\/object\/(?:authenticated|sign|public)\/media\/(.+)$/);
+  return match ? decodeURIComponent(match[1]) : null;
+}
+
+async function archiveQueuedMedia(db: any, userId: string, generationId: string, jobIds: string[], audio?: { title?: string; artist?: string }) {
+  const { data: generation, error } = await db.from('generations')
+    .select('id,user_id,type,storage_path,url')
+    .eq('id', generationId).eq('user_id', userId).maybeSingle();
+  if (error || !generation) throw new Error('The selected media could not be archived for publication history.');
+  const sourcePath = sourceMediaPath(generation);
+  if (!sourcePath || !(sourcePath.startsWith(`${userId}/`) || sourcePath.startsWith(`openai/${userId}/`))) {
+    throw new Error('The selected media is outside your private gallery and cannot be archived.');
+  }
+  const extension = sourcePath.split('.').pop()?.toLowerCase().replace(/[^a-z0-9]/g, '') || (generation.type === 'video' ? 'mp4' : 'jpg');
+  if (!/^(mp4|mov|webm|png|jpe?g|webp|gif|avif|m4v)$/.test(extension)) throw new Error('This media file format cannot be kept in publication history.');
+  const copied: string[] = [];
+  const archivedPaths: string[] = [];
+  try {
+    for (const jobId of jobIds) {
+      const archivePath = `published-history/${userId}/${jobId}.${extension}`;
+      const { error: copyError } = await db.storage.from('media').copy(sourcePath, archivePath);
+      if (copyError) throw new Error('Publication media could not be copied to the private history archive.');
+      copied.push(archivePath);
+      const { data: persisted, error: saveError } = await db.rpc('set_meta_publish_job_archive', {
+        p_user_id: userId, p_job_id: jobId, p_media_path: archivePath,
+        p_media_kind: generation.type === 'video' ? 'video' : 'image',
+        p_audio_title: audio?.title || null, p_audio_artist: audio?.artist || null,
+      });
+      if (saveError || persisted !== true) throw new Error('Publication history could not be saved. Please retry.');
+      archivedPaths.push(archivePath);
+    }
+  } catch (cause) {
+    const unsaved = copied.filter(path => !archivedPaths.includes(path));
+    if (unsaved.length) await db.storage.from('media').remove(unsaved).catch(() => undefined);
+    throw cause;
+  }
+}
+
 const queueErrorReasons: Array<{ match: string; code: string; message: string }> = [
   { match: 'schedule time outside allowed window', code: 'SCHEDULE_TIME_OUT_OF_RANGE', message: 'Choose a publish time at least 2 minutes from now and within 365 days.' },
   { match: 'media not available', code: 'MEDIA_NOT_AVAILABLE', message: 'The selected media is still uploading or is not available in your gallery. Refresh the gallery and select it again.' },
@@ -58,9 +100,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     });
     if (error) return res.status(503).json({ error: 'Publishing history could not be loaded.' });
     const jobs = data || [];
+    const paths: string[] = [...new Set<string>(jobs.map((job: any) => job.media_path).filter((path: unknown): path is string => typeof path === 'string'))];
+    const signedResult = paths.length ? await db.storage.from('media').createSignedUrls(paths, 60 * 60) : { data: [], error: null };
+    const signedByPath = new Map((signedResult.data || []).map((item: any) => [item.path, item.signedUrl]));
+    const safeJobs = jobs.map(({ media_path, ...job }: any) => ({ ...job, media_url: signedByPath.get(media_path) || null }));
     const last = jobs.at(-1);
     const nextCursor = jobs.length === 100 && last ? { createdAt: last.created_at, id: last.id } : null;
-    return res.status(200).json({ jobs, nextCursor });
+    return res.status(200).json({ jobs: safeJobs, nextCursor });
   }
   let body: any;
   try { body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body; }
@@ -106,6 +152,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return res.status(failure.status).json(failure.body);
       }
       if (Array.isArray(data)) ids.push(...data);
+      try { await archiveQueuedMedia(db, user.id, item.generationId, Array.isArray(data) ? data : []); }
+      catch (cause) {
+        for (const id of ids) {
+          await db.rpc('cancel_meta_publish_job', { p_user_id: user.id, p_id: id });
+          await cleanupPreparedImage(db, id);
+        }
+        const message = cause instanceof Error ? cause.message : 'Campaign media could not be archived.';
+        return res.status(503).json({ error: message, errorCode: 'PUBLISH_HISTORY_ARCHIVE_FAILED' });
+      }
     }
     return res.status(201).json({ ids });
   }
@@ -152,6 +207,17 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (error) {
     const failure = queueFailure(error, 'Queue could not be created because of a server error. Please try again.');
     return res.status(failure.status).json(failure.body);
+  }
+  try {
+    const jobIds = Array.isArray(data) ? data : [];
+    await archiveQueuedMedia(db, user.id, generationId, jobIds, audioId ? { title: body.audioTitle, artist: body.audioArtist } : undefined);
+  } catch (cause) {
+    const jobIds = Array.isArray(data) ? data : [];
+    for (const id of jobIds) {
+      await db.rpc('cancel_meta_publish_job', { p_user_id: user.id, p_id: id });
+      await cleanupPreparedImage(db, id);
+    }
+    return res.status(503).json({ error: cause instanceof Error ? cause.message : 'Publication media could not be archived.', errorCode: 'PUBLISH_HISTORY_ARCHIVE_FAILED' });
   }
   return res.status(201).json({ ids: data, id: Array.isArray(data) ? data[0] : null });
 }
