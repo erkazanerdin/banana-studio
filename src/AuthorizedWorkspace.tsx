@@ -1951,7 +1951,7 @@ export const AuthorizedWorkspace: React.FC<{
   const displayedMedia = adminGalleryUser ? adminGalleryMedia : generatedMedia;
 
   return (
-    <div className="relative h-screen w-full bg-[#0d1117] text-white font-sans selection:bg-violet-500/30 flex flex-col overflow-hidden">
+    <div className="relative flex h-screen w-full flex-row overflow-hidden bg-[#0d1117] font-sans text-white selection:bg-violet-500/30">
 
       <WorkspaceBar profile={userProfile} onOpenAdmin={() => { setHasOpenedAdminPanel(true); setIsAdminPanelOpen(true); }} onSignOut={handleSignOut} onOpenMedia={id => { setCurrentFolderId(null); setSelectedImageId(id); }} images={generatedMedia} storageKey={userId} onOpenInstagramDraft={draft => { setInstagramDraftToOpen(draft); setCurrentFolderId(null); setSelectedImageId(draft.generation_id); }} onOpenCampaign={id => setCampaignDraftToOpen(id)} />
       {/* Admin Panel */}
@@ -1962,6 +1962,7 @@ export const AuthorizedWorkspace: React.FC<{
         onBillingReconciled={refreshReconciledGalleryBilling}
       /></React.Suspense>}
 
+      <main className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
       <React.Suspense fallback={null}><Gallery
         key={adminGalleryUser?.user_id || 'own-gallery'}
         images={displayedMedia}
@@ -2030,6 +2031,7 @@ export const AuthorizedWorkspace: React.FC<{
           onSelectTemplate={handleSelectTemplate}
         /></React.Suspense>
       )}
+      </main>
 
       {!adminGalleryUser && <GuideTour userId={userId} />}
 
