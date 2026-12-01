@@ -118,7 +118,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (audioId !== undefined && audioId !== null && audioId !== ''
     && (typeof audioId !== 'string' || !/^\d{5,30}$/.test(audioId) || mediaType !== 'REEL'
       || !Number.isInteger(audioVolume) || audioVolume < 1 || audioVolume > 100
-      || !Number.isInteger(videoVolume) || videoVolume < 1 || videoVolume > 100)) {
+      || !Number.isInteger(videoVolume) || videoVolume < 0 || videoVolume > 100)) {
     return res.status(400).json({ error: 'Instagram music can only be attached to Reels. Choose a valid track and volume.' });
   }
   if (audioId) {

@@ -165,7 +165,7 @@ export async function ensurePublishContainer(db: any, job: any, token: string): 
     fields.set('audio_configuration', JSON.stringify({
       audio_id: String(job.audio_id),
       audio_volume: Math.min(100, Math.max(1, Number(job.audio_volume) || 100)),
-      video_volume: Math.min(100, Math.max(1, Number(job.video_volume) || 100)),
+      video_volume: Math.min(100, Math.max(0, Number.isFinite(Number(job.video_volume)) ? Number(job.video_volume) : 100)),
     }));
   }
   fields.set('is_ai_generated', 'true');
@@ -221,6 +221,11 @@ export async function publishReadyContainer(db: any, job: any, token: string, co
     const detail = typeof status.status === 'string' && status.status.trim() && status.status.trim().toUpperCase() !== status.status_code
       ? status.status.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 240)
       : '';
+    if (status.status_code === 'ERROR' && /2207082/.test(detail) && Number(job.transcode_retries || 0) === 0) {
+      const { data: retried, error } = await db.rpc('retry_meta_publish_transcode', { p_id: job.id });
+      if (error || retried !== true) throw new MetaPublishError('Instagram could not process this media. The automatic fresh-container retry could not be scheduled.', 503);
+      return 'waiting';
+    }
     const explanation = detail ? ` ${detail}` : ' Try an H.264 MP4 video and try again.';
     throw new MetaPublishError(`Instagram could not process this media.${explanation}`, 422, false);
   }
