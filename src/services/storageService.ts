@@ -752,7 +752,7 @@ const openDB = async (expectedUserId?: string | null): Promise<IDBDatabase> => {
 const mapRowToMedia = (row: any): GeneratedMedia => {
   const isVideo = row.type === 'video';
   const meta = row.metadata || {};
-  const videoModel = isVideo ? resolveVideoModel(meta.videoModel || row.image_model) : undefined;
+  const videoModel = isVideo && meta.videoCreationSource !== 'image_to_reel' ? resolveVideoModel(meta.videoModel || row.image_model) : undefined;
   const referenceVideos = sanitizePublicMediaRefs(meta.referenceVideos)
     .map(ref => ({ ...ref, url: resolveMediaReference(ref.url) || '' })) as ReferenceVideo[];
   const h3Mode = typeof meta.falEndpoint === 'string' && meta.falEndpoint.includes('h3-max/image-to-video')
@@ -844,6 +844,7 @@ const mapRowToMedia = (row: any): GeneratedMedia => {
     h3MaxMode: modernH3Mode,
     h3MaxOptions: meta.h3MaxOptions,
     videoOutputDuration: meta.videoOutputDuration,
+    videoCreationSource: meta.videoCreationSource === 'image_to_reel' ? 'image_to_reel' : undefined,
     videoOutputSizeBytes: meta.videoOutputSizeBytes,
     generationCost,
     generationTime: timestampGenerationTime ?? meta.generationTime,
@@ -1605,6 +1606,7 @@ const saveVideoWithoutQueue = async (
       h3MaxMode: media.h3MaxMode,
       h3MaxOptions: media.h3MaxOptions,
       videoOutputDuration: media.videoOutputDuration,
+      videoCreationSource: media.videoCreationSource,
       originalPrompt: media.originalPrompt,
       promptPreparation: normalizePromptPreparation(media.promptPreparation),
       providerExpandedPrompt: media.providerExpandedPrompt,

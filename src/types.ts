@@ -620,6 +620,8 @@ export interface GeneratedMedia {
   videoPromptExpansionMode?: VideoPromptExpansionMode;
   /** Measured/provider output length; requested duration remains separate for billing. */
   videoOutputDuration?: number;
+  /** Marks videos made locally from a still image; no video generation provider was used. */
+  videoCreationSource?: 'image_to_reel';
   /** Exact bytes persisted for a generated video, when known. */
   videoOutputSizeBytes?: number;
   h3MaxMode?: H3MaxMode;
