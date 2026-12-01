@@ -157,7 +157,7 @@ export function MetaPublishDialog({ media, initialDraftId, onInitialDraftOpened 
         videoDuration: reelDuration, videoOutputDuration: reelDuration, videoOutputSizeBytes: blob.size,
         videoCreationSource: 'image_to_reel', status: 'completed',
       };
-      const stored = await saveVideo(converted);
+      const stored = await saveVideo(converted, undefined, { sourceBlob: blob, throwOnFailure: true });
       if (!stored?.storagePath || !stored.publicUrl) throw new Error(__bsT('The Reel video could not be saved to your gallery.'));
       const savedReel: GeneratedMedia = {
         ...converted, url: stored.publicUrl, thumbnailUrl: stored.thumbnailUrl || sourceImage.url,

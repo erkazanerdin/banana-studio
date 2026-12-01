@@ -1092,7 +1092,7 @@ const selectGenerationRowsForUser = async (
 
 // --- Image Methods ---
 
-export type SaveMediaOptions = { workspaceArchiveImport?: boolean; sourceBlob?: Blob };
+export type SaveMediaOptions = { workspaceArchiveImport?: boolean; sourceBlob?: Blob; throwOnFailure?: boolean };
 
 export const saveImage = async (media: GeneratedMedia, expectedUserId?: string, options?: SaveMediaOptions): Promise<{
   publicUrl: string;
@@ -1370,20 +1370,32 @@ const saveVideoWithoutQueue = async (
   expectedUserId?: string,
   options?: SaveMediaOptions,
 ): Promise<{ publicUrl: string; thumbnailUrl?: string; storagePath: string; thumbnailPath: string; storageSizeBytes?: number } | undefined> => {
-  if (!supabase) return undefined;
+  if (!supabase) {
+    if (options?.throwOnFailure) throw new Error('Cloud storage is not available in this workspace.');
+    return undefined;
+  }
 
   try {
     const { data: { session } } = await supabase.auth.getSession();
     const userId = session?.user?.id;
-    if (!userId) { console.warn('saveVideo: no userId'); return undefined; }
-    if (expectedUserId && userId !== expectedUserId) return undefined;
+    if (!userId) {
+      if (options?.throwOnFailure) throw new Error('Sign in again before saving this Reel to your gallery.');
+      console.warn('saveVideo: no userId'); return undefined;
+    }
+    if (expectedUserId && userId !== expectedUserId) {
+      if (options?.throwOnFailure) throw new Error('The signed-in account changed before the Reel was saved.');
+      return undefined;
+    }
     const assertSameUser = async () => {
       if (await bindMediaSession() !== userId) throw new Error('Media session changed');
     };
     await assertSameUser();
 
     const videoUrl = media.url;
-    if (!videoUrl) { console.warn('saveVideo: no videoUrl'); return undefined; }
+    if (!videoUrl) {
+      if (options?.throwOnFailure) throw new Error('The Reel video file is missing.');
+      console.warn('saveVideo: no videoUrl'); return undefined;
+    }
 
     let storagePath = `${userId}/${media.id}.mp4`;
     const thumbnailPath = `${userId}/${media.id}_thumb.png`;
@@ -1420,21 +1432,25 @@ const saveVideoWithoutQueue = async (
       } catch (thumbnailError: any) {
         console.warn('Saved video poster could not be renewed:', thumbnailError?.message || thumbnailError);
       }
-    } else if (!videoUrl.startsWith('data:')) {
+    } else if (options?.sourceBlob || !videoUrl.startsWith('data:')) {
       const activeTransfers = activeVideoTransfers.get(transferKey) || new Set<{ overlapped: boolean }>();
       const transfer = { overlapped: activeTransfers.size > 0 };
       activeTransfers.forEach(other => { other.overlapped = true; });
       activeTransfers.add(transfer); activeVideoTransfers.set(transferKey, activeTransfers);
       try {
-        const response = await fetch(await refreshMediaAccessUrl(videoUrl, false));
-        if (!response.ok) {
-          throw new Error(`Video download failed (${response.status})`);
+        let responseType = (options?.sourceBlob?.type || '').toLowerCase();
+        let videoBlob: Blob;
+        if (options?.sourceBlob) {
+          videoBlob = options.sourceBlob;
+        } else {
+          const response = await fetch(await refreshMediaAccessUrl(videoUrl, false));
+          if (!response.ok) throw new Error(`Video download failed (${response.status})`);
+          responseType = (response.headers.get('content-type') || '').toLowerCase();
+          if (responseType.includes('application/json') || responseType.startsWith('text/')) {
+            throw new Error(`Video download returned ${responseType || 'a non-video response'}`);
+          }
+          videoBlob = await response.blob();
         }
-        const responseType = (response.headers.get('content-type') || '').toLowerCase();
-        if (responseType.includes('application/json') || responseType.startsWith('text/')) {
-          throw new Error(`Video download returned ${responseType || 'a non-video response'}`);
-        }
-        const videoBlob = await response.blob();
         storageSizeBytes = videoBlob.size;
         const containerBrand = videoBlob.size >= 12
           ? String.fromCharCode(...new Uint8Array(await videoBlob.slice(8, 12).arrayBuffer()))
@@ -1519,6 +1535,7 @@ const saveVideoWithoutQueue = async (
         }
       } catch (fetchErr: any) {
         console.warn("Failed to fetch video for storage upload:", fetchErr.message);
+        if (options?.throwOnFailure) throw fetchErr;
         // An earlier save may have stored this video and recorded it on the row,
         // with only its status write lost. The provider URL can expire before
         // the task is resumed, so finish with that stored copy.
@@ -1527,7 +1544,10 @@ const saveVideoWithoutQueue = async (
             .select('storage_path, thumbnail_path').eq('id', media.id).eq('user_id', userId).maybeSingle();
           const storedUrl = !savedError && saved?.storage_path === storagePath ? await createMediaAccessUrl(storagePath) : undefined;
           // Never persist the expiring provider URL; the caller retries the copy.
-          if (!storedUrl) return undefined;
+          if (!storedUrl) {
+            if (options?.throwOnFailure) throw fetchErr;
+            return undefined;
+          }
           publicUrl = storedUrl;
           uploadedStoragePath = storagePath;
           if (saved.thumbnail_path) {
@@ -1535,7 +1555,8 @@ const saveVideoWithoutQueue = async (
             // The poster is optional: a failed signature must not block the video row.
             try { thumbnailUrl = await createMediaAccessUrl(saved.thumbnail_path) || thumbnailUrl; } catch { /* Keep the stored path. */ }
           }
-        } catch {
+        } catch (recoveryError) {
+          if (options?.throwOnFailure) throw recoveryError;
           return undefined;
         }
       } finally {
@@ -1585,6 +1606,7 @@ const saveVideoWithoutQueue = async (
       // A missing row upserts fresh above. A failed read must not replace the
       // saved metadata (including a reconciled cost) or reference images.
       console.warn('saveVideo: existing details could not be read:', readError?.message || readError);
+      if (options?.throwOnFailure) throw readError;
       return undefined;
     }
 
@@ -1680,6 +1702,7 @@ const saveVideoWithoutQueue = async (
 
     if (dbError) {
       console.error("saveVideo DB upsert failed:", dbError.code, dbError.message, JSON.stringify(dbError));
+      if (options?.throwOnFailure) throw new Error(`Video gallery record could not be saved: ${dbError.message}`);
       return undefined;
     }
     completedVideoTransfers.delete(transferKey);
@@ -1693,6 +1716,7 @@ const saveVideoWithoutQueue = async (
     };
   } catch (e: any) {
     console.error("saveVideo exception:", e.message || e);
+    if (options?.throwOnFailure) throw e;
     return undefined;
   }
 };
@@ -1702,7 +1726,10 @@ export const saveVideo = async (
   expectedUserId?: string,
   options?: SaveMediaOptions,
 ): Promise<{ publicUrl: string; thumbnailUrl?: string; storagePath: string; thumbnailPath: string; storageSizeBytes?: number } | undefined> => {
-  if (!supabase) return undefined;
+  if (!supabase) {
+    if (options?.throwOnFailure) throw new Error('Cloud storage is not available in this workspace.');
+    return undefined;
+  }
   const release = await acquireVideoSave(media.id);
   try {
     // A module-local queue cannot protect the same generation in another tab.
