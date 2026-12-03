@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Activity, AlertTriangle, BarChart3, CalendarClock, CheckCircle2, Clock3, ExternalLink, Film, Image as ImageIcon, LoaderCircle, Music2, RefreshCw, Search, Send, X } from 'lucide-react';
+import { Activity, AlertTriangle, BarChart3, CalendarClock, CheckCircle2, ChevronLeft, ChevronRight, Clock3, ExternalLink, Film, Image as ImageIcon, List, LoaderCircle, Music2, RefreshCw, Search, Send, X } from 'lucide-react';
 import { useLocale } from '../i18n/LocaleProvider';
 import { cancelMetaPublishJob, listMetaPublishJobs, type MetaPublishJob, type MetaPublishJobsCursor } from '../services/metaAccounts';
 import type { GeneratedMedia } from '../types';
@@ -26,6 +26,9 @@ export function MetaPublishDashboard({ onClose, onOpenMedia, images }: { onClose
   const [error, setError] = useState('');
   const [now, setNow] = useState(Date.now());
   const [visibleCount, setVisibleCount] = useState(20);
+  const [view, setView] = useState<'list' | 'calendar'>('list');
+  const [calendarMonth, setCalendarMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
+  const [selectedDay, setSelectedDay] = useState(() => localDateKey(new Date()));
   const [expandedCaptionIds, setExpandedCaptionIds] = useState<Set<string>>(() => new Set());
   const busyIdRef = useRef<string | null>(null);
   busyIdRef.current = busyId;
@@ -70,6 +73,22 @@ export function MetaPublishDashboard({ onClose, onOpenMedia, images }: { onClose
     if (aActive) return a.scheduled_at.localeCompare(b.scheduled_at);
     return b.scheduled_at.localeCompare(a.scheduled_at);
   }), [jobs, filter, query, language]);
+  const calendarCells = useMemo(() => {
+    const first = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth(), 1);
+    const offset = (first.getDay() - (language === 'tr' ? 1 : 0) + 7) % 7;
+    const start = new Date(first.getFullYear(), first.getMonth(), 1 - offset);
+    const count = Math.ceil((offset + new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + 1, 0).getDate()) / 7) * 7;
+    return Array.from({ length: count }, (_, index) => {
+      const date = new Date(start.getFullYear(), start.getMonth(), start.getDate() + index);
+      const key = localDateKey(date);
+      return { date, key, jobs: filteredJobs.filter(job => localDateKey(new Date(job.scheduled_at)) === key) };
+    });
+  }, [calendarMonth, filteredJobs, language]);
+  const selectedDayJobs = useMemo(() => filteredJobs.filter(job => localDateKey(new Date(job.scheduled_at)) === selectedDay), [filteredJobs, selectedDay]);
+  const weekdayLabels = useMemo(() => Array.from({ length: 7 }, (_, index) => {
+    const day = new Date(2024, 0, (language === 'tr' ? 1 : 7) + index);
+    return new Intl.DateTimeFormat(language === 'tr' ? 'tr-TR' : 'en-US', { weekday: 'short' }).format(day);
+  }), [language]);
 
   const loadMore = async () => {
     if (!cursor || loadingMore) return;
@@ -95,6 +114,13 @@ export function MetaPublishDashboard({ onClose, onOpenMedia, images }: { onClose
     return t(({ scheduled: 'Scheduled', processing: 'Publishing now', completed: 'Published', failed: 'Failed', cancelled: 'Cancelled' } as const)[job.status]);
   };
   const formatDate = (value: string) => new Intl.DateTimeFormat(language === 'tr' ? 'tr-TR' : 'en-US', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
+  const formatDay = (key: string) => new Intl.DateTimeFormat(language === 'tr' ? 'tr-TR' : 'en-US', { dateStyle: 'full' }).format(new Date(`${key}T12:00:00`));
+  const moveMonth = (delta: number) => setCalendarMonth(current => {
+    const next = new Date(current.getFullYear(), current.getMonth() + delta, 1);
+    const selected = new Date(`${selectedDay}T12:00:00`);
+    if (selected.getFullYear() !== next.getFullYear() || selected.getMonth() !== next.getMonth()) setSelectedDay(localDateKey(next));
+    return next;
+  });
   const relativeTime = (job: MetaPublishJob) => {
     const diff = Date.parse(job.scheduled_at) - now;
     if (job.status === 'completed') return t('Planned for {time}').replace('{time}', formatDate(job.scheduled_at));
@@ -124,11 +150,12 @@ export function MetaPublishDashboard({ onClose, onOpenMedia, images }: { onClose
           <SummaryCard icon={<AlertTriangle size={17} />} label={t('Failed')} value={counts.failed} tone="rose" />
           <SummaryCard icon={<BarChart3 size={17} />} label={t('Delivery success rate')} value={successRate === null ? '—' : `${successRate}%`} tone="amber" />
         </div>
-        <div className="mt-5 flex flex-wrap items-center gap-2 border-b border-white/[0.08] pb-3">{tabs.map(tab => <button key={tab.id} type="button" onClick={() => { setFilter(tab.id); setVisibleCount(20); }} aria-pressed={filter === tab.id} className={`rounded-lg border px-3 py-2 text-xs transition ${filter === tab.id ? 'border-violet-400/40 bg-violet-500/15 text-violet-100' : 'border-white/[0.08] text-gray-400 hover:bg-white/[0.04]'}`}>{tab.label}<span className="ml-1.5 text-[10px] opacity-70">{tab.count}</span></button>)}</div>
+        <div className="mt-5 flex flex-wrap items-center gap-2 border-b border-white/[0.08] pb-3">{tabs.map(tab => <button key={tab.id} type="button" onClick={() => { setFilter(tab.id); setVisibleCount(20); }} aria-pressed={filter === tab.id} className={`rounded-lg border px-3 py-2 text-xs transition ${filter === tab.id ? 'border-violet-400/40 bg-violet-500/15 text-violet-100' : 'border-white/[0.08] text-gray-400 hover:bg-white/[0.04]'}`}>{tab.label}<span className="ml-1.5 text-[10px] opacity-70">{tab.count}</span></button>)}<div className="ml-auto flex rounded-lg border border-white/10 p-1"><button type="button" onClick={() => setView('list')} aria-pressed={view === 'list'} className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs ${view === 'list' ? 'bg-violet-500/20 text-violet-100' : 'text-gray-400 hover:bg-white/5'}`}><List size={14} />{t('List')}</button><button type="button" onClick={() => setView('calendar')} aria-pressed={view === 'calendar'} className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs ${view === 'calendar' ? 'bg-violet-500/20 text-violet-100' : 'text-gray-400 hover:bg-white/5'}`}><CalendarClock size={14} />{t('Calendar')}</button></div></div>
         <label className="relative mt-4 block"><span className="sr-only">{t('Search posts')}</span><Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" /><input value={query} onChange={event => { setQuery(event.target.value); setVisibleCount(20); }} onKeyDown={event => { if (event.key === 'Enter') event.preventDefault(); }} placeholder={t('Search by account, caption, format or post ID')} className="w-full rounded-xl border border-white/10 bg-[#0b1018] py-2.5 pl-10 pr-3 text-sm outline-none placeholder:text-gray-500 focus:border-violet-400/50" /></label>
         <div className="mb-3 mt-3 flex items-center justify-between gap-2 text-[10px] text-gray-500"><span>{t('Showing {shown} of {total} loaded records').replace('{shown}', String(Math.min(visibleCount, filteredJobs.length))).replace('{total}', String(filteredJobs.length))}</span><span className="inline-flex items-center gap-1"><Clock3 size={12} />{t('Live status refreshes every 30 seconds')}</span></div>
         {error && <p role="alert" className="mb-3 rounded-xl border border-rose-400/20 bg-rose-400/5 px-3 py-2 text-xs text-rose-200">{error}</p>}
-        {loading && !jobs.length ? <div role="status" className="grid min-h-52 place-items-center text-sm text-gray-400"><span className="flex items-center gap-2"><LoaderCircle size={16} className="animate-spin" />{t('Loading publishing history…')}</span></div> : !filteredJobs.length ? <div className="grid min-h-52 place-items-center rounded-xl border border-dashed border-white/10 px-4 text-center text-sm text-gray-500">{query || filter !== 'all' ? t('No posts match these filters.') : t('No Instagram posts or schedules yet.')}</div> : <div className="space-y-3">{filteredJobs.slice(0, visibleCount).map(job => {
+        {view === 'calendar' && <section aria-label={t('Publishing calendar')} className="mb-4 rounded-2xl border border-white/[0.08] bg-black/10 p-3 sm:p-4"><div className="mb-3 flex items-center justify-between"><button type="button" onClick={() => moveMonth(-1)} aria-label={t('Previous month')} className="rounded-lg border border-white/10 p-2 text-gray-300 hover:bg-white/5"><ChevronLeft size={16} /></button><h3 className="text-sm font-semibold capitalize">{new Intl.DateTimeFormat(language === 'tr' ? 'tr-TR' : 'en-US', { month: 'long', year: 'numeric' }).format(calendarMonth)}</h3><button type="button" onClick={() => moveMonth(1)} aria-label={t('Next month')} className="rounded-lg border border-white/10 p-2 text-gray-300 hover:bg-white/5"><ChevronRight size={16} /></button></div><div className="grid grid-cols-7 gap-1.5">{weekdayLabels.map((label, index) => <div key={`${label}-${index}`} className="px-1 py-1 text-center text-[10px] font-medium text-gray-500">{label}</div>)}{calendarCells.map(cell => { const inMonth = cell.date.getMonth() === calendarMonth.getMonth(); const hasFailure = cell.jobs.some(job => job.status === 'failed'); const hasScheduled = cell.jobs.some(job => job.status === 'scheduled' || job.status === 'processing'); const hasPublished = cell.jobs.some(job => job.status === 'completed'); return <button key={cell.key} type="button" onClick={() => setSelectedDay(cell.key)} aria-pressed={selectedDay === cell.key} className={`min-h-[68px] rounded-xl border p-1.5 text-left transition sm:min-h-[82px] sm:p-2 ${selectedDay === cell.key ? 'border-violet-400/60 bg-violet-500/15' : 'border-white/[0.06] hover:border-white/20 hover:bg-white/[0.03]'} ${inMonth ? 'text-gray-200' : 'text-gray-600'}`}><span className="flex items-center justify-between text-[11px]"><span>{cell.date.getDate()}</span>{cell.jobs.length > 0 && <span className="rounded-full bg-white/10 px-1.5 text-[9px]">{cell.jobs.length}</span>}</span><span className="mt-2 flex gap-1">{hasScheduled && <i className="h-1.5 w-1.5 rounded-full bg-violet-300" />}{hasPublished && <i className="h-1.5 w-1.5 rounded-full bg-emerald-300" />}{hasFailure && <i className="h-1.5 w-1.5 rounded-full bg-rose-300" />}</span></button>; })}</div><div className="mt-3 flex flex-wrap gap-4 text-[10px] text-gray-500"><span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-violet-300" />{t('Scheduled')}</span><span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-emerald-300" />{t('Published')}</span><span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-rose-300" />{t('Failed')}</span></div><h4 className="mb-2 mt-4 text-xs font-semibold capitalize text-gray-200">{formatDay(selectedDay)} · {t('{count} posts').replace('{count}', String(selectedDayJobs.length))}</h4></section>}
+        {loading && !jobs.length ? <div role="status" className="grid min-h-52 place-items-center text-sm text-gray-400"><span className="flex items-center gap-2"><LoaderCircle size={16} className="animate-spin" />{t('Loading publishing history…')}</span></div> : !(view === 'calendar' ? selectedDayJobs : filteredJobs).length ? <div className="grid min-h-36 place-items-center rounded-xl border border-dashed border-white/10 px-4 text-center text-sm text-gray-500">{query || filter !== 'all' ? t('No posts match these filters.') : view === 'calendar' ? t('No posts on this day.') : t('No Instagram posts or schedules yet.')}</div> : <div className="space-y-3">{(view === 'calendar' ? selectedDayJobs : filteredJobs.slice(0, visibleCount)).map(job => {
           const overdue = job.status === 'scheduled' && Date.parse(job.scheduled_at) <= now;
           const statusTone = job.status === 'completed' ? 'emerald' : job.status === 'failed' || overdue ? 'rose' : job.status === 'processing' ? 'sky' : job.status === 'cancelled' ? 'gray' : 'violet';
           return <article key={job.id} className="flex flex-col gap-3 rounded-2xl border border-white/[0.08] bg-white/[0.02] p-3 sm:flex-row sm:items-start sm:gap-4 sm:p-4">
@@ -144,12 +171,16 @@ export function MetaPublishDashboard({ onClose, onOpenMedia, images }: { onClose
             </div>
           </article>;
         })}</div>}
-        {filteredJobs.length > visibleCount && <button type="button" onClick={() => setVisibleCount(value => value + 20)} className="mx-auto mt-4 block rounded-lg border border-white/10 px-4 py-2 text-xs text-gray-300 hover:bg-white/5">{t('Show more')}</button>}
-        {filteredJobs.length <= visibleCount && cursor && <button type="button" disabled={loadingMore} onClick={() => void loadMore()} className="mx-auto mt-4 flex items-center gap-2 rounded-lg border border-white/10 px-4 py-2 text-xs text-gray-300 disabled:opacity-50">{loadingMore && <LoaderCircle size={13} className="animate-spin" />}{t('Load older records')}</button>}
+        {view === 'list' && filteredJobs.length > visibleCount && <button type="button" onClick={() => setVisibleCount(value => value + 20)} className="mx-auto mt-4 block rounded-lg border border-white/10 px-4 py-2 text-xs text-gray-300 hover:bg-white/5">{t('Show more')}</button>}
+        {(view === 'calendar' || filteredJobs.length <= visibleCount) && cursor && <button type="button" disabled={loadingMore} onClick={() => void loadMore()} className="mx-auto mt-4 flex items-center gap-2 rounded-lg border border-white/10 px-4 py-2 text-xs text-gray-300 disabled:opacity-50">{loadingMore && <LoaderCircle size={13} className="animate-spin" />}{t('Load older records')}</button>}
         <p className="mt-5 text-[10px] leading-relaxed text-gray-500">{t('This dashboard reports delivery status from Atomic Studio. Reach and engagement metrics require Instagram Insights access.')}</p>
       </div>
     </section>
   </div>, document.body);
+}
+
+function localDateKey(date: Date): string {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
 
 function SummaryCard({ icon, label, value, tone }: { icon: React.ReactNode; label: string; value: string | number; tone: 'violet' | 'sky' | 'emerald' | 'rose' | 'amber' }) {

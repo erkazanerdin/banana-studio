@@ -3,6 +3,8 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 export type Language = 'tr' | 'en';
 const STORAGE_KEY = 'banana-studio-language';
 const tr: Record<string, string> = {
+  'List': 'Liste', 'Calendar': 'Takvim', 'Publishing calendar': 'Yayın takvimi', 'Previous month': 'Önceki ay', 'Next month': 'Sonraki ay',
+  'No posts on this day.': 'Bu gün için paylaşım yok.', '{count} posts': '{count} paylaşım',
   'Connect another Instagram account': 'Başka bir Instagram hesabı bağla',
   'Hide connection options': 'Bağlantı seçeneklerini gizle',
   'Resize image · no AI': 'Görseli boyutlandır · Yapay zekâsız',
