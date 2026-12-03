@@ -153,14 +153,18 @@ async function connectUnifiedLoginInsights(res: VercelResponse, userId: string, 
       throw new Error('The Unified Login configuration must grant instagram_basic and instagram_manage_insights.');
     }
 
+    const { data: accountRows, error: accountError } = await db.rpc('get_meta_instagram_account', { p_user_id: userId, p_id: accountId });
+    const savedAccount = Array.isArray(accountRows) ? accountRows[0] : null;
+    if (accountError || !savedAccount?.instagram_user_id) throw new Error('The selected Instagram account could not be loaded.');
+
+    // accountId is the app's internal UUID; Meta returns its own Instagram user ID.
+    // Compare Meta's account list against the saved Instagram ID, not the internal UUID.
     const assigned = await graphGet<{ data?: InstagramRef[] }>(
       'me/assigned_instagram_accounts?fields=id,username&limit=100', tokenBody.access_token,
     );
-    const linked = (assigned.data || []).find(item => String(item.id || '') === String(accountId));
+    const linked = (assigned.data || []).find(item => String(item.id || '') === String(savedAccount.instagram_user_id));
     if (!linked?.id) throw new Error('The Instagram account selected for Insights was not included in this authorization.');
-    const { data: accountRows, error: accountError } = await db.rpc('get_meta_instagram_account', { p_user_id: userId, p_id: accountId });
-    const savedAccount = Array.isArray(accountRows) ? accountRows[0] : null;
-    if (accountError || !savedAccount || String(savedAccount.instagram_user_id) !== String(linked.id)) {
+    if (savedAccount.username && linked.username && savedAccount.username.toLowerCase() !== linked.username.toLowerCase()) {
       throw new Error('The authorized Instagram account does not match the selected account.');
     }
 
