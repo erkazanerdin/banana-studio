@@ -69,6 +69,7 @@ Use an empty project reserved for this application. The baseline creates tables 
 35. Run [`20261202110000_meta_publish_service_role_claim_compat.sql`](../../supabase/migrations/20261202110000_meta_publish_service_role_claim_compat.sql) so archive RPCs accept the current Supabase service-role claim format.
 36. Run [`20261203120000_meta_insights_credentials.sql`](../../supabase/migrations/20261203120000_meta_insights_credentials.sql) to store a separate encrypted Instagram Login token for Insights without replacing the existing publishing connection.
 37. Run [`20261203130000_meta_insights_service_role_claim_compat.sql`](../../supabase/migrations/20261203130000_meta_insights_service_role_claim_compat.sql) so Insights credential RPCs accept Supabase service-role claim formats.
+38. Run [`20261203140000_meta_reel_audio_mute.sql`](../../supabase/migrations/20261203140000_meta_reel_audio_mute.sql) to allow `0` original-video volume when adding music to silent source Reels and align database validation with the API.
 
 **Alternative: apply migrations with the Supabase CLI.** From the repository root, sign in, link the new empty project, and preview the migration list first:
 
