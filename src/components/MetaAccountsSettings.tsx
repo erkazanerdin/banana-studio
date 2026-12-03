@@ -1,7 +1,7 @@
 import { useLocale } from '../i18n/LocaleProvider';
 import React, { useEffect, useState } from 'react';
 import { AlertTriangle, ArrowRight, CheckCircle2, Circle, ExternalLink, Facebook, Instagram, LoaderCircle, RefreshCw, ShieldCheck, Trash2 } from 'lucide-react';
-import { disconnectMetaAccount, getMetaConnectOptions, listMetaAccounts, startMetaConnect, type MetaConnectOptions, type MetaConnectProvider, type MetaInstagramAccount } from '../services/metaAccounts';
+import { disconnectMetaAccount, disconnectMetaFacebookPage, getMetaConnectOptions, listMetaAccounts, listMetaFacebookPages, startMetaConnect, startMetaFacebookPageConnect, type MetaConnectOptions, type MetaConnectProvider, type MetaFacebookPage, type MetaInstagramAccount } from '../services/metaAccounts';
 import { MetaPublishJobsSettings } from './MetaPublishJobsSettings';
 import { MetaPublishAutomationSettings } from './MetaPublishAutomationSettings';
 
@@ -13,6 +13,7 @@ function canPublish(account: MetaInstagramAccount) {
 export function MetaAccountsSettings({ onOpenPublishing, isAdmin = false }: { onOpenPublishing: () => void; isAdmin?: boolean }) {
   const { t } = useLocale();
   const [accounts, setAccounts] = useState<MetaInstagramAccount[]>([]);
+  const [facebookPages, setFacebookPages] = useState<MetaFacebookPage[]>([]);
   const [accountsLoaded, setAccountsLoaded] = useState(false);
   const [connectOptions, setConnectOptions] = useState<MetaConnectOptions | null>(null);
   const [selectedProvider, setSelectedProvider] = useState<MetaConnectProvider | null>(null);
@@ -29,15 +30,16 @@ export function MetaAccountsSettings({ onOpenPublishing, isAdmin = false }: { on
   useEffect(() => {
     const status = new URLSearchParams(window.location.search).get('meta');
     if (status) {
-      setMessage(status === 'connected' ? 'Instagram account connected.' : status === 'insights_connected' ? 'Instagram Insights access connected.' : status === 'denied' ? 'Instagram connection was cancelled.' : 'Instagram could not be connected. Check the Meta app setup and try again.');
+      setMessage(status === 'connected' ? 'Instagram account connected.' : status === 'insights_connected' ? 'Instagram Insights access connected.' : status === 'facebook_pages_connected' ? 'Facebook Pages connected.' : status === 'no_facebook_pages' ? 'No Facebook Page with publishing access was found.' : status === 'denied' ? 'Meta authorization was cancelled.' : 'Meta connection failed. Check the Meta app setup and try again.');
       const url = new URL(window.location.href); url.searchParams.delete('meta'); history.replaceState({}, '', url);
     }
     void refresh().catch(error => setMessage((error as Error).message));
+    if (isAdmin) void listMetaFacebookPages().then(setFacebookPages).catch(error => setMessage((error as Error).message));
     void getMetaConnectOptions().then(options => {
       setConnectOptions(options);
       setSelectedProvider(options.instagram_login ? 'instagram_login' : options.facebook_login ? 'facebook_login' : null);
     }).catch(error => setMessage((error as Error).message));
-  }, []);
+  }, [isAdmin]);
 
   const connect = async (provider = selectedProvider) => {
     if (!provider) return;
@@ -53,6 +55,19 @@ export function MetaAccountsSettings({ onOpenPublishing, isAdmin = false }: { on
       // connection for this account remains untouched.
       window.location.assign(await startMetaConnect('instagram_login', true, account.id, true));
     } catch (error) { setMessage((error as Error).message); setBusy(false); }
+  };
+
+  const connectFacebookPages = async () => {
+    setBusy(true); setMessage('');
+    try { window.location.assign(await startMetaFacebookPageConnect()); }
+    catch (error) { setMessage((error as Error).message); setBusy(false); }
+  };
+
+  const disconnectFacebookPage = async (page: MetaFacebookPage) => {
+    setBusy(true); setMessage('');
+    try { await disconnectMetaFacebookPage(page.id); setFacebookPages(current => current.filter(item => item.id !== page.id)); setMessage('Facebook Page disconnected.'); }
+    catch (error) { setMessage((error as Error).message); }
+    finally { setBusy(false); }
   };
 
   const refreshAccounts = async () => {
@@ -125,7 +140,7 @@ export function MetaAccountsSettings({ onOpenPublishing, isAdmin = false }: { on
         <p className="mt-2 text-[11px] leading-relaxed text-gray-400">{t('Complete these one-time app-owner steps before customers connect. This is Meta’s developer and business setup; users should not need to create a Meta app or enter this dashboard.')}</p>
         <ol className="mt-3 space-y-3">
           <li className="flex items-start gap-2"><span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-violet-300/10 text-[10px] text-violet-100">1</span><span className="flex-1"><span className="block text-[11px] font-medium text-gray-200">{t('Open the Atomic Studio app in Meta for Developers')}</span><span className="block text-[10px] leading-relaxed text-gray-500">{t('Check the Instagram product, OAuth callback, app mode and basic app details.')}</span><a href="https://developers.facebook.com/apps/" target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 text-[10px] text-violet-200 underline underline-offset-2">{t('Open Meta app dashboard')}<ExternalLink size={11} /></a></span></li>
-          <li className="flex items-start gap-2"><span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-violet-300/10 text-[10px] text-violet-100">2</span><span className="flex-1"><span className="block text-[11px] font-medium text-gray-200">{t('Request review for the permissions the product uses')}</span><span className="block text-[10px] leading-relaxed text-gray-500">{t('In App Review, request the required access for publishing and Insights, and explain each use. Advanced Access is needed for people who are not app-role testers.')}</span><span className="mt-2 block text-[10px] leading-relaxed text-gray-400">{t('Instagram Login permissions')}: <code className="text-violet-200">instagram_business_basic</code>, <code className="text-violet-200">instagram_business_content_publish</code>; Insights adds <code className="text-violet-200">instagram_business_manage_insights</code>. {t('Facebook Page login permissions')}: <code className="text-violet-200">instagram_basic</code>, <code className="text-violet-200">instagram_content_publish</code>, <code className="text-violet-200">pages_read_engagement</code>, <code className="text-violet-200">pages_show_list</code>, <code className="text-violet-200">business_management</code>. {t('Do not request messaging or comment permissions for this connection flow.')}</span><a href="https://developers.facebook.com/docs/resp-plat-initiatives/app-review/introduction/" target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 text-[10px] text-violet-200 underline underline-offset-2">{t('Meta App Review instructions')}<ExternalLink size={11} /></a></span></li>
+          <li className="flex items-start gap-2"><span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-violet-300/10 text-[10px] text-violet-100">2</span><span className="flex-1"><span className="block text-[11px] font-medium text-gray-200">{t('Request review for the permissions the product uses')}</span><span className="block text-[10px] leading-relaxed text-gray-500">{t('In App Review, request the required access for publishing and Insights, and explain each use. Advanced Access is needed for people who are not app-role testers.')}</span><span className="mt-2 block text-[10px] leading-relaxed text-gray-400">{t('Instagram Login permissions')}: <code className="text-violet-200">instagram_business_basic</code>, <code className="text-violet-200">instagram_business_content_publish</code>; Insights adds <code className="text-violet-200">instagram_business_manage_insights</code>. {t('Facebook Page login permissions')}: <code className="text-violet-200">instagram_basic</code>, <code className="text-violet-200">instagram_content_publish</code>, <code className="text-violet-200">pages_read_engagement</code>, <code className="text-violet-200">pages_show_list</code>, <code className="text-violet-200">business_management</code>. {t('Facebook Page publishing additionally needs')} <code className="text-violet-200">pages_manage_posts</code>. {t('Do not request messaging or comment permissions for this connection flow.')}</span><a href="https://developers.facebook.com/docs/resp-plat-initiatives/app-review/introduction/" target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 text-[10px] text-violet-200 underline underline-offset-2">{t('Meta App Review instructions')}<ExternalLink size={11} /></a></span></li>
           <li className="flex items-start gap-2"><span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-violet-300/10 text-[10px] text-violet-100">3</span><span className="flex-1"><span className="block text-[11px] font-medium text-gray-200">{t('Complete business and technology-provider checks if Meta requires them')}</span><span className="block text-[10px] leading-relaxed text-gray-500">{t('Meta may require business verification and Tech Provider verification when the app serves other businesses. These are separate from the user’s account consent.')}</span><div className="mt-1 flex flex-wrap gap-x-3 gap-y-1"><a href="https://business.facebook.com/settings/security" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[10px] text-violet-200 underline underline-offset-2">{t('Open Business Security Center')}<ExternalLink size={11} /></a><a href="https://developers.facebook.com/docs/development/release/tech-providers/" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[10px] text-violet-200 underline underline-offset-2">{t('Tech Provider requirements')}<ExternalLink size={11} /></a></div></span></li>
         </ol>
         <p className="mt-3 border-t border-white/[0.07] pt-3 text-[10px] leading-relaxed text-gray-500">{t('Meta controls review decisions and may move dashboard sections. If a link opens a general dashboard, use the step name shown above to find the matching section.')}</p>
@@ -151,6 +166,10 @@ export function MetaAccountsSettings({ onOpenPublishing, isAdmin = false }: { on
           <div className="flex shrink-0 items-center gap-2"><button type="button" disabled={busy} onClick={() => void connectInsights(account)} className="rounded-lg border border-violet-400/20 px-2.5 py-2 text-[10px] text-violet-200 disabled:opacity-40">{t('Enable Insights access')}</button>{!ready && <button type="button" disabled={busy} onClick={() => void connect(account.auth_method === 'facebook_login' ? 'facebook_login' : 'instagram_login')} className="rounded-lg border border-violet-400/20 px-2.5 py-2 text-[10px] text-violet-200 disabled:opacity-40">{t('Reconnect')}</button>}<button type="button" disabled={busy} onClick={() => void disconnect(account)} aria-label={`${t('Disconnect')} @${account.username}`} className="rounded-lg border border-white/10 p-2 text-gray-400 disabled:opacity-40"><Trash2 size={15} /></button></div>
         </div>;
       })}
+    </div>}
+    {isAdmin && <div className="space-y-3 rounded-xl border border-blue-400/20 bg-blue-400/[0.035] p-4">
+      <div className="flex items-start justify-between gap-3"><div><h4 className="flex items-center gap-2 text-sm font-semibold text-blue-100"><Facebook size={15} />{t('Facebook Pages')}</h4><p className="mt-1 text-[11px] leading-relaxed text-gray-400">{t('Admin-only connection for Facebook Page publishing. Instagram connections remain separate.')}</p><p className="mt-1 text-[10px] leading-relaxed text-blue-200/70">{t('Connect pages first; Facebook publishing and scheduling controls are the next step.')}</p></div>{connectOptions?.facebook_page ? <button type="button" disabled={busy} onClick={() => void connectFacebookPages()} className="shrink-0 rounded-lg bg-blue-600 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-500 disabled:opacity-50">{busy ? <LoaderCircle size={14} className="animate-spin" /> : t('Connect Facebook Page')}</button> : <span className="max-w-48 text-right text-[10px] leading-relaxed text-amber-200">{t('Facebook Page connection is not configured on the server.')}</span>}</div>
+      {facebookPages.length > 0 ? <div className="space-y-2">{facebookPages.map(page => <div key={page.id} className="flex items-center justify-between gap-3 rounded-lg border border-white/10 bg-black/10 px-3 py-2.5"><div className="min-w-0"><p className="truncate text-xs font-medium text-gray-100">{page.page_name}</p><p className="mt-1 text-[10px] text-gray-500">{page.permissions.includes('pages_manage_posts') ? t('Facebook Page publishing access granted') : t('Reconnect to grant publishing permission')} · {t('Token expires')} {new Date(page.token_expires_at).toLocaleDateString()}</p></div><button type="button" disabled={busy} onClick={() => void disconnectFacebookPage(page)} aria-label={`${t('Disconnect')} ${page.page_name}`} title={t('Disconnect')} className="rounded-lg border border-white/10 p-2 text-gray-400 hover:text-rose-300 disabled:opacity-50"><Trash2 size={14} /></button></div>)}</div> : <p className="text-[10px] leading-relaxed text-gray-500">{t('No Facebook Pages connected yet.')}</p>}
     </div>}
     {message && <p role="status" className="text-xs text-gray-300">{t(message)}</p>}
     <MetaPublishAutomationSettings accounts={accounts} accountsLoaded={accountsLoaded} />

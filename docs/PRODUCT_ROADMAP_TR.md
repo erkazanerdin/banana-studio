@@ -33,8 +33,8 @@ Bu yol haritası, mevcut web stüdyosunu ekiplerin içerik hazırlayıp yayınla
 
 ## 5. Çok kanallı yayın
 
-- Facebook Sayfası: metin/görsel gönderileri, medya yükleme, zamanlama ve yayın geçmişi.
-- WhatsApp Business: durum paylaşımı isteğinin Cloud API kapsamını ve uygun yayın uç noktasını doğrulama; API desteklemiyorsa bu özelliği ürün taahhüdüne çevirmeme.
+- Facebook Sayfası: yöneticiye özel ayrı sayfa bağlantısı başlatıldı; sırada metin/görsel gönderileri, zamanlama ve yayın geçmişi bulunuyor.
+- WhatsApp Business: Cloud API mesaj göndermeyi destekliyor; durum paylaşımı için resmi ve belgelenmiş yayın uç noktası doğrulanmadığı sürece otomatik durum paylaşımı yapılmayacak.
 - Kanala göre format, medya sınırları, izinler, bağlantı yöntemi ve yayın durumu.
 - Önce Instagram altyapısındaki iş kuyruğu, medya arşivi ve geçmiş kayıtlarını kanaldan bağımsız hale getirme.
 

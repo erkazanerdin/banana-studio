@@ -3,7 +3,8 @@ import { supabase } from './authService';
 export interface MetaInstagramAccount { id: string; instagram_user_id: string; username: string; account_type: string; token_expires_at: string; permissions: string[]; auth_method?: 'facebook_login'|'instagram_login'|'unknown'; }
 export interface MetaInstagramAudio { audio_id: string; title: string; artist: string; duration_in_ms: number; cover_artwork_thumbnail_url: string | null; preview_url: string | null; preview_link: string | null; is_ads_eligible: boolean; }
 export type MetaConnectProvider = 'instagram_login' | 'facebook_login';
-export interface MetaConnectOptions { instagram_login: boolean; facebook_login: boolean; }
+export interface MetaConnectOptions { instagram_login: boolean; facebook_login: boolean; facebook_page?: boolean; }
+export interface MetaFacebookPage { id: string; page_id: string; page_name: string; token_expires_at: string; permissions: string[]; created_at: string; }
 export interface MetaPublishJob { id: string; account_id: string | null; username: string; generation_id: string | null; media_type: 'POST'|'REEL'|'STORY'; media_kind?: 'image'|'video'; caption: string; scheduled_at: string; status: 'scheduled'|'processing'|'completed'|'failed'|'cancelled'; source: 'manual'|'automatic'; post_id?: string | null; published_permalink?: string | null; error?: string | null; created_at: string; completed_at?: string | null; media_url?: string | null; audio_id?: string | null; audio_title?: string | null; audio_artist?: string | null; audio_volume?: number | null; video_volume?: number | null; }
 export interface MetaPublishJobsCursor { createdAt: string; id: string; }
 export interface MetaPublishJobsPage { jobs: MetaPublishJob[]; nextCursor: MetaPublishJobsCursor | null; }
@@ -30,6 +31,9 @@ export const getMetaInstagramAudio = async (accountId: string, audioId: string):
   return Array.isArray(rows) ? rows[0] || null : null;
 };
 export const getMetaConnectOptions = async (): Promise<MetaConnectOptions> => (await request('/api/meta/connect?provider=options')).providers;
+export const startMetaFacebookPageConnect = async (): Promise<string> => (await request('/api/meta/connect?provider=facebook_page')).url;
+export const listMetaFacebookPages = async (): Promise<MetaFacebookPage[]> => (await request('/api/meta/facebook-pages')).pages;
+export const disconnectMetaFacebookPage = async (id: string): Promise<void> => { await request('/api/meta/facebook-pages', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'disconnect', id }) }); };
 export const startMetaConnect = async (provider: MetaConnectProvider, includeInsights = false, accountId?: string, insightsOnly = false): Promise<string> => {
   const query = new URLSearchParams({ provider });
   if (includeInsights) query.set('insights', '1');

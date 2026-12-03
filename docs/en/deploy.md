@@ -70,6 +70,10 @@ Use an empty project reserved for this application. The baseline creates tables 
 36. Run [`20261203120000_meta_insights_credentials.sql`](../../supabase/migrations/20261203120000_meta_insights_credentials.sql) to store a separate encrypted Instagram Login token for Insights without replacing the existing publishing connection.
 37. Run [`20261203130000_meta_insights_service_role_claim_compat.sql`](../../supabase/migrations/20261203130000_meta_insights_service_role_claim_compat.sql) so Insights credential RPCs accept Supabase service-role claim formats.
 38. Run [`20261203140000_meta_reel_audio_mute.sql`](../../supabase/migrations/20261203140000_meta_reel_audio_mute.sql) to allow `0` original-video volume when adding music to silent source Reels and align database validation with the API.
+39. Run [`20261203150000_meta_reel_audio_service_role_claim_compat.sql`](../../supabase/migrations/20261203150000_meta_reel_audio_service_role_claim_compat.sql) so Reel-audio archive RPCs accept current service-role claims.
+40. Run [`20261203160000_meta_publish_job_archive_source.sql`](../../supabase/migrations/20261203160000_meta_publish_job_archive_source.sql) to retain the source and Reel details in the publishing queue archive.
+41. Run [`20261203170000_meta_publish_history_archive_claim_compat.sql`](../../supabase/migrations/20261203170000_meta_publish_history_archive_claim_compat.sql) so publication-history archive RPCs accept current service-role claims.
+42. Run [`20261203180000_meta_facebook_pages.sql`](../../supabase/migrations/20261203180000_meta_facebook_pages.sql) to store admin-connected Facebook Page credentials separately from Instagram accounts.
 
 **Alternative: apply migrations with the Supabase CLI.** From the repository root, sign in, link the new empty project, and preview the migration list first:
 

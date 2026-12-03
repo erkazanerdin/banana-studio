@@ -30,7 +30,9 @@ type DebugToken = { data?: { is_valid?: boolean; expires_at?: number; data_acces
 type InstagramRef = { id?: string | number; username?: string };
 type FacebookPage = {
   id?: string | number;
+  name?: string;
   access_token?: string;
+  tasks?: string[];
   instagram_business_account?: InstagramRef;
   connected_instagram_account?: InstagramRef;
 };
@@ -193,13 +195,57 @@ async function connectUnifiedLoginInsights(res: VercelResponse, userId: string, 
   }
 }
 
+async function connectFacebookPages(res: VercelResponse, userId: string, code: string) {
+  const appId = process.env.META_INSTAGRAM_APP_ID?.trim();
+  const appSecret = process.env.META_INSTAGRAM_APP_SECRET?.trim();
+  const redirectUri = process.env.META_INSTAGRAM_REDIRECT_URI?.trim();
+  const db = createServiceRoleClient();
+  if (!code || !appId || !appSecret || !redirectUri || !db) return redirectWith(res, 'error');
+  try {
+    const { data: profile, error: profileError } = await db.from('profiles').select('role').eq('id', userId).maybeSingle();
+    if (profileError || profile?.role !== 'admin') return redirectWith(res, 'denied');
+    const exchangeUrl = graphUrl('oauth/access_token');
+    exchangeUrl.search = new URLSearchParams({ client_id: appId, client_secret: appSecret, redirect_uri: redirectUri, code }).toString();
+    const short = await graphGet<FbToken>(exchangeUrl.pathname.replace(`/${GRAPH_VERSION}/`, '') + exchangeUrl.search, undefined);
+    if (!short.access_token) throw new Error('Meta did not return a Facebook access token.');
+    const longUrl = graphUrl('oauth/access_token');
+    longUrl.search = new URLSearchParams({ grant_type: 'fb_exchange_token', client_id: appId, client_secret: appSecret, fb_exchange_token: short.access_token }).toString();
+    const long = await graphGet<FbToken>(longUrl.pathname.replace(`/${GRAPH_VERSION}/`, '') + longUrl.search, undefined);
+    if (!long.access_token) throw new Error('Meta did not return a long-lived Facebook token.');
+    const permissionData = await graphGet<PermissionResponse>('me/permissions', long.access_token);
+    const granted = new Set((permissionData.data || []).filter(item => item.status === 'granted').map(item => item.permission || ''));
+    if (!['pages_show_list', 'pages_read_engagement', 'pages_manage_posts'].every(permission => granted.has(permission))) {
+      throw new Error('Facebook Page publishing permissions were not granted.');
+    }
+    const pageResponse = await graphGet<{ data?: FacebookPage[] }>('me/accounts?fields=id,name,access_token,tasks&limit=100', long.access_token);
+    const pages = (Array.isArray(pageResponse.data) ? pageResponse.data : []).filter(page => page.id && page.access_token && page.tasks?.includes('CREATE_CONTENT'));
+    if (!pages.length) return redirectWith(res, 'no_facebook_pages');
+    const expiresIn = Number.isFinite(Number(long.expires_in)) && Number(long.expires_in) > 0 ? Number(long.expires_in) : 60 * 24 * 60 * 60;
+    const expiresAt = new Date(Date.now() + expiresIn * 1000).toISOString();
+    for (const page of pages) {
+      const pageId = String(page.id);
+      const encrypted = encryptServerSecret(`meta-facebook-page:${userId}:${pageId}:v1`, JSON.stringify({ version: 1, userAccessToken: long.access_token, pageAccessToken: page.access_token }));
+      const { error } = await db.rpc('save_meta_facebook_page', {
+        p_user_id: userId, p_page_id: pageId, p_page_name: page.name || `Facebook Page ${pageId}`,
+        p_ciphertext: encrypted.ciphertext, p_nonce: encrypted.nonce, p_auth_tag: encrypted.auth_tag,
+        p_token_expires_at: expiresAt, p_permissions: [...granted],
+      });
+      if (error) throw new Error('Facebook Page connection could not be saved.');
+    }
+    return redirectWith(res, 'facebook_pages_connected');
+  } catch (error) {
+    console.error('Facebook Page callback failed:', (error as Error).message);
+    return redirectWith(res, 'error');
+  }
+}
+
 export const config = { maxDuration: 60 };
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   applyCors(res); res.setHeader('Cache-Control', 'no-store');
   if (req.method !== 'GET') return res.status(405).end();
   const query = req.query as Record<string, string | string[] | undefined>;
   const state = typeof query.state === 'string' ? query.state : '';
-  let authState: { userId: string; provider: 'facebook' | 'instagram_login'; purpose: 'connect' | 'insights'; accountId?: string };
+  let authState: { userId: string; provider: 'facebook' | 'facebook_page' | 'instagram_login'; purpose: 'connect' | 'insights'; accountId?: string };
   try { authState = verifyMetaAuthState(state); }
   catch { return redirectWith(res, 'error'); }
   if (typeof query.error === 'string' || typeof query.error_reason === 'string') return redirectWith(res, 'denied');
@@ -208,6 +254,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return connectUnifiedLoginInsights(res, authState.userId, code, authState.accountId || '');
   }
   if (authState.provider === 'instagram_login') return connectInstagramLogin(res, authState.userId, code, authState);
+  if (authState.provider === 'facebook_page') return connectFacebookPages(res, authState.userId, code);
   const userId = authState.userId;
   const appId = process.env.META_INSTAGRAM_APP_ID?.trim();
   const appSecret = process.env.META_INSTAGRAM_APP_SECRET?.trim();

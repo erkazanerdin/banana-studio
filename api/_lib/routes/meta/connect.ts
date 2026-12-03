@@ -10,7 +10,7 @@ const stateKey = () => {
   return key;
 };
 
-type MetaAuthProvider = 'facebook' | 'instagram_login';
+type MetaAuthProvider = 'facebook' | 'facebook_page' | 'instagram_login';
 type MetaAuthPurpose = 'connect' | 'insights';
 
 export function createMetaState(userId: string, provider: MetaAuthProvider = 'facebook', purpose: MetaAuthPurpose = 'connect', accountId?: string) {
@@ -29,7 +29,9 @@ export function verifyMetaAuthState(state: string): { userId: string; provider: 
   if (typeof decoded.userId !== 'string' || !Number.isFinite(decoded.issuedAt) || Date.now() - decoded.issuedAt > 10 * 60_000 || decoded.issuedAt > Date.now() + 60_000) throw new Error('Meta authorization expired. Please reconnect.');
   const purpose = decoded.purpose === 'insights' ? 'insights' : 'connect';
   if (purpose === 'insights' && (decoded.provider !== 'instagram_login' || typeof decoded.accountId !== 'string' || !/^[0-9a-f-]{36}$/i.test(decoded.accountId))) throw new Error('Invalid Instagram Insights authorization state.');
-  return { userId: decoded.userId as string, provider: decoded.provider === 'instagram_login' ? 'instagram_login' : 'facebook', purpose, ...(purpose === 'insights' ? { accountId: decoded.accountId as string } : {}) };
+  const provider: MetaAuthProvider = decoded.provider === 'instagram_login' ? 'instagram_login' : decoded.provider === 'facebook_page' ? 'facebook_page' : 'facebook';
+  if (provider === 'facebook_page' && purpose !== 'connect') throw new Error('Invalid Facebook Page authorization state.');
+  return { userId: decoded.userId as string, provider, purpose, ...(purpose === 'insights' ? { accountId: decoded.accountId as string } : {}) };
 }
 
 export const verifyMetaState = (state: string) => verifyMetaAuthState(state).userId;
@@ -57,13 +59,27 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(200).json({ providers: {
       instagram_login: instagramLoginAvailable,
       facebook_login: profile?.role === 'admin' && facebookLoginConfigured,
+      facebook_page: profile?.role === 'admin' && facebookLoginConfigured,
     } });
   }
-  if (requestedProvider && !['instagram_login', 'facebook_login'].includes(requestedProvider)) {
+  if (requestedProvider && !['instagram_login', 'facebook_login', 'facebook_page'].includes(requestedProvider)) {
     return res.status(400).json({ error: 'Unsupported Instagram connection method.' });
   }
   const shouldUseInstagramLogin = requestedProvider === 'instagram_login'
     || (!requestedProvider && instagramLoginAvailable);
+  if (requestedProvider === 'facebook_page') {
+    if (!await requireAdmin(req, res)) return;
+    if (!facebookLoginConfigured || !legacyAppId || !legacyRedirectUri) return res.status(503).json({ error: 'Facebook Page connection is not configured on the server.' });
+    const version = process.env.META_GRAPH_API_VERSION?.trim() || 'v27.0';
+    const url = new URL(`https://www.facebook.com/${version}/dialog/oauth`);
+    url.searchParams.set('client_id', legacyAppId);
+    url.searchParams.set('redirect_uri', legacyRedirectUri);
+    url.searchParams.set('response_type', 'code');
+    url.searchParams.set('scope', 'pages_show_list,pages_read_engagement,pages_manage_posts');
+    url.searchParams.set('auth_type', 'rerequest');
+    url.searchParams.set('state', createMetaState(user.id, 'facebook_page'));
+    return res.status(200).json({ url: url.toString() });
+  }
   const includeInsights = query.insights === '1';
   const insightsOnly = query.insightsOnly === '1';
   const insightsAccountId = typeof query.accountId === 'string' ? query.accountId : '';
