@@ -20,7 +20,10 @@ RETURNS uuid[] LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, p
 AS $$
 DECLARE job_ids uuid[];
 BEGIN
-  IF current_setting('request.jwt.claim.role', true) IS DISTINCT FROM 'service_role' THEN
+  IF COALESCE(
+    NULLIF(current_setting('request.jwt.claim.role', true), ''),
+    NULLIF(current_setting('request.jwt.claims', true), '')::jsonb ->> 'role'
+  ) IS DISTINCT FROM 'service_role' THEN
     RAISE EXCEPTION 'service role required';
   END IF;
   IF p_media_type <> 'REEL' OR coalesce(p_audio_id, '') !~ '^[0-9]{5,30}$'
