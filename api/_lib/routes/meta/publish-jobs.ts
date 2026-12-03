@@ -31,7 +31,14 @@ async function archiveQueuedMedia(db: any, userId: string, jobIds: string[], aud
         p_media_kind: /^(mp4|mov|webm|m4v)$/.test(extension) ? 'video' : 'image',
         p_audio_title: audio?.title || null, p_audio_artist: audio?.artist || null,
       });
-      if (saveError || persisted !== true) throw new Error('Publication history could not be saved. Please retry.');
+      if (saveError || persisted !== true) {
+        console.error('[meta-publish-jobs] publication history archive RPC failed', {
+          code: typeof saveError?.code === 'string' ? saveError.code : undefined,
+          message: typeof saveError?.message === 'string' ? saveError.message : undefined,
+          persisted,
+        });
+        throw new Error('Publication history could not be saved. Please retry.');
+      }
       archivedPaths.push(archivePath);
     }
   } catch (cause) {
