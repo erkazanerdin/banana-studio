@@ -3,36 +3,32 @@ import { applyCors, createServiceRoleClient, requireUser } from '../../auth.js';
 import { cleanupPreparedImage } from '../../metaMediaCleanup.js';
 import { decryptServerSecret } from '../../secretEncryption.js';
 
-function sourceMediaPath(row: any): string | null {
-  const stored = typeof row?.storage_path === 'string' ? row.storage_path : '';
-  if (stored) return stored;
-  const url = typeof row?.url === 'string' ? row.url.split('?')[0] : '';
-  const match = url.match(/\/storage\/v1\/object\/(?:authenticated|sign|public)\/media\/(.+)$/);
-  return match ? decodeURIComponent(match[1]) : null;
-}
-
-async function archiveQueuedMedia(db: any, userId: string, generationId: string, jobIds: string[], audio?: { title?: string; artist?: string }) {
-  const { data: generation, error } = await db.from('generations')
-    .select('id,user_id,type,storage_path,url')
-    .eq('id', generationId).eq('user_id', userId).maybeSingle();
-  if (error || !generation) throw new Error('The selected media could not be archived for publication history.');
-  const sourcePath = sourceMediaPath(generation);
-  if (!sourcePath || !(sourcePath.startsWith(`${userId}/`) || sourcePath.startsWith(`openai/${userId}/`))) {
-    throw new Error('The selected media is outside your private gallery and cannot be archived.');
-  }
-  const extension = sourcePath.split('.').pop()?.toLowerCase().replace(/[^a-z0-9]/g, '') || (generation.type === 'video' ? 'mp4' : 'jpg');
-  if (!/^(mp4|mov|webm|png|jpe?g|webp|gif|avif|m4v)$/.test(extension)) throw new Error('This media file format cannot be kept in publication history.');
+async function archiveQueuedMedia(db: any, userId: string, jobIds: string[], audio?: { title?: string; artist?: string }) {
   const copied: string[] = [];
   const archivedPaths: string[] = [];
   try {
     for (const jobId of jobIds) {
+      // The publish RPC has already validated and stored the canonical media
+      // path on the job. Read that snapshot instead of re-resolving a gallery
+      // row, which can disappear or be hidden by schema/RLS changes between
+      // queue creation and the history archive step.
+      const { data: sourceRows, error: sourceError } = await db.rpc('get_meta_publish_job_archive_source', {
+        p_user_id: userId, p_job_id: jobId,
+      });
+      const sourcePath = Array.isArray(sourceRows) ? sourceRows[0]?.media_path : null;
+      if (sourceError || typeof sourcePath !== 'string') throw new Error('The selected media could not be archived for publication history.');
+      if (!(sourcePath.startsWith(`${userId}/`) || sourcePath.startsWith(`openai/${userId}/`))) {
+        throw new Error('The selected media is outside your private gallery and cannot be archived.');
+      }
+      const extension = sourcePath.split('.').pop()?.toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
+      if (!/^(mp4|mov|webm|png|jpe?g|webp|gif|avif|m4v)$/.test(extension)) throw new Error('This media file format cannot be kept in publication history.');
       const archivePath = `published-history/${userId}/${jobId}.${extension}`;
       const { error: copyError } = await db.storage.from('media').copy(sourcePath, archivePath);
       if (copyError) throw new Error('Publication media could not be copied to the private history archive.');
       copied.push(archivePath);
       const { data: persisted, error: saveError } = await db.rpc('set_meta_publish_job_archive', {
         p_user_id: userId, p_job_id: jobId, p_media_path: archivePath,
-        p_media_kind: generation.type === 'video' ? 'video' : 'image',
+        p_media_kind: /^(mp4|mov|webm|m4v)$/.test(extension) ? 'video' : 'image',
         p_audio_title: audio?.title || null, p_audio_artist: audio?.artist || null,
       });
       if (saveError || persisted !== true) throw new Error('Publication history could not be saved. Please retry.');
@@ -152,7 +148,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return res.status(failure.status).json(failure.body);
       }
       if (Array.isArray(data)) ids.push(...data);
-      try { await archiveQueuedMedia(db, user.id, item.generationId, Array.isArray(data) ? data : []); }
+      try { await archiveQueuedMedia(db, user.id, Array.isArray(data) ? data : []); }
       catch (cause) {
         for (const id of ids) {
           await db.rpc('cancel_meta_publish_job', { p_user_id: user.id, p_id: id });
@@ -210,7 +206,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
   try {
     const jobIds = Array.isArray(data) ? data : [];
-    await archiveQueuedMedia(db, user.id, generationId, jobIds, audioId ? { title: body.audioTitle, artist: body.audioArtist } : undefined);
+    await archiveQueuedMedia(db, user.id, jobIds, audioId ? { title: body.audioTitle, artist: body.audioArtist } : undefined);
   } catch (cause) {
     const jobIds = Array.isArray(data) ? data : [];
     for (const id of jobIds) {
