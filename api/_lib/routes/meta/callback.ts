@@ -180,7 +180,12 @@ async function connectUnifiedLoginInsights(res: VercelResponse, userId: string, 
       p_ciphertext: encrypted.ciphertext, p_nonce: encrypted.nonce, p_auth_tag: encrypted.auth_tag,
       p_expires_at: expiresAt, p_permissions: [...granted],
     });
-    if (saveError || saved !== true) throw new Error('Instagram Insights access could not be saved.');
+    if (saveError) {
+      throw new Error(`Instagram Insights credential save failed (${saveError.code || 'database error'}): ${saveError.message}`);
+    }
+    if (saved !== true) {
+      throw new Error('Instagram Insights credential save matched no connected account after Meta account verification.');
+    }
     return redirectWith(res, 'insights_connected');
   } catch (error) {
     console.error('Meta Unified Login Insights callback failed:', (error as Error).message);
