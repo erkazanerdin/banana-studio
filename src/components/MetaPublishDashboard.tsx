@@ -4,6 +4,7 @@ import { Activity, AlertTriangle, BarChart3, CalendarClock, CheckCircle2, Chevro
 import { useLocale } from '../i18n/LocaleProvider';
 import { cancelMetaPublishJob, listMetaPublishJobs, type MetaPublishJob, type MetaPublishJobsCursor } from '../services/metaAccounts';
 import type { GeneratedMedia } from '../types';
+import { InstagramAnalyticsPanel } from './InstagramAnalyticsPanel';
 
 type JobFilter = 'all' | MetaPublishJob['status'];
 
@@ -26,7 +27,7 @@ export function MetaPublishDashboard({ onClose, onOpenMedia, images }: { onClose
   const [error, setError] = useState('');
   const [now, setNow] = useState(Date.now());
   const [visibleCount, setVisibleCount] = useState(20);
-  const [view, setView] = useState<'list' | 'calendar'>('list');
+  const [view, setView] = useState<'list' | 'calendar' | 'analytics'>('list');
   const [calendarMonth, setCalendarMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
   const [selectedDay, setSelectedDay] = useState(() => localDateKey(new Date()));
   const [expandedCaptionIds, setExpandedCaptionIds] = useState<Set<string>>(() => new Set());
@@ -150,7 +151,8 @@ export function MetaPublishDashboard({ onClose, onOpenMedia, images }: { onClose
           <SummaryCard icon={<AlertTriangle size={17} />} label={t('Failed')} value={counts.failed} tone="rose" />
           <SummaryCard icon={<BarChart3 size={17} />} label={t('Delivery success rate')} value={successRate === null ? '—' : `${successRate}%`} tone="amber" />
         </div>
-        <div className="mt-5 flex flex-wrap items-center gap-2 border-b border-white/[0.08] pb-3">{tabs.map(tab => <button key={tab.id} type="button" onClick={() => { setFilter(tab.id); setVisibleCount(20); }} aria-pressed={filter === tab.id} className={`rounded-lg border px-3 py-2 text-xs transition ${filter === tab.id ? 'border-violet-400/40 bg-violet-500/15 text-violet-100' : 'border-white/[0.08] text-gray-400 hover:bg-white/[0.04]'}`}>{tab.label}<span className="ml-1.5 text-[10px] opacity-70">{tab.count}</span></button>)}<div className="ml-auto flex rounded-lg border border-white/10 p-1"><button type="button" onClick={() => setView('list')} aria-pressed={view === 'list'} className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs ${view === 'list' ? 'bg-violet-500/20 text-violet-100' : 'text-gray-400 hover:bg-white/5'}`}><List size={14} />{t('List')}</button><button type="button" onClick={() => setView('calendar')} aria-pressed={view === 'calendar'} className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs ${view === 'calendar' ? 'bg-violet-500/20 text-violet-100' : 'text-gray-400 hover:bg-white/5'}`}><CalendarClock size={14} />{t('Calendar')}</button></div></div>
+        {view === 'analytics' ? <><div className="mt-5 flex items-center justify-between border-b border-white/[0.08] pb-3"><h3 className="text-sm font-semibold">{t('Instagram analytics')}</h3><button type="button" onClick={() => setView('list')} className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 px-3 py-2 text-xs text-gray-300 hover:bg-white/5"><List size={14} />{t('Back to publishing history')}</button></div><InstagramAnalyticsPanel /></> : <>
+        <div className="mt-5 flex flex-wrap items-center gap-2 border-b border-white/[0.08] pb-3">{tabs.map(tab => <button key={tab.id} type="button" onClick={() => { setFilter(tab.id); setVisibleCount(20); }} aria-pressed={filter === tab.id} className={`rounded-lg border px-3 py-2 text-xs transition ${filter === tab.id ? 'border-violet-400/40 bg-violet-500/15 text-violet-100' : 'border-white/[0.08] text-gray-400 hover:bg-white/[0.04]'}`}>{tab.label}<span className="ml-1.5 text-[10px] opacity-70">{tab.count}</span></button>)}<div className="ml-auto flex rounded-lg border border-white/10 p-1"><button type="button" onClick={() => setView('list')} aria-pressed={view === 'list'} className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs ${view === 'list' ? 'bg-violet-500/20 text-violet-100' : 'text-gray-400 hover:bg-white/5'}`}><List size={14} />{t('List')}</button><button type="button" onClick={() => setView('calendar')} aria-pressed={view === 'calendar'} className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs ${view === 'calendar' ? 'bg-violet-500/20 text-violet-100' : 'text-gray-400 hover:bg-white/5'}`}><CalendarClock size={14} />{t('Calendar')}</button><button type="button" onClick={() => setView('analytics')} aria-pressed={false} className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs text-gray-400 hover:bg-white/5"><BarChart3 size={14} />{t('Analytics')}</button></div></div>
         <label className="relative mt-4 block"><span className="sr-only">{t('Search posts')}</span><Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" /><input value={query} onChange={event => { setQuery(event.target.value); setVisibleCount(20); }} onKeyDown={event => { if (event.key === 'Enter') event.preventDefault(); }} placeholder={t('Search by account, caption, format or post ID')} className="w-full rounded-xl border border-white/10 bg-[#0b1018] py-2.5 pl-10 pr-3 text-sm outline-none placeholder:text-gray-500 focus:border-violet-400/50" /></label>
         <div className="mb-3 mt-3 flex items-center justify-between gap-2 text-[10px] text-gray-500"><span>{t('Showing {shown} of {total} loaded records').replace('{shown}', String(Math.min(visibleCount, filteredJobs.length))).replace('{total}', String(filteredJobs.length))}</span><span className="inline-flex items-center gap-1"><Clock3 size={12} />{t('Live status refreshes every 30 seconds')}</span></div>
         {error && <p role="alert" className="mb-3 rounded-xl border border-rose-400/20 bg-rose-400/5 px-3 py-2 text-xs text-rose-200">{error}</p>}
@@ -173,7 +175,8 @@ export function MetaPublishDashboard({ onClose, onOpenMedia, images }: { onClose
         })}</div>}
         {view === 'list' && filteredJobs.length > visibleCount && <button type="button" onClick={() => setVisibleCount(value => value + 20)} className="mx-auto mt-4 block rounded-lg border border-white/10 px-4 py-2 text-xs text-gray-300 hover:bg-white/5">{t('Show more')}</button>}
         {(view === 'calendar' || filteredJobs.length <= visibleCount) && cursor && <button type="button" disabled={loadingMore} onClick={() => void loadMore()} className="mx-auto mt-4 flex items-center gap-2 rounded-lg border border-white/10 px-4 py-2 text-xs text-gray-300 disabled:opacity-50">{loadingMore && <LoaderCircle size={13} className="animate-spin" />}{t('Load older records')}</button>}
-        <p className="mt-5 text-[10px] leading-relaxed text-gray-500">{t('This dashboard reports delivery status from Atomic Studio. Reach and engagement metrics require Instagram Insights access.')}</p>
+        <p className="mt-5 text-[10px] leading-relaxed text-gray-500">{t('Delivery status comes from Atomic Studio. Open Analytics for account insights; Meta may delay metric updates by up to 48 hours.')}</p>
+        </>}
       </div>
     </section>
   </div>, document.body);

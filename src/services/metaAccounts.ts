@@ -30,7 +30,13 @@ export const getMetaInstagramAudio = async (accountId: string, audioId: string):
   return Array.isArray(rows) ? rows[0] || null : null;
 };
 export const getMetaConnectOptions = async (): Promise<MetaConnectOptions> => (await request('/api/meta/connect?provider=options')).providers;
-export const startMetaConnect = async (provider: MetaConnectProvider): Promise<string> => (await request(`/api/meta/connect?provider=${provider}`)).url;
+export const startMetaConnect = async (provider: MetaConnectProvider, includeInsights = false): Promise<string> => (await request(`/api/meta/connect?provider=${provider}${includeInsights ? '&insights=1' : ''}`)).url;
+export interface MetaInstagramInsight { name: string; value: number | null; }
+export interface MetaInstagramInsights { username: string; period_days: number; fetched_at: string; metrics: MetaInstagramInsight[]; posts: Array<{ id: string; media_type: string; caption: string; published_at: string; permalink: string | null; metrics: { reach: number | null; views: number | null; interactions: number | null } | null }>; }
+export const getMetaInstagramInsights = async (accountId: string, days = 30): Promise<MetaInstagramInsights> => {
+  const query = new URLSearchParams({ accountId, days: String(days) });
+  return request(`/api/meta/insights?${query}`);
+};
 export const disconnectMetaAccount = async (id: string): Promise<void> => { await request('/api/meta/accounts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'disconnect', id }) }); };
 export const listMetaPublishJobs = async (cursor?: MetaPublishJobsCursor): Promise<MetaPublishJobsPage> => {
   const query = cursor ? `?beforeCreatedAt=${encodeURIComponent(cursor.createdAt)}&beforeId=${encodeURIComponent(cursor.id)}` : '';

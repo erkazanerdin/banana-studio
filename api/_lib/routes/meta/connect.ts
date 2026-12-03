@@ -59,6 +59,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
   const shouldUseInstagramLogin = requestedProvider === 'instagram_login'
     || (!requestedProvider && instagramLoginAvailable);
+  const includeInsights = query.insights === '1';
   if (shouldUseInstagramLogin && !instagramLoginAvailable) {
     return res.status(503).json({ error: 'Direct Instagram connection is not available yet. The app administrator needs to finish Instagram Login setup.' });
   }
@@ -67,7 +68,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     url.searchParams.set('client_id', instagramAppId!);
     url.searchParams.set('redirect_uri', instagramRedirectUri!);
     url.searchParams.set('response_type', 'code');
-    url.searchParams.set('scope', 'instagram_business_basic,instagram_business_content_publish');
+    url.searchParams.set('scope', `instagram_business_basic,instagram_business_content_publish${includeInsights ? ',instagram_business_manage_insights' : ''}`);
     url.searchParams.set('enable_fb_login', 'false');
     url.searchParams.set('state', createMetaState(user.id, 'instagram_login'));
     return res.status(200).json({ url: url.toString() });
@@ -87,7 +88,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     url.searchParams.set('client_id', appId);
     url.searchParams.set('redirect_uri', redirectUri);
     url.searchParams.set('response_type', 'code');
-    url.searchParams.set('scope', 'instagram_basic,instagram_content_publish,pages_read_engagement,pages_show_list,business_management');
+    url.searchParams.set('scope', `instagram_basic,instagram_content_publish,pages_read_engagement,pages_show_list,business_management${includeInsights ? ',instagram_manage_insights' : ''}`);
     url.searchParams.set('auth_type', 'rerequest');
     url.searchParams.set('state', createMetaState(user.id, 'facebook'));
     return res.status(200).json({ url: url.toString() });

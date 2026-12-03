@@ -23,6 +23,8 @@ Bu yol haritası, mevcut web stüdyosunu ekiplerin içerik hazırlayıp yayınla
 - Kampanya, konu ve format karşılaştırmaları; verisi yeterli olduğunda en iyi performans gösteren içerikleri öne çıkarma.
 - Meta App Review ve gerekli izinleri, bu fazın teknik ön koşulu olarak doğrulama.
 
+İlk teslimat, yayın yönetimindeki Analiz görünümünde seçilen profesyonel hesap için 7/30/90 günlük erişim, görüntülenme ve etkileşim toplamlarını ve yakın dönem yayımlanmış içeriklerin ölçümlerini gösterir. Insights izni ayrı ve isteğe bağlı OAuth yeniden bağlantısıyla istenir; başka kullanıcılar için kullanıma açılmadan önce Meta Advanced Access incelemesi gerekebilir. Kampanya/format karşılaştırmaları ve performansa göre sıralama bu fazın sonraki adımlarıdır.
+
 ## 4. İçerik üretiminde geri besleme
 
 - Ölçüm verilerine dayanarak yeni konu ve format önerileri üretme.
