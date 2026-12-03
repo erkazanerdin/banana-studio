@@ -132,6 +132,58 @@ async function connectInstagramLogin(res: VercelResponse, userId: string, code: 
   }
 }
 
+async function connectUnifiedLoginInsights(res: VercelResponse, userId: string, code: string, accountId: string) {
+  const appId = process.env.META_INSTAGRAM_APP_ID?.trim();
+  const appSecret = process.env.META_INSTAGRAM_APP_SECRET?.trim();
+  const redirectUri = process.env.META_INSTAGRAM_REDIRECT_URI?.trim();
+  const configId = process.env.META_INSTAGRAM_LOGIN_CONFIG_ID?.trim();
+  const db = createServiceRoleClient();
+  if (!code || !appId || !appSecret || !redirectUri || !configId || !db) return redirectWith(res, 'error');
+
+  try {
+    const exchangeUrl = graphUrl('oauth/access_token');
+    exchangeUrl.search = new URLSearchParams({ client_id: appId, client_secret: appSecret, redirect_uri: redirectUri, code }).toString();
+    const tokenResponse = await fetch(exchangeUrl, { signal: AbortSignal.timeout(15_000) });
+    const tokenBody = await tokenResponse.json().catch(() => ({})) as FbToken & GraphError;
+    if (!tokenResponse.ok || !tokenBody.access_token) throw new Error(tokenBody.error?.message || 'Meta authorization code could not be exchanged.');
+
+    const permissionData = await graphGet<PermissionResponse>('me/permissions', tokenBody.access_token);
+    const granted = new Set((permissionData.data || []).filter(item => item.status === 'granted').map(item => item.permission || ''));
+    if (!granted.has('instagram_basic') || !granted.has('instagram_manage_insights')) {
+      throw new Error('The Unified Login configuration must grant instagram_basic and instagram_manage_insights.');
+    }
+
+    const assigned = await graphGet<{ data?: InstagramRef[] }>(
+      'me/assigned_instagram_accounts?fields=id,username&limit=100', tokenBody.access_token,
+    );
+    const linked = (assigned.data || []).find(item => String(item.id || '') === String(accountId));
+    if (!linked?.id) throw new Error('The Instagram account selected for Insights was not included in this authorization.');
+    const { data: accountRows, error: accountError } = await db.rpc('get_meta_instagram_account', { p_user_id: userId, p_id: accountId });
+    const savedAccount = Array.isArray(accountRows) ? accountRows[0] : null;
+    if (accountError || !savedAccount || String(savedAccount.instagram_user_id) !== String(linked.id)) {
+      throw new Error('The authorized Instagram account does not match the selected account.');
+    }
+
+    const encrypted = encryptServerSecret(`meta-insights:${userId}:${linked.id}:v1`, JSON.stringify({
+      version: 1, authMethod: 'instagram_unified_login', accessToken: tokenBody.access_token, configId,
+    }));
+    const expiresIn = Number(tokenBody.expires_in);
+    const expiresAt = Number.isFinite(expiresIn) && expiresIn > 0
+      ? new Date(Date.now() + expiresIn * 1000).toISOString()
+      : null;
+    const { data: saved, error: saveError } = await db.rpc('save_meta_instagram_insights_access', {
+      p_user_id: userId, p_account_id: accountId, p_instagram_user_id: String(linked.id),
+      p_ciphertext: encrypted.ciphertext, p_nonce: encrypted.nonce, p_auth_tag: encrypted.auth_tag,
+      p_expires_at: expiresAt, p_permissions: [...granted],
+    });
+    if (saveError || saved !== true) throw new Error('Instagram Insights access could not be saved.');
+    return redirectWith(res, 'insights_connected');
+  } catch (error) {
+    console.error('Meta Unified Login Insights callback failed:', (error as Error).message);
+    return redirectWith(res, 'error');
+  }
+}
+
 export const config = { maxDuration: 60 };
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   applyCors(res); res.setHeader('Cache-Control', 'no-store');
@@ -143,6 +195,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   catch { return redirectWith(res, 'error'); }
   if (typeof query.error === 'string' || typeof query.error_reason === 'string') return redirectWith(res, 'denied');
   const code = typeof query.code === 'string' ? query.code.replace(/#_$/, '') : '';
+  if (authState.provider === 'instagram_login' && authState.purpose === 'insights' && process.env.META_INSTAGRAM_LOGIN_CONFIG_ID?.trim()) {
+    return connectUnifiedLoginInsights(res, authState.userId, code, authState.accountId || '');
+  }
   if (authState.provider === 'instagram_login') return connectInstagramLogin(res, authState.userId, code, authState);
   const userId = authState.userId;
   const appId = process.env.META_INSTAGRAM_APP_ID?.trim();

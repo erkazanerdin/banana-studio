@@ -46,10 +46,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const { data: insightRows } = await db.rpc('get_meta_instagram_insights_access', { p_user_id: user.id, p_account_id: accountId });
   const separateInsightAccess = Array.isArray(insightRows) ? insightRows[0] : null;
   if (separateInsightAccess) {
-    if (!separateInsightAccess.permissions?.includes('instagram_business_manage_insights')) {
+    const insightPermissions = separateInsightAccess.permissions || [];
+    if (!insightPermissions.includes('instagram_business_manage_insights') && !insightPermissions.includes('instagram_manage_insights')) {
       return res.status(403).json({ error: 'Reconnect this account and approve Instagram Insights access to view analytics.', code: 'INSIGHTS_PERMISSION_REQUIRED' });
     }
-    if (Date.parse(separateInsightAccess.expires_at) <= Date.now()) {
+    if (separateInsightAccess.expires_at && Date.parse(separateInsightAccess.expires_at) <= Date.now()) {
       return res.status(401).json({ error: 'Reconnect this Instagram account to renew access.', code: 'TOKEN_EXPIRED' });
     }
     try {
@@ -57,6 +58,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         ciphertext: separateInsightAccess.ciphertext, nonce: separateInsightAccess.nonce, auth_tag: separateInsightAccess.auth_tag,
       }));
       token = typeof credentials.accessToken === 'string' ? credentials.accessToken : '';
+      if (credentials.authMethod === 'instagram_unified_login') host = 'graph.facebook.com';
     } catch { /* handled by the missing token guard below */ }
   } else {
     const hasLegacyInsightsPermission = account.permissions?.includes('instagram_business_manage_insights')

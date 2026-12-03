@@ -47,6 +47,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const legacyAppId = process.env.META_INSTAGRAM_APP_ID?.trim();
   const legacyAppSecret = process.env.META_INSTAGRAM_APP_SECRET?.trim();
   const legacyRedirectUri = process.env.META_INSTAGRAM_REDIRECT_URI?.trim();
+  const unifiedLoginConfigId = process.env.META_INSTAGRAM_LOGIN_CONFIG_ID?.trim();
+  const unifiedLoginAvailable = Boolean(legacyAppId && legacyAppSecret && legacyRedirectUri && unifiedLoginConfigId);
   const instagramLoginAvailable = Boolean(instagramAppId && instagramAppSecret && instagramRedirectUri);
   const facebookLoginConfigured = Boolean(legacyAppId && legacyAppSecret && legacyRedirectUri);
   if (requestedProvider === 'options') {
@@ -71,7 +73,30 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (includeInsights && requestedProvider === 'facebook_login' && !insightsOnly) {
     return res.status(400).json({ error: 'Connect Instagram Insights separately through Instagram Login to keep this Facebook Login account unchanged.' });
   }
+  // Insights authorization uses Meta's Unified Login configuration. Newer Meta
+  // apps no longer expose the standalone Instagram Login product, so this must
+  // use the existing Meta app credentials and a config with only the requested
+  // Instagram permissions.
+  if (insightsOnly && unifiedLoginAvailable) {
+    const db = createServiceRoleClient();
+    if (!db) return res.status(503).json({ error: 'Secure Instagram account storage is unavailable.' });
+    const { data: accountRows, error: accountError } = await db.rpc('get_meta_instagram_account', { p_user_id: user.id, p_id: insightsAccountId });
+    if (accountError || !Array.isArray(accountRows) || !accountRows[0]) return res.status(404).json({ error: 'Instagram account not found.' });
+    const url = new URL('https://www.facebook.com/dialog/oauth');
+    url.searchParams.set('client_id', legacyAppId!);
+    url.searchParams.set('config_id', unifiedLoginConfigId!);
+    url.searchParams.set('redirect_uri', legacyRedirectUri!);
+    url.searchParams.set('response_type', 'code');
+    url.searchParams.set('override_default_response_type', 'true');
+    url.searchParams.set('display', 'popup');
+    url.searchParams.set('prompt', 'login');
+    url.searchParams.set('state', createMetaState(user.id, 'instagram_login', 'insights', insightsAccountId));
+    return res.status(200).json({ url: url.toString() });
+  }
   if (shouldUseInstagramLogin && !instagramLoginAvailable) {
+    if (insightsOnly) {
+      return res.status(503).json({ error: 'Instagram Insights needs a Meta Unified Login configuration. Add META_INSTAGRAM_LOGIN_CONFIG_ID after creating a configuration with instagram_basic and instagram_manage_insights.' });
+    }
     return res.status(503).json({ error: 'Direct Instagram connection is not available yet. The app administrator needs to finish Instagram Login setup.' });
   }
   if (shouldUseInstagramLogin) {
