@@ -1,6 +1,6 @@
 import { useLocale } from '../i18n/LocaleProvider';
 import React, { useEffect, useState } from 'react';
-import { AlertTriangle, ArrowRight, CheckCircle2, Circle, Facebook, Instagram, LoaderCircle, RefreshCw, ShieldCheck, Trash2 } from 'lucide-react';
+import { AlertTriangle, ArrowRight, CheckCircle2, Circle, ExternalLink, Facebook, Instagram, LoaderCircle, RefreshCw, ShieldCheck, Trash2 } from 'lucide-react';
 import { disconnectMetaAccount, getMetaConnectOptions, listMetaAccounts, startMetaConnect, type MetaConnectOptions, type MetaConnectProvider, type MetaInstagramAccount } from '../services/metaAccounts';
 import { MetaPublishJobsSettings } from './MetaPublishJobsSettings';
 import { MetaPublishAutomationSettings } from './MetaPublishAutomationSettings';
@@ -10,7 +10,7 @@ function canPublish(account: MetaInstagramAccount) {
     && account.permissions?.includes('instagram_business_content_publish');
 }
 
-export function MetaAccountsSettings({ onOpenPublishing }: { onOpenPublishing: () => void }) {
+export function MetaAccountsSettings({ onOpenPublishing, isAdmin = false }: { onOpenPublishing: () => void; isAdmin?: boolean }) {
   const { t } = useLocale();
   const [accounts, setAccounts] = useState<MetaInstagramAccount[]>([]);
   const [accountsLoaded, setAccountsLoaded] = useState(false);
@@ -76,7 +76,7 @@ export function MetaAccountsSettings({ onOpenPublishing }: { onOpenPublishing: (
   // cannot make the admin-only method flash and then disappear.
   const canSelectFacebook = Boolean(connectOptions?.facebook_login);
   const stepOneDone = accounts.length > 0;
-  const stepTwoDone = Boolean(selectedProvider);
+  const stepTwoDone = Boolean(connectOptions && (canSelectInstagram || canSelectFacebook));
 
   return <section id="meta-accounts" className="space-y-4 border-t border-white/10 pt-5" aria-labelledby="meta-accounts-title">
     <div className="flex items-start justify-between gap-3">
@@ -107,6 +107,29 @@ export function MetaAccountsSettings({ onOpenPublishing }: { onOpenPublishing: (
           <span><span className="block text-xs font-medium text-gray-200">{t('3. Approve the requested access')}</span><span className="mt-1 block text-[10px] leading-relaxed text-gray-500">{t('Review Meta’s access screen and approve the Instagram profile and publishing access requested.')}</span></span>
         </li>
       </ol>
+
+      <details className="mt-3 rounded-lg border border-white/[0.07] bg-black/10 p-3">
+        <summary className="cursor-pointer text-xs font-medium text-gray-200">{t('What should I do on Meta’s permission screen?')}</summary>
+        <ol className="mt-3 list-decimal space-y-2 pl-4 text-[11px] leading-relaxed text-gray-400">
+          <li>{t('Sign in to the Facebook or Instagram account that manages the professional Instagram profile.')}</li>
+          <li>{t('Choose the correct business portfolio and the Instagram account you want to connect. If Meta asks for a Page, choose the Page linked to that Instagram account.')}</li>
+          <li>{t('Review the requested access, enable the requested items, then choose Continue, Save or Finish. The exact button text can vary in Meta. If unrelated access appears, stop and ask the Atomic Studio administrator to check the setup.')}</li>
+          <li>{t('Return here and refresh the account list. The status will show whether publishing access is ready.')}</li>
+        </ol>
+        <a href="https://www.facebook.com/business/instagram/getting-started" target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center gap-1.5 text-[11px] text-violet-200 underline underline-offset-2">{t('Instagram professional account guide')}<ExternalLink size={12} /></a>
+        <p className="mt-3 border-t border-white/[0.07] pt-3 text-[10px] leading-relaxed text-amber-100/80">{t('If Meta says the app itself is missing access or approval, this is an Atomic Studio administrator task. Regular users cannot fix App Review or business verification.')}</p>
+      </details>
+
+      {isAdmin && <details className="mt-3 rounded-lg border border-violet-300/15 bg-violet-300/[0.035] p-3">
+        <summary className="cursor-pointer text-xs font-medium text-violet-100">{t('Administrator: prepare Meta access for users')}</summary>
+        <p className="mt-2 text-[11px] leading-relaxed text-gray-400">{t('Complete these one-time app-owner steps before customers connect. This is Meta’s developer and business setup; users should not need to create a Meta app or enter this dashboard.')}</p>
+        <ol className="mt-3 space-y-3">
+          <li className="flex items-start gap-2"><span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-violet-300/10 text-[10px] text-violet-100">1</span><span className="flex-1"><span className="block text-[11px] font-medium text-gray-200">{t('Open the Atomic Studio app in Meta for Developers')}</span><span className="block text-[10px] leading-relaxed text-gray-500">{t('Check the Instagram product, OAuth callback, app mode and basic app details.')}</span><a href="https://developers.facebook.com/apps/" target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 text-[10px] text-violet-200 underline underline-offset-2">{t('Open Meta app dashboard')}<ExternalLink size={11} /></a></span></li>
+          <li className="flex items-start gap-2"><span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-violet-300/10 text-[10px] text-violet-100">2</span><span className="flex-1"><span className="block text-[11px] font-medium text-gray-200">{t('Request review for the permissions the product uses')}</span><span className="block text-[10px] leading-relaxed text-gray-500">{t('In App Review, request the required access for publishing and Insights, and explain each use. Advanced Access is needed for people who are not app-role testers.')}</span><span className="mt-2 block text-[10px] leading-relaxed text-gray-400">{t('Instagram Login permissions')}: <code className="text-violet-200">instagram_business_basic</code>, <code className="text-violet-200">instagram_business_content_publish</code>; Insights adds <code className="text-violet-200">instagram_business_manage_insights</code>. {t('Facebook Page login permissions')}: <code className="text-violet-200">instagram_basic</code>, <code className="text-violet-200">instagram_content_publish</code>, <code className="text-violet-200">pages_read_engagement</code>, <code className="text-violet-200">pages_show_list</code>, <code className="text-violet-200">business_management</code>. {t('Do not request messaging or comment permissions for this connection flow.')}</span><a href="https://developers.facebook.com/docs/resp-plat-initiatives/app-review/introduction/" target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 text-[10px] text-violet-200 underline underline-offset-2">{t('Meta App Review instructions')}<ExternalLink size={11} /></a></span></li>
+          <li className="flex items-start gap-2"><span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-violet-300/10 text-[10px] text-violet-100">3</span><span className="flex-1"><span className="block text-[11px] font-medium text-gray-200">{t('Complete business and technology-provider checks if Meta requires them')}</span><span className="block text-[10px] leading-relaxed text-gray-500">{t('Meta may require business verification and Tech Provider verification when the app serves other businesses. These are separate from the user’s account consent.')}</span><div className="mt-1 flex flex-wrap gap-x-3 gap-y-1"><a href="https://business.facebook.com/settings/security" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[10px] text-violet-200 underline underline-offset-2">{t('Open Business Security Center')}<ExternalLink size={11} /></a><a href="https://developers.facebook.com/docs/development/release/tech-providers/" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[10px] text-violet-200 underline underline-offset-2">{t('Tech Provider requirements')}<ExternalLink size={11} /></a></div></span></li>
+        </ol>
+        <p className="mt-3 border-t border-white/[0.07] pt-3 text-[10px] leading-relaxed text-gray-500">{t('Meta controls review decisions and may move dashboard sections. If a link opens a general dashboard, use the step name shown above to find the matching section.')}</p>
+      </details>}
 
       {hasReadyAccount && <button type="button" aria-expanded={addAccountOpen} onClick={() => setAddAccountOpen(open => !open)} className="mt-4 rounded-lg border border-emerald-300/20 px-3 py-2 text-xs font-medium text-emerald-100 hover:bg-emerald-300/[0.06]">{addAccountOpen ? t('Hide connection options') : t('Connect another Instagram account')}</button>}
       {(!hasReadyAccount || addAccountOpen) && <div className="mt-3 space-y-3">

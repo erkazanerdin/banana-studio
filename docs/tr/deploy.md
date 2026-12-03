@@ -68,6 +68,7 @@ Bu uygulamaya ayrılmış boş bir proje kullan. Başlangıç SQL'i sabit adlarl
 34. Yayın geçmişini galeri ve hesap bağlantısından bağımsız saklamak için [`20261202100000_meta_publish_history_archive.sql`](../../supabase/migrations/20261202100000_meta_publish_history_archive.sql) migration'ını çalıştır. Yeni kuyruğa alınan her içeriğin özel medya kopyası tutulur.
 35. Arşivleme RPC'lerinin güncel Supabase servis rolü claim biçimiyle çalışması için [`20261202110000_meta_publish_service_role_claim_compat.sql`](../../supabase/migrations/20261202110000_meta_publish_service_role_claim_compat.sql) migration'ını çalıştır.
 36. Mevcut yayın bağlantısını değiştirmeden Insights erişimi için ayrı ve şifreli Instagram Login belirteci saklamak üzere [`20261203120000_meta_insights_credentials.sql`](../../supabase/migrations/20261203120000_meta_insights_credentials.sql) migration'ını çalıştır.
+37. Insights erişim belirteci RPC'lerinin Supabase servis rolü claim biçimleriyle uyumlu çalışması için [`20261203130000_meta_insights_service_role_claim_compat.sql`](../../supabase/migrations/20261203130000_meta_insights_service_role_claim_compat.sql) migration'ını çalıştır.
 
 **Alternatif: Supabase CLI ile migration'ları uygula.** Repo kökünde CLI oturumunu aç, yeni boş projeye bağlan ve uygulanacak listeyi önce ön izle:
 

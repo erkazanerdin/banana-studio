@@ -68,6 +68,7 @@ Use an empty project reserved for this application. The baseline creates tables 
 34. Run [`20261202100000_meta_publish_history_archive.sql`](../../supabase/migrations/20261202100000_meta_publish_history_archive.sql) to keep publication history independent of gallery media and account connections. New queued posts receive a private media copy.
 35. Run [`20261202110000_meta_publish_service_role_claim_compat.sql`](../../supabase/migrations/20261202110000_meta_publish_service_role_claim_compat.sql) so archive RPCs accept the current Supabase service-role claim format.
 36. Run [`20261203120000_meta_insights_credentials.sql`](../../supabase/migrations/20261203120000_meta_insights_credentials.sql) to store a separate encrypted Instagram Login token for Insights without replacing the existing publishing connection.
+37. Run [`20261203130000_meta_insights_service_role_claim_compat.sql`](../../supabase/migrations/20261203130000_meta_insights_service_role_claim_compat.sql) so Insights credential RPCs accept Supabase service-role claim formats.
 
 **Alternative: apply migrations with the Supabase CLI.** From the repository root, sign in, link the new empty project, and preview the migration list first:
 
