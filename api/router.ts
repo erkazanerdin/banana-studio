@@ -36,6 +36,7 @@ import metaDataDeletion from './_lib/routes/meta/data-deletion.js';
 import metaPublishJobs from './_lib/routes/meta/publish-jobs.js';
 import metaPublishSweep from './_lib/routes/meta/publish-sweep.js';
 import metaFacebookPages from './_lib/routes/meta/facebook-pages.js';
+import metaFacebookPublishJobs from './_lib/routes/meta/facebook-publish-jobs.js';
 
 type Handler = (req: VercelRequest, res: VercelResponse) => unknown;
 
@@ -77,6 +78,7 @@ const handlers: Record<string, Handler> = {
   'meta/publish-jobs': metaPublishJobs,
   'meta/publish-sweep': metaPublishSweep,
   'meta/facebook-pages': metaFacebookPages,
+  'meta/facebook-publish-jobs': metaFacebookPublishJobs,
 };
 
 export const config = { api: { bodyParser: { sizeLimit: '4mb' } }, maxDuration: 300 };

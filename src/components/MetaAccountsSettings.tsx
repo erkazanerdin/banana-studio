@@ -1,9 +1,10 @@
 import { useLocale } from '../i18n/LocaleProvider';
 import React, { useEffect, useState } from 'react';
 import { AlertTriangle, ArrowRight, CheckCircle2, Circle, ExternalLink, Facebook, Instagram, LoaderCircle, RefreshCw, ShieldCheck, Trash2 } from 'lucide-react';
-import { disconnectMetaAccount, disconnectMetaFacebookPage, getMetaConnectOptions, listMetaAccounts, listMetaFacebookPages, startMetaConnect, startMetaFacebookPageConnect, type MetaConnectOptions, type MetaConnectProvider, type MetaFacebookPage, type MetaInstagramAccount } from '../services/metaAccounts';
+import { cancelMetaFacebookPublishJob, disconnectMetaAccount, disconnectMetaFacebookPage, getMetaConnectOptions, listMetaAccounts, listMetaFacebookPages, listMetaFacebookPublishJobs, startMetaConnect, startMetaFacebookPageConnect, type MetaConnectOptions, type MetaConnectProvider, type MetaFacebookPage, type MetaFacebookPublishJob, type MetaInstagramAccount } from '../services/metaAccounts';
 import { MetaPublishJobsSettings } from './MetaPublishJobsSettings';
 import { MetaPublishAutomationSettings } from './MetaPublishAutomationSettings';
+import { FacebookPagePublishDialog } from './FacebookPagePublishDialog';
 
 function canPublish(account: MetaInstagramAccount) {
   return Date.parse(account.token_expires_at) > Date.now()
@@ -14,6 +15,7 @@ export function MetaAccountsSettings({ onOpenPublishing, isAdmin = false }: { on
   const { t } = useLocale();
   const [accounts, setAccounts] = useState<MetaInstagramAccount[]>([]);
   const [facebookPages, setFacebookPages] = useState<MetaFacebookPage[]>([]);
+  const [facebookJobs, setFacebookJobs] = useState<MetaFacebookPublishJob[]>([]);
   const [accountsLoaded, setAccountsLoaded] = useState(false);
   const [connectOptions, setConnectOptions] = useState<MetaConnectOptions | null>(null);
   const [selectedProvider, setSelectedProvider] = useState<MetaConnectProvider | null>(null);
@@ -34,11 +36,25 @@ export function MetaAccountsSettings({ onOpenPublishing, isAdmin = false }: { on
       const url = new URL(window.location.href); url.searchParams.delete('meta'); history.replaceState({}, '', url);
     }
     void refresh().catch(error => setMessage((error as Error).message));
-    if (isAdmin) void listMetaFacebookPages().then(setFacebookPages).catch(error => setMessage((error as Error).message));
+    const refreshFacebook = () => {
+      void listMetaFacebookPages().then(setFacebookPages).catch(error => setMessage((error as Error).message));
+      void listMetaFacebookPublishJobs().then(setFacebookJobs).catch(error => setMessage((error as Error).message));
+    };
+    if (isAdmin) {
+      refreshFacebook();
+      window.addEventListener('banana-facebook-page-publish-jobs-changed', refreshFacebook);
+      window.addEventListener('focus', refreshFacebook);
+    }
     void getMetaConnectOptions().then(options => {
       setConnectOptions(options);
       setSelectedProvider(options.instagram_login ? 'instagram_login' : options.facebook_login ? 'facebook_login' : null);
     }).catch(error => setMessage((error as Error).message));
+    return () => {
+      if (isAdmin) {
+        window.removeEventListener('banana-facebook-page-publish-jobs-changed', refreshFacebook);
+        window.removeEventListener('focus', refreshFacebook);
+      }
+    };
   }, [isAdmin]);
 
   const connect = async (provider = selectedProvider) => {
@@ -66,6 +82,14 @@ export function MetaAccountsSettings({ onOpenPublishing, isAdmin = false }: { on
   const disconnectFacebookPage = async (page: MetaFacebookPage) => {
     setBusy(true); setMessage('');
     try { await disconnectMetaFacebookPage(page.id); setFacebookPages(current => current.filter(item => item.id !== page.id)); setMessage('Facebook Page disconnected.'); }
+    catch (error) { setMessage((error as Error).message); }
+    finally { setBusy(false); }
+  };
+
+  const cancelFacebookJob = async (job: MetaFacebookPublishJob) => {
+    if (!window.confirm(t('Cancel this scheduled Facebook post?'))) return;
+    setBusy(true); setMessage('');
+    try { await cancelMetaFacebookPublishJob(job.id); setFacebookJobs(current => current.map(item => item.id === job.id ? { ...item, status: 'cancelled' } : item)); }
     catch (error) { setMessage((error as Error).message); }
     finally { setBusy(false); }
   };
@@ -168,8 +192,10 @@ export function MetaAccountsSettings({ onOpenPublishing, isAdmin = false }: { on
       })}
     </div>}
     {isAdmin && <div className="space-y-3 rounded-xl border border-blue-400/20 bg-blue-400/[0.035] p-4">
-      <div className="flex items-start justify-between gap-3"><div><h4 className="flex items-center gap-2 text-sm font-semibold text-blue-100"><Facebook size={15} />{t('Facebook Pages')}</h4><p className="mt-1 text-[11px] leading-relaxed text-gray-400">{t('Admin-only connection for Facebook Page publishing. Instagram connections remain separate.')}</p><p className="mt-1 text-[10px] leading-relaxed text-blue-200/70">{t('Connect pages first; Facebook publishing and scheduling controls are the next step.')}</p></div>{connectOptions?.facebook_page ? <button type="button" disabled={busy} onClick={() => void connectFacebookPages()} className="shrink-0 rounded-lg bg-blue-600 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-500 disabled:opacity-50">{busy ? <LoaderCircle size={14} className="animate-spin" /> : t('Connect Facebook Page')}</button> : <span className="max-w-48 text-right text-[10px] leading-relaxed text-amber-200">{t('Facebook Page connection is not configured on the server.')}</span>}</div>
+      <div className="flex items-start justify-between gap-3"><div><h4 className="flex items-center gap-2 text-sm font-semibold text-blue-100"><Facebook size={15} />{t('Facebook Pages')}</h4><p className="mt-1 text-[11px] leading-relaxed text-gray-400">{t('Admin-only connection for Facebook Page publishing. Instagram connections remain separate.')}</p><p className="mt-1 text-[10px] leading-relaxed text-blue-200/70">{t('Publish image posts now or schedule them from a gallery image.')}</p></div>{connectOptions?.facebook_page ? <button type="button" disabled={busy} onClick={() => void connectFacebookPages()} className="shrink-0 rounded-lg bg-blue-600 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-500 disabled:opacity-50">{busy ? <LoaderCircle size={14} className="animate-spin" /> : t('Connect Facebook Page')}</button> : <span className="max-w-48 text-right text-[10px] leading-relaxed text-amber-200">{t('Facebook Page connection is not configured on the server.')}</span>}</div>
       {facebookPages.length > 0 ? <div className="space-y-2">{facebookPages.map(page => <div key={page.id} className="flex items-center justify-between gap-3 rounded-lg border border-white/10 bg-black/10 px-3 py-2.5"><div className="min-w-0"><p className="truncate text-xs font-medium text-gray-100">{page.page_name}</p><p className="mt-1 text-[10px] text-gray-500">{page.permissions.includes('pages_manage_posts') ? t('Facebook Page publishing access granted') : t('Reconnect to grant publishing permission')} · {t('Token expires')} {new Date(page.token_expires_at).toLocaleDateString()}</p></div><button type="button" disabled={busy} onClick={() => void disconnectFacebookPage(page)} aria-label={`${t('Disconnect')} ${page.page_name}`} title={t('Disconnect')} className="rounded-lg border border-white/10 p-2 text-gray-400 hover:text-rose-300 disabled:opacity-50"><Trash2 size={14} /></button></div>)}</div> : <p className="text-[10px] leading-relaxed text-gray-500">{t('No Facebook Pages connected yet.')}</p>}
+      {facebookPages.some(page => page.permissions.includes('pages_manage_posts')) && <FacebookPagePublishDialog />}
+      {facebookJobs.length > 0 && <div className="space-y-2 border-t border-white/10 pt-3"><h5 className="text-xs font-semibold text-gray-200">{t('Facebook Page publishing history')}</h5>{facebookJobs.map(job => <div key={job.id} className="flex gap-3 rounded-lg border border-white/10 bg-black/10 p-2.5">{job.media_url && <img src={job.media_url} alt="" className="h-14 w-14 rounded-md object-cover" />}<div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><span className="truncate text-[11px] font-medium text-gray-100">{job.page_name}</span><span className={`rounded-full px-2 py-0.5 text-[9px] ${job.status === 'completed' ? 'bg-emerald-400/10 text-emerald-200' : job.status === 'failed' ? 'bg-rose-400/10 text-rose-200' : job.status === 'cancelled' ? 'bg-white/5 text-gray-400' : 'bg-blue-400/10 text-blue-200'}`}>{t(job.status === 'scheduled' ? 'Scheduled' : job.status === 'processing' ? 'Publishing' : job.status === 'completed' ? 'Published' : job.status === 'failed' ? 'Failed' : 'Cancelled')}</span></div><p className="mt-1 line-clamp-2 whitespace-pre-wrap break-words text-[10px] text-gray-400">{job.caption || t('Image post')}</p><p className="mt-1 text-[9px] text-gray-500">{new Date(job.scheduled_at).toLocaleString()}</p>{job.error && <p className="mt-1 text-[10px] text-rose-200">{job.error}</p>}</div>{job.status === 'scheduled' && <button type="button" disabled={busy} onClick={() => void cancelFacebookJob(job)} className="self-start rounded border border-white/10 px-2 py-1 text-[9px] text-gray-300 disabled:opacity-50">{t('Cancel')}</button>}</div>)}</div>}
     </div>}
     {message && <p role="status" className="text-xs text-gray-300">{t(message)}</p>}
     <MetaPublishAutomationSettings accounts={accounts} accountsLoaded={accountsLoaded} />

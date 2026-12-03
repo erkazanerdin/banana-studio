@@ -3,6 +3,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { createServiceRoleClient } from '../../auth.js';
 import { cleanupPreparedImage } from '../../metaMediaCleanup.js';
 import { ensurePublishContainer, hasPublishCapacity, META_PUBLISH_QUOTA_WAIT_MESSAGE, MetaPublishError, publishReadyContainer, resolveMetaToken } from '../../metaPublisher.js';
+import { FacebookPublishError, publishFacebookPageJob } from '../../metaFacebookPublisher.js';
 
 export const config = { maxDuration: 60 };
 const update = (db: any, id: string, status: 'scheduled'|'failed', error: string, retry?: number) => db.rpc('update_meta_publish_job', {
@@ -89,7 +90,29 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return 'failed';
     }
   }));
+  const { data: facebookJobs, error: facebookClaimError } = await db.rpc('claim_meta_facebook_page_publish_jobs', { p_limit: 8 });
+  if (facebookClaimError || !Array.isArray(facebookJobs)) {
+    console.error('Facebook Page publishing RPC failed:', facebookClaimError?.code || 'unknown', facebookClaimError?.message?.slice(0, 220) || 'Invalid result');
+    return res.status(503).json({ error: 'Facebook Page publishing queue unavailable' });
+  }
+  const facebookOutcomes = await Promise.allSettled(facebookJobs.map(async (job: any) => {
+    try {
+      await publishFacebookPageJob(db, job);
+      return 'completed';
+    } catch (cause) {
+      const failure = cause instanceof FacebookPublishError ? cause : new FacebookPublishError('Facebook Page publication could not be completed.');
+      const retry = failure.retryable && job.attempts < 8;
+      const { error: stateError } = await db.rpc('update_meta_facebook_page_publish_job', {
+        p_id: job.id, p_status: retry ? 'scheduled' : 'failed', p_post_id: failure.publishedPostId || null,
+        p_error: failure.message.slice(0, 500), p_retry_seconds: retry ? Math.min(600, job.attempts * 45) : null,
+      });
+      if (stateError) throw new Error('Facebook publishing job state could not be saved.');
+      if (retry) throw failure;
+      return 'failed';
+    }
+  }));
   const failed = outcomes.filter(result => result.status === 'rejected').length;
+  const facebookFailed = facebookOutcomes.filter(result => result.status === 'rejected').length;
   const refreshFailures = refreshOutcomes.filter(result => result.status === 'rejected').length;
-  return res.status(failed || refreshFailures ? 503 : 200).json({ checked: jobs.length, published: outcomes.filter(result => result.status === 'fulfilled' && result.value === 'completed').length, deferred: outcomes.filter(result => result.status === 'fulfilled' && result.value === 'waiting').length, retried: failed, refreshedTokens: refreshOutcomes.filter(result => result.status === 'fulfilled' && result.value === 'refreshed').length, tokenRefreshFailures: refreshFailures });
+  return res.status(failed || facebookFailed || refreshFailures ? 503 : 200).json({ checked: jobs.length, published: outcomes.filter(result => result.status === 'fulfilled' && result.value === 'completed').length, deferred: outcomes.filter(result => result.status === 'fulfilled' && result.value === 'waiting').length, retried: failed, facebookChecked: facebookJobs.length, facebookPublished: facebookOutcomes.filter(result => result.status === 'fulfilled' && result.value === 'completed').length, facebookRetried: facebookFailed, refreshedTokens: refreshOutcomes.filter(result => result.status === 'fulfilled' && result.value === 'refreshed').length, tokenRefreshFailures: refreshFailures });
 }
