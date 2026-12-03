@@ -48,8 +48,9 @@ export function InstagramAnalyticsPanel() {
     if (!selectedAccount) return;
     setBusy(true); setError('');
     try {
-      const provider = selectedAccount.auth_method === 'facebook_login' ? 'facebook_login' : 'instagram_login';
-      window.location.assign(await startMetaConnect(provider, true));
+      // Request an Instagram Login insights token separately so legacy Facebook
+      // Login credentials, music publishing, and the account's main token stay intact.
+      window.location.assign(await startMetaConnect('instagram_login', true, selectedAccount.id, true));
     } catch (cause) { setError((cause as Error).message || t('Instagram Insights authorization could not be started.')); setBusy(false); }
   };
 

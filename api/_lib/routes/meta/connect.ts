@@ -1,6 +1,6 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { applyCors, createUserScopedClient, requireAdmin, requireUser } from '../../auth.js';
+import { applyCors, createServiceRoleClient, createUserScopedClient, requireAdmin, requireUser } from '../../auth.js';
 
 const stateKey = () => {
   const value = process.env.BANANA_USER_KEYS_ENCRYPTION_KEY?.trim();
@@ -11,14 +11,15 @@ const stateKey = () => {
 };
 
 type MetaAuthProvider = 'facebook' | 'instagram_login';
+type MetaAuthPurpose = 'connect' | 'insights';
 
-export function createMetaState(userId: string, provider: MetaAuthProvider = 'facebook') {
-  const payload = Buffer.from(JSON.stringify({ userId, provider, issuedAt: Date.now(), nonce: randomBytes(16).toString('base64url') })).toString('base64url');
+export function createMetaState(userId: string, provider: MetaAuthProvider = 'facebook', purpose: MetaAuthPurpose = 'connect', accountId?: string) {
+  const payload = Buffer.from(JSON.stringify({ userId, provider, purpose, ...(accountId ? { accountId } : {}), issuedAt: Date.now(), nonce: randomBytes(16).toString('base64url') })).toString('base64url');
   const signature = createHmac('sha256', stateKey()).update(payload).digest('base64url');
   return `${payload}.${signature}`;
 }
 
-export function verifyMetaAuthState(state: string): { userId: string; provider: MetaAuthProvider } {
+export function verifyMetaAuthState(state: string): { userId: string; provider: MetaAuthProvider; purpose: MetaAuthPurpose; accountId?: string } {
   const [payload, signature, ...extra] = state.split('.');
   if (!payload || !signature || extra.length || state.length > 2048) throw new Error('Invalid Meta authorization state.');
   const expected = createHmac('sha256', stateKey()).update(payload).digest();
@@ -26,7 +27,9 @@ export function verifyMetaAuthState(state: string): { userId: string; provider: 
   if (actual.length !== expected.length || !timingSafeEqual(expected, actual)) throw new Error('Invalid Meta authorization state.');
   const decoded = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
   if (typeof decoded.userId !== 'string' || !Number.isFinite(decoded.issuedAt) || Date.now() - decoded.issuedAt > 10 * 60_000 || decoded.issuedAt > Date.now() + 60_000) throw new Error('Meta authorization expired. Please reconnect.');
-  return { userId: decoded.userId as string, provider: decoded.provider === 'instagram_login' ? 'instagram_login' : 'facebook' };
+  const purpose = decoded.purpose === 'insights' ? 'insights' : 'connect';
+  if (purpose === 'insights' && (decoded.provider !== 'instagram_login' || typeof decoded.accountId !== 'string' || !/^[0-9a-f-]{36}$/i.test(decoded.accountId))) throw new Error('Invalid Instagram Insights authorization state.');
+  return { userId: decoded.userId as string, provider: decoded.provider === 'instagram_login' ? 'instagram_login' : 'facebook', purpose, ...(purpose === 'insights' ? { accountId: decoded.accountId as string } : {}) };
 }
 
 export const verifyMetaState = (state: string) => verifyMetaAuthState(state).userId;
@@ -60,17 +63,33 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const shouldUseInstagramLogin = requestedProvider === 'instagram_login'
     || (!requestedProvider && instagramLoginAvailable);
   const includeInsights = query.insights === '1';
+  const insightsOnly = query.insightsOnly === '1';
+  const insightsAccountId = typeof query.accountId === 'string' ? query.accountId : '';
+  if (insightsOnly && (!includeInsights || requestedProvider !== 'instagram_login' || !/^[0-9a-f-]{36}$/i.test(insightsAccountId))) {
+    return res.status(400).json({ error: 'Choose a connected Instagram account before enabling insights.' });
+  }
+  if (includeInsights && requestedProvider === 'facebook_login' && !insightsOnly) {
+    return res.status(400).json({ error: 'Connect Instagram Insights separately through Instagram Login to keep this Facebook Login account unchanged.' });
+  }
   if (shouldUseInstagramLogin && !instagramLoginAvailable) {
     return res.status(503).json({ error: 'Direct Instagram connection is not available yet. The app administrator needs to finish Instagram Login setup.' });
   }
   if (shouldUseInstagramLogin) {
+    if (insightsOnly) {
+      const db = createServiceRoleClient();
+      if (!db) return res.status(503).json({ error: 'Secure Instagram account storage is unavailable.' });
+      const { data: accountRows, error: accountError } = await db.rpc('get_meta_instagram_account', { p_user_id: user.id, p_id: insightsAccountId });
+      if (accountError || !Array.isArray(accountRows) || !accountRows[0]) return res.status(404).json({ error: 'Instagram account not found.' });
+    }
     const url = new URL('https://www.instagram.com/oauth/authorize');
     url.searchParams.set('client_id', instagramAppId!);
     url.searchParams.set('redirect_uri', instagramRedirectUri!);
     url.searchParams.set('response_type', 'code');
-    url.searchParams.set('scope', `instagram_business_basic,instagram_business_content_publish${includeInsights ? ',instagram_business_manage_insights' : ''}`);
+    url.searchParams.set('scope', insightsOnly
+      ? 'instagram_business_basic,instagram_business_manage_insights'
+      : `instagram_business_basic,instagram_business_content_publish${includeInsights ? ',instagram_business_manage_insights' : ''}`);
     url.searchParams.set('enable_fb_login', 'false');
-    url.searchParams.set('state', createMetaState(user.id, 'instagram_login'));
+    url.searchParams.set('state', createMetaState(user.id, 'instagram_login', insightsOnly ? 'insights' : 'connect', insightsOnly ? insightsAccountId : undefined));
     return res.status(200).json({ url: url.toString() });
   }
   if (!await requireAdmin(req, res)) return;
@@ -88,7 +107,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     url.searchParams.set('client_id', appId);
     url.searchParams.set('redirect_uri', redirectUri);
     url.searchParams.set('response_type', 'code');
-    url.searchParams.set('scope', `instagram_basic,instagram_content_publish,pages_read_engagement,pages_show_list,business_management${includeInsights ? ',instagram_manage_insights' : ''}`);
+    url.searchParams.set('scope', 'instagram_basic,instagram_content_publish,pages_read_engagement,pages_show_list,business_management');
     url.searchParams.set('auth_type', 'rerequest');
     url.searchParams.set('state', createMetaState(user.id, 'facebook'));
     return res.status(200).json({ url: url.toString() });

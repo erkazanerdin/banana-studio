@@ -41,32 +41,45 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const account = Array.isArray(rows) ? rows[0] : null;
   if (error || !account) return res.status(404).json({ error: 'Instagram account not found.' });
 
-  const hasInsightsPermission = account.permissions?.includes('instagram_business_manage_insights')
-    || account.permissions?.includes('instagram_manage_insights');
-  if (!hasInsightsPermission) {
-    return res.status(403).json({ error: 'Reconnect this account and approve Instagram Insights access to view analytics.', code: 'INSIGHTS_PERMISSION_REQUIRED' });
+  let token = '';
+  let host = 'graph.instagram.com';
+  const { data: insightRows } = await db.rpc('get_meta_instagram_insights_access', { p_user_id: user.id, p_account_id: accountId });
+  const separateInsightAccess = Array.isArray(insightRows) ? insightRows[0] : null;
+  if (separateInsightAccess) {
+    if (!separateInsightAccess.permissions?.includes('instagram_business_manage_insights')) {
+      return res.status(403).json({ error: 'Reconnect this account and approve Instagram Insights access to view analytics.', code: 'INSIGHTS_PERMISSION_REQUIRED' });
+    }
+    if (Date.parse(separateInsightAccess.expires_at) <= Date.now()) {
+      return res.status(401).json({ error: 'Reconnect this Instagram account to renew access.', code: 'TOKEN_EXPIRED' });
+    }
+    try {
+      const credentials = JSON.parse(decryptServerSecret(`meta-insights:${user.id}:${account.instagram_user_id}:v1`, {
+        ciphertext: separateInsightAccess.ciphertext, nonce: separateInsightAccess.nonce, auth_tag: separateInsightAccess.auth_tag,
+      }));
+      token = typeof credentials.accessToken === 'string' ? credentials.accessToken : '';
+    } catch { /* handled by the missing token guard below */ }
+  } else {
+    const hasLegacyInsightsPermission = account.permissions?.includes('instagram_business_manage_insights')
+      || account.permissions?.includes('instagram_manage_insights');
+    if (!hasLegacyInsightsPermission) {
+      return res.status(403).json({ error: 'Reconnect this account and approve Instagram Insights access to view analytics.', code: 'INSIGHTS_PERMISSION_REQUIRED' });
+    }
+    if (Date.parse(account.token_expires_at) <= Date.now()) {
+      return res.status(401).json({ error: 'Reconnect this Instagram account to renew access.', code: 'TOKEN_EXPIRED' });
+    }
+    try {
+      const credentials = JSON.parse(decryptServerSecret(`meta-instagram:${user.id}:${account.instagram_user_id}:v1`, {
+        ciphertext: account.ciphertext, nonce: account.nonce, auth_tag: account.auth_tag,
+      }));
+      const instagramLogin = credentials.authMethod === 'instagram_login';
+      token = instagramLogin ? credentials.accessToken : credentials.userAccessToken;
+      if (!instagramLogin) host = 'graph.facebook.com';
+    } catch { /* handled by the missing token guard below */ }
   }
-  if (Date.parse(account.token_expires_at) <= Date.now()) {
-    return res.status(401).json({ error: 'Reconnect this Instagram account to renew access.', code: 'TOKEN_EXPIRED' });
-  }
-
-  let credentials: any;
-  try {
-    credentials = JSON.parse(decryptServerSecret(`meta-instagram:${user.id}:${account.instagram_user_id}:v1`, {
-      ciphertext: account.ciphertext, nonce: account.nonce, auth_tag: account.auth_tag,
-    }));
-  } catch {
-    return res.status(401).json({ error: 'Reconnect this Instagram account before loading analytics.', code: 'TOKEN_INVALID' });
-  }
-  const instagramLogin = credentials.authMethod === 'instagram_login';
-  const token = instagramLogin ? credentials.accessToken : credentials.userAccessToken;
-  if (typeof token !== 'string' || !token) {
-    return res.status(401).json({ error: 'Reconnect this Instagram account before loading analytics.', code: 'TOKEN_INVALID' });
-  }
+  if (!token) return res.status(401).json({ error: 'Reconnect this Instagram account before loading analytics.', code: 'TOKEN_INVALID' });
 
   const until = new Date();
   const since = new Date(until.getTime() - Number(days) * 24 * 60 * 60_000);
-  const host = instagramLogin ? 'graph.instagram.com' : 'graph.facebook.com';
   const url = new URL(`https://${host}/${API_VERSION}/${encodeURIComponent(String(account.instagram_user_id))}/insights`);
   url.searchParams.set('metric', METRICS.join(','));
   url.searchParams.set('period', 'day');

@@ -30,7 +30,13 @@ export const getMetaInstagramAudio = async (accountId: string, audioId: string):
   return Array.isArray(rows) ? rows[0] || null : null;
 };
 export const getMetaConnectOptions = async (): Promise<MetaConnectOptions> => (await request('/api/meta/connect?provider=options')).providers;
-export const startMetaConnect = async (provider: MetaConnectProvider, includeInsights = false): Promise<string> => (await request(`/api/meta/connect?provider=${provider}${includeInsights ? '&insights=1' : ''}`)).url;
+export const startMetaConnect = async (provider: MetaConnectProvider, includeInsights = false, accountId?: string, insightsOnly = false): Promise<string> => {
+  const query = new URLSearchParams({ provider });
+  if (includeInsights) query.set('insights', '1');
+  if (insightsOnly) query.set('insightsOnly', '1');
+  if (accountId) query.set('accountId', accountId);
+  return (await request(`/api/meta/connect?${query}`)).url;
+};
 export interface MetaInstagramInsight { name: string; value: number | null; }
 export interface MetaInstagramInsights { username: string; period_days: number; fetched_at: string; metrics: MetaInstagramInsight[]; posts: Array<{ id: string; media_type: string; caption: string; published_at: string; permalink: string | null; metrics: { reach: number | null; views: number | null; interactions: number | null } | null }>; }
 export const getMetaInstagramInsights = async (accountId: string, days = 30): Promise<MetaInstagramInsights> => {

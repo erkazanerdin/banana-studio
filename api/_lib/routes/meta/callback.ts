@@ -43,7 +43,7 @@ type InstagramLoginToken = { access_token?: string; user_id?: string | number; p
 type InstagramLoginResponse = InstagramLoginToken | { data?: InstagramLoginToken[]; error_message?: string; error_type?: string };
 type InstagramLoginProfile = { id?: string | number; user_id?: string | number; username?: string; account_type?: string };
 
-async function connectInstagramLogin(res: VercelResponse, userId: string, code: string) {
+async function connectInstagramLogin(res: VercelResponse, userId: string, code: string, authState: { purpose: 'connect' | 'insights'; accountId?: string }) {
   const appId = process.env.META_INSTAGRAM_LOGIN_APP_ID?.trim();
   const appSecret = process.env.META_INSTAGRAM_LOGIN_APP_SECRET?.trim();
   const redirectUri = process.env.META_INSTAGRAM_LOGIN_REDIRECT_URI?.trim() || process.env.META_INSTAGRAM_REDIRECT_URI?.trim();
@@ -69,8 +69,10 @@ async function connectInstagramLogin(res: VercelResponse, userId: string, code: 
       throw new Error(error.error_message || 'Instagram authorization code could not be exchanged.');
     }
     const granted = new Set((Array.isArray(short.permissions) ? short.permissions : String(short.permissions || '').split(',')).map(value => value.trim()).filter(Boolean));
-    if (!granted.has('instagram_business_basic') || !granted.has('instagram_business_content_publish')) {
-      throw new Error('Instagram profile and publishing permissions were not granted.');
+    if (!granted.has('instagram_business_basic')
+      || authState.purpose === 'connect' && !granted.has('instagram_business_content_publish')
+      || authState.purpose === 'insights' && !granted.has('instagram_business_manage_insights')) {
+      throw new Error(authState.purpose === 'insights' ? 'Instagram Insights permission was not granted.' : 'Instagram profile and publishing permissions were not granted.');
     }
 
     const longUrl = new URL('https://graph.instagram.com/access_token');
@@ -99,6 +101,19 @@ async function connectInstagramLogin(res: VercelResponse, userId: string, code: 
       throw new Error(error.error?.message || 'Instagram professional account details could not be read.');
     }
     const accountType = /creator/i.test(profile.account_type || '') ? 'Creator' : 'Business';
+    if (authState.purpose === 'insights') {
+      if (!authState.accountId) throw new Error('Select the connected Instagram account again and retry.');
+      const encryptedInsights = encryptServerSecret(`meta-insights:${userId}:${instagramUserId}:v1`, JSON.stringify({
+        version: 1, authMethod: 'instagram_login', accessToken: long.access_token,
+      }));
+      const { data: saved, error: saveError } = await db.rpc('save_meta_instagram_insights_access', {
+        p_user_id: userId, p_account_id: authState.accountId, p_instagram_user_id: String(instagramUserId),
+        p_ciphertext: encryptedInsights.ciphertext, p_nonce: encryptedInsights.nonce, p_auth_tag: encryptedInsights.auth_tag,
+        p_expires_at: new Date(Date.now() + expiresIn * 1000).toISOString(), p_permissions: [...granted],
+      });
+      if (saveError || saved !== true) throw new Error('Instagram Insights access did not match the selected connected account.');
+      return redirectWith(res, 'insights_connected');
+    }
     const encrypted = encryptServerSecret(`meta-instagram:${userId}:${instagramUserId}:v1`, JSON.stringify({
       version: 3, authMethod: 'instagram_login', accessToken: long.access_token,
     }));
@@ -123,12 +138,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'GET') return res.status(405).end();
   const query = req.query as Record<string, string | string[] | undefined>;
   const state = typeof query.state === 'string' ? query.state : '';
-  let authState: { userId: string; provider: 'facebook' | 'instagram_login' };
+  let authState: { userId: string; provider: 'facebook' | 'instagram_login'; purpose: 'connect' | 'insights'; accountId?: string };
   try { authState = verifyMetaAuthState(state); }
   catch { return redirectWith(res, 'error'); }
   if (typeof query.error === 'string' || typeof query.error_reason === 'string') return redirectWith(res, 'denied');
   const code = typeof query.code === 'string' ? query.code.replace(/#_$/, '') : '';
-  if (authState.provider === 'instagram_login') return connectInstagramLogin(res, authState.userId, code);
+  if (authState.provider === 'instagram_login') return connectInstagramLogin(res, authState.userId, code, authState);
   const userId = authState.userId;
   const appId = process.env.META_INSTAGRAM_APP_ID?.trim();
   const appSecret = process.env.META_INSTAGRAM_APP_SECRET?.trim();

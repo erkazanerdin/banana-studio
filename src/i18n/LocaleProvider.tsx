@@ -19,6 +19,7 @@ const tr: Record<string, string> = {
   'Meta could not load Instagram analytics. Try again shortly.': 'Meta Instagram analizlerini yükleyemedi. Biraz sonra tekrar deneyin.', 'Meta could not be reached. Try loading analytics again.': 'Meta’ya ulaşılamadı. Analizleri yeniden yüklemeyi deneyin.',
   'Delivery status comes from Atomic Studio. Open Analytics for account insights; Meta may delay metric updates by up to 48 hours.': 'Yayın durumu Atomic Studio’dan alınır. Hesap ölçümleri için Analiz’i açın; Meta ölçüm güncellemelerini 48 saate kadar geciktirebilir.',
   'Recent published content': 'Son yayımlanan içerikler', 'Showing up to 12 items': 'En fazla 12 içerik gösterilir', 'No published posts in this period.': 'Bu dönemde yayımlanmış gönderi yok.',
+  'Instagram Insights access connected.': 'Instagram Insights erişimi bağlandı.',
   'Connect another Instagram account': 'Başka bir Instagram hesabı bağla',
   'Hide connection options': 'Bağlantı seçeneklerini gizle',
   'Resize image · no AI': 'Görseli boyutlandır · Yapay zekâsız',

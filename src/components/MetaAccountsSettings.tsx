@@ -29,7 +29,7 @@ export function MetaAccountsSettings({ onOpenPublishing }: { onOpenPublishing: (
   useEffect(() => {
     const status = new URLSearchParams(window.location.search).get('meta');
     if (status) {
-      setMessage(status === 'connected' ? 'Instagram account connected.' : status === 'denied' ? 'Instagram connection was cancelled.' : 'Instagram could not be connected. Check the Meta app setup and try again.');
+      setMessage(status === 'connected' ? 'Instagram account connected.' : status === 'insights_connected' ? 'Instagram Insights access connected.' : status === 'denied' ? 'Instagram connection was cancelled.' : 'Instagram could not be connected. Check the Meta app setup and try again.');
       const url = new URL(window.location.href); url.searchParams.delete('meta'); history.replaceState({}, '', url);
     }
     void refresh().catch(error => setMessage((error as Error).message));
