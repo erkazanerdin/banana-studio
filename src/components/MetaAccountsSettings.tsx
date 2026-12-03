@@ -46,6 +46,15 @@ export function MetaAccountsSettings({ onOpenPublishing }: { onOpenPublishing: (
     catch (error) { setMessage((error as Error).message); setBusy(false); }
   };
 
+  const connectInsights = async (account: MetaInstagramAccount) => {
+    setBusy(true); setMessage('');
+    try {
+      // Insights uses a separate Meta credential so the existing publishing
+      // connection for this account remains untouched.
+      window.location.assign(await startMetaConnect('instagram_login', true, account.id, true));
+    } catch (error) { setMessage((error as Error).message); setBusy(false); }
+  };
+
   const refreshAccounts = async () => {
     setRefreshing(true); setMessage('');
     try { await refresh(); }
@@ -116,7 +125,7 @@ export function MetaAccountsSettings({ onOpenPublishing }: { onOpenPublishing: (
         const tokenValid = Date.parse(account.token_expires_at) > Date.now();
         return <div key={account.id} className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-black/10 p-3">
           <div className="min-w-0"><div className="flex items-center gap-2"><span className="truncate text-sm text-gray-100">@{account.username}</span><span className={`shrink-0 rounded-full px-2 py-0.5 text-[9px] ${ready ? 'bg-emerald-400/10 text-emerald-200' : 'bg-amber-400/10 text-amber-100'}`}>{ready ? t('Ready to publish') : t('Needs attention')}</span></div><div className="mt-1 text-[11px] text-gray-500">{account.account_type} · {account.auth_method ? t(account.auth_method === 'facebook_login' ? 'Facebook Login' : 'Instagram Login') : t('Connection method unknown')} · {ready ? t('Publishing permission active') : !tokenValid ? t('Reconnect to renew access') : t('Reconnect to grant publishing permission')} · {t('Token expires')} {new Date(account.token_expires_at).toLocaleDateString()}</div></div>
-          <div className="flex shrink-0 items-center gap-2">{!ready && <button type="button" disabled={busy} onClick={() => void connect(account.auth_method === 'facebook_login' ? 'facebook_login' : 'instagram_login')} className="rounded-lg border border-violet-400/20 px-2.5 py-2 text-[10px] text-violet-200 disabled:opacity-40">{t('Reconnect')}</button>}<button type="button" disabled={busy} onClick={() => void disconnect(account)} aria-label={`${t('Disconnect')} @${account.username}`} className="rounded-lg border border-white/10 p-2 text-gray-400 disabled:opacity-40"><Trash2 size={15} /></button></div>
+          <div className="flex shrink-0 items-center gap-2"><button type="button" disabled={busy} onClick={() => void connectInsights(account)} className="rounded-lg border border-violet-400/20 px-2.5 py-2 text-[10px] text-violet-200 disabled:opacity-40">{t('Enable Insights access')}</button>{!ready && <button type="button" disabled={busy} onClick={() => void connect(account.auth_method === 'facebook_login' ? 'facebook_login' : 'instagram_login')} className="rounded-lg border border-violet-400/20 px-2.5 py-2 text-[10px] text-violet-200 disabled:opacity-40">{t('Reconnect')}</button>}<button type="button" disabled={busy} onClick={() => void disconnect(account)} aria-label={`${t('Disconnect')} @${account.username}`} className="rounded-lg border border-white/10 p-2 text-gray-400 disabled:opacity-40"><Trash2 size={15} /></button></div>
         </div>;
       })}
     </div>}
