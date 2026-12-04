@@ -12,6 +12,10 @@ const appRoot = () => {
   return redirect ? new URL(redirect).origin : 'http://localhost:3000';
 };
 const redirectWith = (res: VercelResponse, status: string) => res.redirect(303, `${appRoot()}/?meta=${encodeURIComponent(status)}`);
+const safeMetaErrorCode = (value: unknown) => {
+  const code = typeof value === 'string' ? value.trim() : '';
+  return /^[a-zA-Z0-9_.-]{1,80}$/.test(code) ? code : code ? 'other' : 'none';
+};
 
 type GraphError = { error?: { message?: string } };
 async function graphGet<T>(path: string, token?: string): Promise<T> {
@@ -215,7 +219,14 @@ async function connectFacebookPages(res: VercelResponse, userId: string, code: s
   if (!code || !appId || !appSecret || !redirectUri || !db) return redirectWith(res, 'error');
   try {
     const { data: profile, error: profileError } = await db.from('profiles').select('role').eq('id', userId).maybeSingle();
-    if (profileError || profile?.role !== 'admin') return redirectWith(res, 'denied');
+    if (profileError) {
+      console.error('Facebook Page callback admin profile lookup failed.');
+      return redirectWith(res, 'facebook_pages_profile_error');
+    }
+    if (profile?.role !== 'admin') {
+      console.warn('Facebook Page callback blocked: signed-in app user is not an admin.');
+      return redirectWith(res, 'facebook_pages_admin_required');
+    }
     const exchangeUrl = graphUrl('oauth/access_token');
     exchangeUrl.search = new URLSearchParams({ client_id: appId, client_secret: appSecret, redirect_uri: redirectUri, code }).toString();
     const short = await graphGet<FbToken>(exchangeUrl.pathname.replace(`/${GRAPH_VERSION}/`, '') + exchangeUrl.search, undefined);
@@ -260,7 +271,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   let authState: { userId: string; provider: 'facebook' | 'facebook_page' | 'instagram_login'; purpose: 'connect' | 'insights'; accountId?: string };
   try { authState = verifyMetaAuthState(state); }
   catch { return redirectWith(res, 'error'); }
-  if (typeof query.error === 'string' || typeof query.error_reason === 'string') return redirectWith(res, 'denied');
+  if (typeof query.error === 'string' || typeof query.error_reason === 'string') {
+    const errorCode = safeMetaErrorCode(query.error);
+    const reasonCode = safeMetaErrorCode(query.error_reason);
+    if (authState.provider === 'facebook_page') {
+      console.warn('Facebook Page authorization was rejected by Meta.', { errorCode, reasonCode });
+      return redirectWith(res, 'facebook_pages_meta_denied');
+    }
+    return redirectWith(res, 'denied');
+  }
   const code = typeof query.code === 'string' ? query.code.replace(/#_$/, '') : '';
   if (authState.provider === 'instagram_login' && authState.purpose === 'insights' && process.env.META_INSTAGRAM_LOGIN_CONFIG_ID?.trim()) {
     return connectUnifiedLoginInsights(res, authState.userId, code, authState.accountId || '');

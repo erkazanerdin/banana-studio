@@ -32,7 +32,17 @@ export function MetaAccountsSettings({ onOpenPublishing, isAdmin = false }: { on
   useEffect(() => {
     const status = new URLSearchParams(window.location.search).get('meta');
     if (status) {
-      setMessage(status === 'connected' ? 'Instagram account connected.' : status === 'insights_connected' ? 'Instagram Insights access connected.' : status === 'facebook_pages_connected' ? 'Facebook Pages connected.' : status === 'no_facebook_pages' ? 'No Facebook Page with publishing access was found.' : status === 'denied' ? 'Meta authorization was cancelled.' : 'Meta connection failed. Check the Meta app setup and try again.');
+      const statusMessages: Record<string, string> = {
+        connected: 'Instagram account connected.',
+        insights_connected: 'Instagram Insights access connected.',
+        facebook_pages_connected: 'Facebook Pages connected.',
+        no_facebook_pages: 'No Facebook Page with publishing access was found.',
+        facebook_pages_meta_denied: 'Meta rejected the Facebook Page authorization. Check the Facebook Login configuration and app roles in Meta Developer, then try again.',
+        facebook_pages_admin_required: 'Facebook Page connection is available only to an Atomic Studio administrator.',
+        facebook_pages_profile_error: 'Atomic Studio could not verify your administrator access. Try again; if it repeats, the profile role needs checking.',
+        denied: 'Meta authorization was cancelled.',
+      };
+      setMessage(statusMessages[status] || 'Meta connection failed. Check the Meta app setup and try again.');
       const url = new URL(window.location.href); url.searchParams.delete('meta'); history.replaceState({}, '', url);
     }
     void refresh().catch(error => setMessage((error as Error).message));
