@@ -205,7 +205,7 @@ export function CampaignPlannerDialog({ open, onClose, onUseVisualPrompt, storag
     if (!accountIds.length) { setError(t('Select at least one Instagram account with publishing access.')); return; }
     const firstPublishAt = new Date(`${campaignStartDate}T${campaignPublishTime}:00`);
     if (!Number.isFinite(firstPublishAt.getTime()) || firstPublishAt.getTime() < Date.now() + 10 * 60_000) { setError(t('Choose a first publish time at least ten minutes from now.')); return; }
-    const items: Array<{ generationId: string; mediaType: MetaPublishJob['media_type']; caption: string; scheduledAt: string }> = [];
+    const items: Array<{ generationId: string; mediaType: MetaPublishJob['media_type']; caption: string; scheduledAt: string; headline?: string; visualPrompt?: string; mediaPrompt?: string }> = [];
     const itemsToSchedule = plan.days.map((day, index) => ({ day, index })).filter(({ day }) => !scheduledDayNumbers.includes(day.day));
     if (!itemsToSchedule.length) { setError(t('All campaign days are already in the publishing queue.')); return; }
     for (const { day, index } of itemsToSchedule) {
@@ -223,7 +223,7 @@ export function CampaignPlannerDialog({ open, onClose, onUseVisualPrompt, storag
       const scheduledForDay = new Date(firstPublishAt);
       scheduledForDay.setDate(scheduledForDay.getDate() + index);
       const caption = mediaType === 'STORY' ? '' : [day.headline, day.caption, day.hashtags.join(' ')].filter(Boolean).join('\n\n').slice(0, 2200);
-      items.push({ generationId: media.id, mediaType, caption, scheduledAt: scheduledForDay.toISOString() });
+      items.push({ generationId: media.id, mediaType, caption, scheduledAt: scheduledForDay.toISOString(), headline: day.headline, visualPrompt: day.visualPrompt, mediaPrompt: media.prompt });
     }
     setIsSchedulingCampaign(true); setError(''); setScheduledCampaignCount(0);
     try {
@@ -256,7 +256,7 @@ export function CampaignPlannerDialog({ open, onClose, onUseVisualPrompt, storag
     const caption = mediaType === 'STORY' ? '' : [selected.headline, selected.caption, selected.hashtags.join(' ')].filter(Boolean).join('\n\n').slice(0, 2200);
     setIsSchedulingDay(true); setError('');
     try {
-      await createMetaPublishCampaignJobs({ accountIds, items: [{ generationId: media.id, mediaType, caption, scheduledAt: scheduledAt.toISOString() }] });
+      await createMetaPublishCampaignJobs({ accountIds, items: [{ generationId: media.id, mediaType, caption, scheduledAt: scheduledAt.toISOString(), headline: selected.headline, visualPrompt: selected.visualPrompt, mediaPrompt: media.prompt }] });
       setScheduledDayNumbers(current => [...new Set([...current, selected.day])]);
       setScheduledCampaignCount(1);
       window.dispatchEvent(new Event('banana-meta-publish-jobs-changed'));

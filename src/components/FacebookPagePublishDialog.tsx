@@ -143,7 +143,7 @@ export function FacebookPagePublishDialog({ media }: { media?: GeneratedMedia; k
       const date = publishNow ? new Date(Date.now() + 3 * 60_000) : new Date(scheduledAt);
       if (!Number.isFinite(date.getTime())) throw new Error(t('Choose a valid publishing time.'));
       if (!caption.trim() && !activeMedia) throw new Error(t('Add post text or choose an image first.'));
-      await createMetaFacebookPublishJob({ pageConnectionId: pageId, ...(activeMedia ? { generationId: activeMedia.id } : {}), caption, scheduledAt: date.toISOString() });
+      await createMetaFacebookPublishJob({ pageConnectionId: pageId, ...(activeMedia ? { generationId: activeMedia.id } : {}), caption, scheduledAt: date.toISOString(), publicationSnapshot: { caption_instruction: captionInstruction, research_sources: researchSources, sources: captionSources.map(({ title, url, domain }) => ({ title, url, domain })), media_prompt: activeMedia?.prompt || '', original_media_prompt: activeMedia?.originalPrompt || '', page_name: pages.find(page => page.id === pageId)?.page_name || '', publish_now: publishNow } });
       setSaved(true);
       if (draftId) await deleteMetaFacebookDraft(draftId).catch(() => undefined);
       window.dispatchEvent(new Event('banana-facebook-page-publish-jobs-changed'));

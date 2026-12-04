@@ -244,7 +244,7 @@ export function MetaPublishDialog({ media, initialDraftId, onInitialDraftOpened 
           URL.revokeObjectURL(temporaryUrl);
         }
       }
-      await createMetaPublishJobs({ accountIds: selectedAccountIds, generationId: publishMedia.id, mediaType, caption: mediaType === 'STORY' ? '' : caption, scheduledAt: publishTime.toISOString(), ...(audioId ? { audioId, audioTitle: selectedAudio?.title, audioArtist: selectedAudio?.artist, audioVolume, videoVolume: publishVideoVolume } : {}) });
+      await createMetaPublishJobs({ accountIds: selectedAccountIds, generationId: publishMedia.id, mediaType, caption: mediaType === 'STORY' ? '' : caption, scheduledAt: publishTime.toISOString(), publicationSnapshot: { caption_instruction: captionInstruction, research_sources: researchSources, sources: captionSources.map(({ title, url, domain }) => ({ title, url, domain })), media_prompt: activeMedia.prompt || '', original_media_prompt: activeMedia.originalPrompt || '', publish_now: publishNow }, ...(audioId ? { audioId, audioTitle: selectedAudio?.title, audioArtist: selectedAudio?.artist, audioVolume, videoVolume: publishVideoVolume } : {}) });
       window.dispatchEvent(new Event('banana-meta-publish-jobs-changed'));
       setSaved(true); if (draftId) await deleteDraft(draftId).catch(() => undefined);
       setOpen(false);

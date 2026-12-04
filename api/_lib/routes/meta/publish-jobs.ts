@@ -123,6 +123,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(200).json({ ok: true });
   }
   const { generationId, mediaType, caption, scheduledAt, audioId, audioVolume = 100, videoVolume = 100 } = body || {};
+  const publicationSnapshot = body?.publicationSnapshot && typeof body.publicationSnapshot === 'object' && !Array.isArray(body.publicationSnapshot) ? body.publicationSnapshot : {};
+  if (Buffer.byteLength(JSON.stringify(publicationSnapshot), 'utf8') > 30_000) return res.status(400).json({ error: 'Publication details are too large to archive.' });
   const accountIds: unknown = Array.isArray(body?.accountIds) ? body.accountIds : typeof body?.accountId === 'string' ? [body.accountId] : null;
   if (body?.campaign === true) {
     if (body.audioId) return res.status(400).json({ error: 'Instagram music can be selected for an individual Reel schedule.' });
@@ -155,7 +157,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return res.status(failure.status).json(failure.body);
       }
       if (Array.isArray(data)) ids.push(...data);
-      try { await archiveQueuedMedia(db, user.id, Array.isArray(data) ? data : []); }
+      try {
+        const itemIds: string[] = Array.isArray(data) ? data : [];
+        await archiveQueuedMedia(db, user.id, itemIds);
+        const snapshot = { version: 1, campaign: true, headline: String(item.headline || '').slice(0, 500), caption_instruction: '', media_prompt: String(item.mediaPrompt || '').slice(0, 12_000), campaign_visual_prompt: String(item.visualPrompt || '').slice(0, 12_000), publish_now: false, research_sources: false, sources: [], media_type: item.mediaType, scheduled_at: item.scheduledAt };
+        for (const id of itemIds) {
+          const { data: persisted, error: snapshotError } = await db.rpc('set_meta_publish_job_snapshot', { p_user_id: user.id, p_job_id: id, p_snapshot: snapshot });
+          if (snapshotError || persisted !== true) throw new Error('Publication details could not be saved. Please retry.');
+        }
+      }
       catch (cause) {
         for (const id of ids) {
           await db.rpc('cancel_meta_publish_job', { p_user_id: user.id, p_id: id });
@@ -214,13 +224,34 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   try {
     const jobIds = Array.isArray(data) ? data : [];
     await archiveQueuedMedia(db, user.id, jobIds, audioId ? { title: body.audioTitle, artist: body.audioArtist } : undefined);
+    const snapshot = {
+      version: 1,
+      ...publicationSnapshot,
+      media_prompt: typeof publicationSnapshot.media_prompt === 'string' ? publicationSnapshot.media_prompt.slice(0, 12_000) : '',
+      caption_instruction: typeof publicationSnapshot.caption_instruction === 'string' ? publicationSnapshot.caption_instruction.slice(0, 3_000) : '',
+      research_sources: publicationSnapshot.research_sources === true,
+      sources: Array.isArray(publicationSnapshot.sources) ? publicationSnapshot.sources.slice(0, 12).map((source: any) => ({ title: String(source?.title || '').slice(0, 300), url: String(source?.url || '').slice(0, 1000), domain: String(source?.domain || '').slice(0, 200) })) : [],
+      account_ids: accountIds,
+      media_type: mediaType,
+      publish_now: publicationSnapshot.publish_now === true,
+      scheduled_at: new Date(scheduledAt).toISOString(),
+      audio_id: audioId || null,
+      audio_title: body.audioTitle || null,
+      audio_artist: body.audioArtist || null,
+      audio_volume: audioId ? audioVolume : null,
+      video_volume: audioId ? videoVolume : null,
+    };
+    for (const id of jobIds) {
+      const { data: persisted, error: snapshotError } = await db.rpc('set_meta_publish_job_snapshot', { p_user_id: user.id, p_job_id: id, p_snapshot: snapshot });
+      if (snapshotError || persisted !== true) throw new Error('Publication details could not be saved. Please retry.');
+    }
   } catch (cause) {
     const jobIds = Array.isArray(data) ? data : [];
     for (const id of jobIds) {
       await db.rpc('cancel_meta_publish_job', { p_user_id: user.id, p_id: id });
       await cleanupPreparedImage(db, id);
     }
-    return res.status(503).json({ error: cause instanceof Error ? cause.message : 'Publication media could not be archived.', errorCode: 'PUBLISH_HISTORY_ARCHIVE_FAILED' });
+    return res.status(503).json({ error: cause instanceof Error ? cause.message : 'Publication history could not be saved.', errorCode: 'PUBLISH_HISTORY_ARCHIVE_FAILED' });
   }
   return res.status(201).json({ ids: data, id: Array.isArray(data) ? data[0] : null });
 }

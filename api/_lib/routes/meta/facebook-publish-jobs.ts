@@ -34,6 +34,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   const { pageConnectionId, generationId = null, caption, scheduledAt } = body || {};
+  const publicationSnapshot = body?.publicationSnapshot && typeof body.publicationSnapshot === 'object' && !Array.isArray(body.publicationSnapshot) ? body.publicationSnapshot : {};
+  if (Buffer.byteLength(JSON.stringify(publicationSnapshot), 'utf8') > 30_000) return res.status(400).json({ error: 'Publication details are too large to archive.' });
   if (typeof pageConnectionId !== 'string' || !uuid.test(pageConnectionId)
     || generationId !== null && (typeof generationId !== 'string' || generationId.length > 160)
     || typeof caption !== 'string' || caption.length > 2200
@@ -75,6 +77,22 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       await db.rpc('cancel_meta_facebook_page_publish_job', { p_user_id: user.id, p_id: row.id });
       return res.status(503).json({ error: 'Facebook publication history could not be saved.' });
     }
+  }
+  const snapshot = {
+    version: 1,
+    ...publicationSnapshot,
+    media_prompt: typeof publicationSnapshot.media_prompt === 'string' ? publicationSnapshot.media_prompt.slice(0, 12_000) : '',
+    caption_instruction: typeof publicationSnapshot.caption_instruction === 'string' ? publicationSnapshot.caption_instruction.slice(0, 3_000) : '',
+    research_sources: publicationSnapshot.research_sources === true,
+    sources: Array.isArray(publicationSnapshot.sources) ? publicationSnapshot.sources.slice(0, 12).map((source: any) => ({ title: String(source?.title || '').slice(0, 300), url: String(source?.url || '').slice(0, 1000), domain: String(source?.domain || '').slice(0, 200) })) : [],
+    page_connection_id: pageConnectionId,
+    publish_now: publicationSnapshot.publish_now === true,
+    scheduled_at: new Date(scheduledAt).toISOString(),
+  };
+  const { data: snapshotSaved, error: snapshotError } = await db.rpc('set_meta_facebook_page_publish_snapshot', { p_user_id: user.id, p_job_id: row.id, p_snapshot: snapshot });
+  if (snapshotError || snapshotSaved !== true) {
+    await db.rpc('cancel_meta_facebook_page_publish_job', { p_user_id: user.id, p_id: row.id });
+    return res.status(503).json({ error: 'Facebook publication details could not be saved.' });
   }
   return res.status(201).json({ id: row.id });
 }
