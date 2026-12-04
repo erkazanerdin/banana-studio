@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { BadgeCheck, Bookmark, CalendarClock, CalendarDays, Check, Clipboard, Heart, Image as ImageIcon, Instagram, Loader2, MessageCircle, RefreshCw, Save, Search, Send, Sparkles, Trash2, X } from 'lucide-react';
+import { BadgeCheck, Bookmark, CalendarClock, CalendarDays, Check, Clipboard, ExternalLink, Heart, Image as ImageIcon, Instagram, Loader2, MessageCircle, Package, RefreshCw, Save, Search, Send, Sparkles, Trash2, X } from 'lucide-react';
 import { useLocale } from '../i18n/LocaleProvider';
 import { createCampaignPlan, regenerateCampaignDay, regenerateCampaignField, type CampaignDay, type CampaignDraftStatus, type CampaignFormat, type CampaignPlan, type CampaignPreviewMedia, type CampaignRewriteField } from '../services/campaignPlanner';
 import { deleteCampaignDraft, listCampaignDrafts, saveCampaignDraft, type CampaignDraft } from '../services/campaignDrafts';
 import { createMetaPublishCampaignJobs, listMetaAccounts, type MetaInstagramAccount, type MetaPublishJob } from '../services/metaAccounts';
+import { loadNovaProductCatalog, type NovaCatalogProduct } from '../services/productCatalog';
 
 const STORAGE_PREFIX = 'banana-studio-campaign-draft:';
 const FORMATS: CampaignFormat[] = ['text', 'image', 'carousel', 'story', 'reel'];
@@ -21,6 +22,13 @@ export function CampaignPlannerDialog({ open, onClose, onUseVisualPrompt, storag
   const [platform, setPlatform] = useState('Instagram');
   const [audience, setAudience] = useState('');
   const [voice, setVoice] = useState('');
+  const [useProductCatalog, setUseProductCatalog] = useState(true);
+  const [catalogProducts, setCatalogProducts] = useState<NovaCatalogProduct[]>([]);
+  const [catalogRefreshedAt, setCatalogRefreshedAt] = useState('');
+  const [catalogLoading, setCatalogLoading] = useState(false);
+  const [catalogError, setCatalogError] = useState('');
+  const [catalogCategory, setCatalogCategory] = useState('');
+  const [selectedProductIds, setSelectedProductIds] = useState<number[]>([]);
   const [dayCount, setDayCount] = useState(7);
   const [plan, setPlan] = useState<CampaignPlan | null>(null);
   const [campaignTitle, setCampaignTitle] = useState('');
@@ -124,15 +132,72 @@ export function CampaignPlannerDialog({ open, onClose, onUseVisualPrompt, storag
   const selected = plan?.days[selectedDay];
   const previewMedia = selected?.previewMediaId ? images.find(image => image.id === selected.previewMediaId) : undefined;
   const filteredDrafts = savedDrafts.filter(draft => `${draft.title} ${draft.brief} ${draft.status}`.toLocaleLowerCase(language === 'tr' ? 'tr-TR' : 'en-US').includes(savedDraftSearch.trim().toLocaleLowerCase(language === 'tr' ? 'tr-TR' : 'en-US')));
+  const campaignProducts = useMemo(() => {
+    const merged = new Map<number, NovaCatalogProduct>();
+    for (const product of plan?.productSources || []) merged.set(product.id, product);
+    for (const product of catalogProducts) merged.set(product.id, product);
+    return [...merged.values()];
+  }, [catalogProducts, plan?.productSources]);
+  const catalogCategories = useMemo(() => [...new Set<string>(catalogProducts.flatMap(product => product.categories))].sort((a, b) => a.localeCompare(b, language === 'tr' ? 'tr-TR' : 'en-US')), [catalogProducts, language]);
+  const visibleCatalogProducts = useMemo(() => catalogProducts.filter(product => !catalogCategory || product.categories.includes(catalogCategory)), [catalogProducts, catalogCategory]);
+  const selectedCatalogProduct = selected?.productId ? campaignProducts.find(product => product.id === selected.productId) : undefined;
   useEffect(() => { setLoadedMediaRatio(undefined); }, [previewMedia?.id]);
 
   const fieldClass = 'w-full rounded-xl border border-white/10 bg-[#0b1018] px-3 py-2.5 text-sm text-white outline-none placeholder:text-gray-500 focus:border-violet-400/60';
   const formatLabel = (format: CampaignFormat) => t(({ text: 'Text only', image: 'Image post', carousel: 'Carousel', story: 'Story', reel: 'Reel' } as const)[format]);
   const patchDay = (patch: Partial<CampaignDay>) => { setDraftStatus('draft'); setPlan(current => current ? ({ ...current, days: current.days.map((day, index) => index === selectedDay ? { ...day, ...patch } : day) }) : current); };
+  const refreshProductCatalog = async () => {
+    if (catalogLoading) return;
+    setCatalogLoading(true); setCatalogError('');
+    try {
+      const snapshot = await loadNovaProductCatalog();
+      setCatalogProducts(snapshot.products);
+      setCatalogRefreshedAt(snapshot.refreshedAt);
+    } catch (cause) {
+      setCatalogError(cause instanceof Error ? cause.message : t('Product catalog could not be loaded.'));
+    } finally { setCatalogLoading(false); }
+  };
+  const selectProductForDay = (value: string) => {
+    const productId = value ? Number(value) : undefined;
+    const product = productId ? campaignProducts.find(item => item.id === productId) : undefined;
+    setDraftStatus('draft');
+    setPlan(current => {
+      if (!current) return current;
+      const days = current.days.map((day, index) => index === selectedDay ? { ...day, ...(product ? { productId: product.id } : { productId: undefined }) } : day);
+      const usedIds = new Set(days.map(day => day.productId).filter((id): id is number => typeof id === 'number'));
+      const sources = new Map<number, NovaCatalogProduct>((current.productSources || []).map(item => [item.id, item]));
+      if (product) sources.set(product.id, product);
+      const productSources = [...sources.values()].filter(item => usedIds.has(item.id));
+      return { ...current, ...(productSources.length ? { productSources } : { productSources: undefined }), days };
+    });
+  };
   const generate = async () => {
     if (!brief.trim() || isGenerating) return;
     setIsGenerating(true); setError('');
-    try { const result = await createCampaignPlan({ brief, platform, audience, voice, days: dayCount, language }); setPlan(result); setCampaignTitle(result.title); setSelectedDay(0); setSavedDraftId(''); setDraftStatus('draft'); setDayPublishTimes({}); setScheduledDayNumbers([]); setDraftStatus('draft'); }
+    try {
+      let products: NovaCatalogProduct[] = [];
+      let productCatalogUpdatedAt: string | undefined;
+      if (useProductCatalog) {
+        const stillFresh = catalogProducts.length > 0 && Date.now() - Date.parse(catalogRefreshedAt) < 10 * 60_000;
+        if (stillFresh) {
+          products = catalogProducts; productCatalogUpdatedAt = catalogRefreshedAt;
+        } else {
+          setCatalogLoading(true); setCatalogError('');
+          try {
+            const snapshot = await loadNovaProductCatalog();
+            products = snapshot.products;
+            productCatalogUpdatedAt = snapshot.refreshedAt;
+            setCatalogProducts(snapshot.products); setCatalogRefreshedAt(snapshot.refreshedAt);
+          } catch (cause) {
+            const message = cause instanceof Error ? cause.message : t('Product catalog could not be loaded.');
+            setCatalogError(message);
+            throw new Error(message);
+          } finally { setCatalogLoading(false); }
+        }
+      }
+      const result = await createCampaignPlan({ brief, platform, audience, voice, days: dayCount, language, ...(useProductCatalog ? { products, selectedProductIds, productCatalogUpdatedAt } : {}) });
+      setPlan(result); setCampaignTitle(result.title); setSelectedDay(0); setSavedDraftId(''); setDraftStatus('draft'); setDayPublishTimes({}); setScheduledDayNumbers([]); setDraftStatus('draft');
+    }
     catch (cause) { setError(cause instanceof Error ? cause.message : t('Could not create the campaign plan.')); }
     finally { setIsGenerating(false); }
   };
@@ -140,6 +205,7 @@ export function CampaignPlannerDialog({ open, onClose, onUseVisualPrompt, storag
     const draft = savedDrafts.find(item => item.id === id);
     if (!draft) return;
     setBrief(draft.brief); setPlatform(draft.platform); setAudience(draft.audience); setVoice(draft.voice); setDayCount(draft.dayCount);
+    setUseProductCatalog(Boolean(draft.plan.productSources?.length)); setSelectedProductIds([...new Set(draft.plan.days.map(day => day.productId).filter((id): id is number => typeof id === 'number'))]);
     setPlan(draft.plan); setCampaignTitle(draft.title); setSelectedDay(0); setSavedDraftId(draft.id); setDraftStatus(draft.status); setDayPublishTimes({}); setScheduledDayNumbers([]); setError('');
   };
   useEffect(() => {
@@ -281,6 +347,28 @@ export function CampaignPlannerDialog({ open, onClose, onUseVisualPrompt, storag
           </div>
           <label className="block text-xs font-medium text-gray-300">{t('Audience (optional)')}<input value={audience} onChange={event => { setAudience(event.target.value); setDraftStatus('draft'); }} maxLength={200} className={`${fieldClass} mt-2`} placeholder={t('For example, people newly diagnosed with celiac disease')} /></label>
           <label className="block text-xs font-medium text-gray-300">{t('Brand voice (optional)')}<input value={voice} onChange={event => { setVoice(event.target.value); setDraftStatus('draft'); }} maxLength={200} className={`${fieldClass} mt-2`} placeholder={t('Warm, expert, playful…')} /></label>
+          <section className="space-y-2 rounded-xl border border-violet-400/20 bg-violet-500/[0.06] p-3">
+            <div className="flex items-center justify-between gap-2">
+              <label className="flex min-w-0 items-center gap-2 text-xs font-medium text-gray-200"><input type="checkbox" checked={useProductCatalog} onChange={event => { setUseProductCatalog(event.target.checked); setDraftStatus('draft'); }} className="accent-violet-500" /><Package className="h-4 w-4 shrink-0 text-violet-300" />{t('Use Nova Glutensiz product catalog')}</label>
+              <button type="button" onClick={() => void refreshProductCatalog()} disabled={!useProductCatalog || catalogLoading || isGenerating} className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-white/10 px-2 py-1.5 text-[10px] text-gray-200 hover:bg-white/5 disabled:opacity-50" title={t('Load / refresh product catalog')}>
+                {catalogLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}{t('Load products')}
+              </button>
+            </div>
+            <p className="text-[10px] leading-relaxed text-gray-400">{catalogProducts.length ? `${catalogProducts.length} ${t('products loaded')} · ${t('Catalog updated')} ${new Date(catalogRefreshedAt).toLocaleString(language === 'tr' ? 'tr-TR' : 'en-US')}` : t('The planner can use product names, descriptions, categories, prices and stock as reference facts. Product photos are shown for your review.')}</p>
+            {catalogError && <p role="alert" className="text-[10px] leading-relaxed text-rose-300">{catalogError}</p>}
+            {useProductCatalog && catalogProducts.length > 0 && <>
+              <label className="block text-[10px] text-gray-400">{t('Product category')}<select value={catalogCategory} onChange={event => setCatalogCategory(event.target.value)} className={`${fieldClass} mt-1 !py-2`}><option value="">{t('All categories')}</option>{catalogCategories.map(category => <option key={category} value={category}>{category}</option>)}</select></label>
+              <div className="max-h-36 space-y-1 overflow-y-auto rounded-lg border border-white/[0.07] bg-black/15 p-2">
+                {visibleCatalogProducts.map(product => <label key={product.id} className="flex cursor-pointer items-start gap-2 rounded-md px-1.5 py-1.5 hover:bg-white/[0.04]">
+                  <input type="checkbox" checked={selectedProductIds.includes(product.id)} onChange={event => { setSelectedProductIds(current => event.target.checked ? [...new Set([...current, product.id])] : current.filter(id => id !== product.id)); setDraftStatus('draft'); }} className="mt-0.5 accent-violet-500" />
+                  {product.imageUrl && <img src={product.imageUrl} alt="" loading="lazy" className="h-8 w-8 shrink-0 rounded-md bg-white/5 object-cover" />}
+                  <span className="min-w-0 flex-1"><span className="block truncate text-[10px] font-medium text-gray-200">{product.name}</span><span className="block truncate text-[9px] text-gray-500">{product.categories.join(' · ') || t('Uncategorized')}{product.price != null ? ` · ${new Intl.NumberFormat(language === 'tr' ? 'tr-TR' : 'en-US', { style: 'currency', currency: product.currency || 'TRY' }).format(product.price)}` : ''}</span></span>
+                </label>)}
+                {!visibleCatalogProducts.length && <p className="px-2 py-3 text-center text-[10px] text-gray-500">{t('No products in this category.')}</p>}
+              </div>
+              <p className="text-[9px] leading-relaxed text-gray-500">{selectedProductIds.length ? t('Selected products guide the plan; clear selections to let AI choose from the full catalog.') : t('No product selected: AI chooses relevant products from the full catalog.')}</p>
+            </>}
+          </section>
           <div className="rounded-xl border border-amber-400/15 bg-amber-300/[0.04] p-3 text-xs leading-relaxed text-amber-100/75">{t('Health-topic reminder: the planner avoids diagnosis and treatment promises. Check product and cross-contamination details before publishing.')}</div>
           <button onClick={generate} disabled={!brief.trim() || isGenerating || !!rewriting} className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-violet-500 to-fuchsia-500 px-4 py-3 text-sm font-semibold text-white hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50">{isGenerating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}{isGenerating ? t('Preparing your campaign…') : plan ? t('Create a new plan') : t('Create campaign plan')}</button>
           {error && <p role="alert" className="text-xs leading-relaxed text-rose-300">{error}</p>}
@@ -309,6 +397,8 @@ export function CampaignPlannerDialog({ open, onClose, onUseVisualPrompt, storag
             <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
             <article className="space-y-4 rounded-2xl border border-white/[0.08] bg-[#0b1018] p-4 sm:p-5">
               <div className="grid gap-3 sm:grid-cols-[1fr_180px]"><label className="text-xs font-medium text-gray-400">{t('Theme')}<input value={selected.theme} onChange={event => patchDay({ theme: event.target.value })} className={`${fieldClass} mt-1.5`} /></label><label className="text-xs font-medium text-gray-400">{t('Format')}<select value={selected.format} onChange={event => patchDay({ format: event.target.value as CampaignFormat })} className={`${fieldClass} mt-1.5`}>{FORMATS.map(value => <option value={value} key={value}>{formatLabel(value)}</option>)}</select></label></div>
+              {(campaignProducts.length > 0 || selected.productId) && <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end"><label className="text-xs font-medium text-gray-400">{t('Product focus')}<select value={selected.productId || ''} onChange={event => selectProductForDay(event.target.value)} className={`${fieldClass} mt-1.5`}><option value="">{t('No product assigned')}</option>{campaignProducts.map(product => <option key={product.id} value={product.id}>{product.name}</option>)}</select></label>{selectedCatalogProduct && <a href={selectedCatalogProduct.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center justify-center gap-1 rounded-lg border border-white/10 px-3 py-2.5 text-xs text-sky-200 hover:bg-white/5"><ExternalLink className="h-3.5 w-3.5" />{t('View product')}</a>}</div>}
+              {selectedCatalogProduct && <div className="flex gap-3 rounded-xl border border-white/[0.08] bg-black/15 p-3">{selectedCatalogProduct.imageUrl && <a href={selectedCatalogProduct.url} target="_blank" rel="noopener noreferrer" className="shrink-0"><img src={selectedCatalogProduct.imageUrl} alt={selectedCatalogProduct.name} loading="lazy" className="h-20 w-20 rounded-lg bg-white/5 object-contain" /></a>}<div className="min-w-0"><p className="text-xs font-medium text-white">{selectedCatalogProduct.name}</p><p className="mt-1 text-[10px] text-gray-400">{selectedCatalogProduct.categories.join(' · ')}</p>{selectedCatalogProduct.price != null && <p className="mt-1 text-[10px] text-gray-300">{new Intl.NumberFormat(language === 'tr' ? 'tr-TR' : 'en-US', { style: 'currency', currency: selectedCatalogProduct.currency || 'TRY' }).format(selectedCatalogProduct.price)}{selectedCatalogProduct.inStock ? '' : ` · ${t('Out of stock')}`}</p>}<p className="mt-1 line-clamp-3 text-[10px] leading-relaxed text-gray-400">{selectedCatalogProduct.shortDescription || selectedCatalogProduct.description}</p></div></div>}
               <label className="block text-xs font-medium text-gray-400"><span className="flex items-center justify-between gap-2">{t('Goal')}{rewriteButton('goal')}</span><input value={selected.goal} onChange={event => patchDay({ goal: event.target.value })} className={`${fieldClass} mt-1.5`} /></label>
               <label className="block text-xs font-medium text-gray-400"><span className="flex items-center justify-between gap-2">{t('Content structure')}{rewriteButton('structure')}</span><textarea value={selected.structure} onChange={event => patchDay({ structure: event.target.value })} rows={4} className={`${fieldClass} mt-1.5 resize-y leading-relaxed`} /></label>
               <label className="block text-xs font-medium text-gray-400"><span className="flex items-center justify-between gap-2">{t('Headline')}{rewriteButton('headline')}</span><input value={selected.headline} onChange={event => patchDay({ headline: event.target.value })} className={`${fieldClass} mt-1.5`} /></label>

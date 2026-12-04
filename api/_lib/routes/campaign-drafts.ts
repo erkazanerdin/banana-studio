@@ -4,10 +4,22 @@ import { applyCors, createServiceRoleClient, requireUser } from '../auth.js';
 const validPlan = (plan: any, dayCount: number) => !!plan && typeof plan === 'object' && !Array.isArray(plan)
   && typeof plan.title === 'string' && plan.title.length <= 180
   && typeof plan.audience === 'string' && plan.audience.length <= 240
+  && (plan.productSources === undefined || Array.isArray(plan.productSources) && plan.productSources.length <= dayCount && plan.productSources.every((product: any) =>
+    product && Number.isSafeInteger(product.id) && product.id > 0
+    && typeof product.name === 'string' && product.name.length <= 180
+    && typeof product.url === 'string' && /^https:\/\/(?:[a-z0-9-]+\.)*novaglutensiz\.com\//i.test(product.url)
+    && typeof product.description === 'string' && product.description.length <= 1_200
+    && typeof product.shortDescription === 'string' && product.shortDescription.length <= 360
+    && Array.isArray(product.categories) && product.categories.length <= 8 && product.categories.every((category: unknown) => typeof category === 'string' && category.length <= 80)
+    && (product.price === null || typeof product.price === 'number' && Number.isFinite(product.price) && product.price >= 0)
+    && typeof product.currency === 'string' && product.currency.length <= 3
+    && typeof product.imageUrl === 'string' && product.imageUrl.length <= 500
+    && typeof product.inStock === 'boolean'))
   && Array.isArray(plan.days) && plan.days.length === dayCount && plan.days.every((day: any, index: number) =>
     day && typeof day === 'object' && day.day === index + 1
     && ['text', 'image', 'carousel', 'story', 'reel'].includes(day.format)
     && ['theme', 'goal', 'structure', 'headline', 'caption', 'visualPrompt'].every(key => typeof day[key] === 'string' && day[key].length <= 3000)
+    && (day.productId === undefined || Number.isSafeInteger(day.productId) && plan.productSources?.some((product: any) => product.id === day.productId))
     && Array.isArray(day.hashtags) && day.hashtags.length <= 8 && day.hashtags.every((tag: unknown) => typeof tag === 'string' && tag.length <= 80));
 
 const shapeDraft = (row: any) => ({
