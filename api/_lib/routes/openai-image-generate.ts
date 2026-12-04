@@ -27,6 +27,7 @@ const hermesImageErrorMessage = (status?: number, code?: string): string => {
   if (code === 'hermes_no_image_result') return 'Hermes finished without returning an image. Check that this model supports the Responses API image_generation tool.';
   if (code === 'hermes_transfer_failed') return 'Hermes created an image but did not confirm that it reached Banana Studio. The image tool’s transfer output needs attention.';
   if (code === 'hermes_transfer_missing') return 'Hermes reported an image transfer, but Banana Studio could not find that file in storage.';
+  if (code === 'hermes_transfer_storage_unavailable') return 'Hermes transferred the image, but Banana Studio could not verify storage access after repeated checks. The generated file was kept for recovery if it reached storage.';
   if (code === 'hermes_unsupported_image_format') return 'Hermes response could not be decoded as a complete raster image. The app normalizes supported image formats automatically; check the Hermes model response and server logs.';
   if (code === 'gateway_http_400' || code === 'gateway_http_404' || code === 'gateway_http_422') return `Hermes rejected the image request (HTTP ${status || code.slice(-3)}). Check the configured model and image_generation tool support.`;
   if (status && status >= 500) return `Hermes image service failed (HTTP ${status}). Check Hermes server logs and provider usage before retrying.`;
@@ -130,6 +131,7 @@ export async function executeOpenAIImage(req:VercelRequest,res:VercelResponse,co
   let providerErrorCode: string | undefined;
   let outcome: 'completed' | 'failed' | 'rejected' = 'rejected';
   let storedPath: string | undefined;
+  let hermesTransferPathToClean: string | null = null;
   // Keep references/settings and the result durable even if the browser closes.
   // An INSERT also makes duplicate submissions with the same ID fail before
   // OpenAI is charged; no upsert may take over another user's generation.
@@ -180,6 +182,7 @@ export async function executeOpenAIImage(req:VercelRequest,res:VercelResponse,co
     const response = resizeOnly
       ? await createStoryResize(db, generationReferences[0].data)
       : await requestImage(provider, body.model, input, db, key, guard.id);
+    hermesTransferPathToClean = provider === 'hermes' ? response.headers.get('x-hermes-transfer-path') : null;
     if (resizeOnly) metadata.imageOperation = 'story_resize';
     providerStatus = response.status;
     const data = await response.json().catch(() => null);
@@ -241,6 +244,12 @@ export async function executeOpenAIImage(req:VercelRequest,res:VercelResponse,co
       throw new SavedImageError(`${PROVIDER_LABELS[provider]} generated the image, but saving it failed. Usage has been recorded; retrying generation may incur another charge.`);
     }
     storedPath = storagePath;
+    // The gallery file is now durably present. Only now remove the temporary
+    // Hermes transfer object; leave it behind on every earlier failure so the
+    // Recover action can restore the billed image without regenerating it.
+    if (hermesTransferPathToClean && new RegExp(`^${user.id}/hermes-transfer/${body.id}\\.(?:png|jpg|webp|avif|gif|tif|bmp)$`).test(hermesTransferPathToClean)) {
+      await db.storage.from('media').remove([hermesTransferPathToClean]).catch(() => {});
+    }
     const url = await signedMediaUrl(db.storage.from('media'), storagePath);
     metadata.generationCompletedAt = Date.now();
     metadata.generationTime = Math.max(1, Math.round((Date.now() - startedAt) / 1000));

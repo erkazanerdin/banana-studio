@@ -279,7 +279,7 @@ export async function requestImage(provider: AIProvider, model: string, input: R
     if (data?.error) return Response.json({ error: {
       message: 'Hermes image generation failed.',
       type: data.error.type === 'gateway_stream_error' ? 'gateway_stream_error' : 'gateway_error',
-      ...(typeof data.error.code === 'string' && ['AbortError', 'TimeoutError', 'TypeError', 'StreamReadError', 'UpstreamError', 'gateway_auth_failed', 'rate_limit_exceeded', 'insufficient_quota', 'hermes_no_image_result', 'hermes_unsupported_image_format', 'hermes_transfer_failed', 'hermes_transfer_missing', 'gateway_http_400', 'gateway_http_401', 'gateway_http_403', 'gateway_http_404', 'gateway_http_408', 'gateway_http_413', 'gateway_http_422', 'gateway_http_429', 'gateway_http_500', 'gateway_http_502', 'gateway_http_503', 'gateway_http_504'].includes(data.error.code) ? { code: data.error.code } : {}),
+      ...(typeof data.error.code === 'string' && ['AbortError', 'TimeoutError', 'TypeError', 'StreamReadError', 'UpstreamError', 'gateway_auth_failed', 'rate_limit_exceeded', 'insufficient_quota', 'hermes_no_image_result', 'hermes_unsupported_image_format', 'hermes_transfer_failed', 'hermes_transfer_missing', 'hermes_transfer_storage_unavailable', 'gateway_http_400', 'gateway_http_401', 'gateway_http_403', 'gateway_http_404', 'gateway_http_408', 'gateway_http_413', 'gateway_http_422', 'gateway_http_429', 'gateway_http_500', 'gateway_http_502', 'gateway_http_503', 'gateway_http_504'].includes(data.error.code) ? { code: data.error.code } : {}),
     } }, { status: 502 });
     const image = Array.isArray(data?.output) ? data.output.find((item: any) => item?.type === 'image_generation_call') : null;
     const candidate: HermesImageCandidate | null = image?.candidate || findHermesImageCandidate(image?.result);
@@ -288,6 +288,7 @@ export async function requestImage(provider: AIProvider, model: string, input: R
       return Response.json({ error: { message: 'Hermes completed without returning an image.', type: 'gateway_error', code: 'hermes_no_image_result' } }, { status: 502 });
     }
     let imageBytes: Buffer;
+    let hermesTempPath: string | undefined;
     if (candidate.kind === 'path') {
       const extension = candidate.value.toLowerCase().match(/\.(png|jpe?g|webp|avif|gif|tiff?|bmp)$/)?.[1];
       if (!extension) return Response.json({ error: { message: 'Hermes returned an unsupported image file.', type: 'gateway_error', code: 'hermes_unsupported_image_format' } }, { status: 502 });
@@ -299,26 +300,37 @@ export async function requestImage(provider: AIProvider, model: string, input: R
       }
       let file: Blob | null = null;
       let error: any = null;
-      // Supabase Storage can briefly lag behind a successful upload, especially
-      // when the image was transferred from a separate Hermes worker.
-      for (let attempt = 0; attempt < 8; attempt++) {
+      // Storage metadata can lag behind a successful write. Keep checking with
+      // bounded backoff so a delayed object is not mistaken for a failed transfer.
+      const verifyDelays = [250, 500, 1_000, 1_500, 2_000, 3_000, 4_000, 5_000, 5_000, 5_000];
+      for (let attempt = 0; attempt <= verifyDelays.length; attempt++) {
         const result = await db.storage.from('media').download(transfer.path);
         file = result.data;
         error = result.error;
         if (file && !error) break;
-        if (attempt < 7) await new Promise(resolve => setTimeout(resolve, 500 * (attempt + 1)));
+        if (attempt < verifyDelays.length) await new Promise(resolve => setTimeout(resolve, verifyDelays[attempt]));
       }
       if (error || !file) {
+        const status = Number(error?.statusCode || error?.status);
+        const missing = status === 404 || /not.?found|object does not exist/i.test(String(error?.message || ''));
         console.warn('Hermes image transfer file was not found in storage', {
           auditId,
           storageCode: error?.statusCode || error?.name || 'missing_file',
-          storageErrorKind: /not found|object not found/i.test(String(error?.message || '')) ? 'object_missing' : error ? 'storage_read_failed' : 'object_missing',
+          storageErrorKind: missing ? 'object_missing' : error ? 'storage_read_failed' : 'object_missing',
         });
-        return Response.json({ error: { message: 'Banana Studio could not find Hermes’ transferred image in storage.', type: 'gateway_error', code: 'hermes_transfer_missing' } }, { status: 502 });
+        return Response.json({ error: {
+          message: missing
+            ? 'Hermes uploaded the image request, but the file did not appear in storage after repeated checks.'
+            : 'Hermes uploaded the image request, but storage could not be checked after repeated attempts.',
+          type: 'gateway_error', code: missing ? 'hermes_transfer_missing' : 'hermes_transfer_storage_unavailable',
+        } }, { status: 502 });
       }
       const bytes = Buffer.from(await file.arrayBuffer());
-      await db.storage.from('media').remove([transfer.path]).catch(() => {});
       imageBytes = bytes;
+      // Leave the temporary object in place until the normal gallery object is
+      // confirmed. If normalization or the final save fails, the Recover action
+      // can still restore this already-generated file without another charge.
+      hermesTempPath = transfer.path;
     } else if (candidate.kind === 'url') {
       let imageUrl: URL;
       try { imageUrl = new URL(candidate.value); } catch { return Response.json({ error: { message: 'Hermes returned an invalid image URL.', type: 'gateway_error', code: 'hermes_unsupported_image_format' } }, { status: 502 }); }
@@ -371,7 +383,7 @@ export async function requestImage(provider: AIProvider, model: string, input: R
       return Response.json({ error: { message: 'Hermes returned an image that could not be decoded. The gateway response was normalized as PNG; verify that the model returned a complete raster image.', type: 'gateway_error', code: 'hermes_unsupported_image_format' } }, { status: 502 });
     }
     return Response.json({ data: [{ b64_json: imageBytes.toString('base64'), media_type: 'image/png' }], usage: data?.usage ?? null,
-      output_format: 'png' }, { headers: { 'x-request-id': response.headers.get('x-request-id') || '' } });
+      output_format: 'png' }, { headers: { 'x-request-id': response.headers.get('x-request-id') || '', ...(hermesTempPath ? { 'x-hermes-transfer-path': hermesTempPath } : {}) } });
   }
   if (provider === 'codex' && model === 'gpt-image-2.5-sunburst') return requestCodexImage(input, url => providerImageData(db, url), signal);
   if (provider === 'openai') return fetch(`https://api.openai.com/v1/images/${input.images?.length ? 'edits' : 'generations'}`, {
