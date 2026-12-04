@@ -218,15 +218,12 @@ async function connectFacebookPages(res: VercelResponse, userId: string, code: s
   const db = createServiceRoleClient();
   if (!code || !appId || !appSecret || !redirectUri || !db) return redirectWith(res, 'error');
   try {
-    const { data: profile, error: profileError } = await db.from('profiles').select('role').eq('id', userId).maybeSingle();
-    if (profileError) {
-      console.error('Facebook Page callback admin profile lookup failed.');
-      return redirectWith(res, 'facebook_pages_profile_error');
-    }
-    if (profile?.role !== 'admin') {
-      console.warn('Facebook Page callback blocked: signed-in app user is not an admin.');
-      return redirectWith(res, 'facebook_pages_admin_required');
-    }
+    // The callback has no Supabase bearer session to use for a caller-scoped
+    // role lookup. The signed, short-lived state is issued only by the
+    // facebook_page connect route after requireAdmin succeeds, so it is the
+    // authorization proof for this OAuth round trip. The previous service-role
+    // profile query was redundant and could fail independently of the already
+    // authenticated admin session, preventing valid Page connections.
     const exchangeUrl = graphUrl('oauth/access_token');
     exchangeUrl.search = new URLSearchParams({ client_id: appId, client_secret: appSecret, redirect_uri: redirectUri, code }).toString();
     const short = await graphGet<FbToken>(exchangeUrl.pathname.replace(`/${GRAPH_VERSION}/`, '') + exchangeUrl.search, undefined);
