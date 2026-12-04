@@ -50,16 +50,18 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const legacyAppSecret = process.env.META_INSTAGRAM_APP_SECRET?.trim();
   const legacyRedirectUri = process.env.META_INSTAGRAM_REDIRECT_URI?.trim();
   const unifiedLoginConfigId = process.env.META_INSTAGRAM_LOGIN_CONFIG_ID?.trim();
+  const facebookPageLoginConfigId = process.env.META_FACEBOOK_PAGE_LOGIN_CONFIG_ID?.trim();
   const unifiedLoginAvailable = Boolean(legacyAppId && legacyAppSecret && legacyRedirectUri && unifiedLoginConfigId);
   const instagramLoginAvailable = Boolean(instagramAppId && instagramAppSecret && instagramRedirectUri);
   const facebookLoginConfigured = Boolean(legacyAppId && legacyAppSecret && legacyRedirectUri);
+  const facebookPageLoginConfigured = Boolean(facebookLoginConfigured && facebookPageLoginConfigId);
   if (requestedProvider === 'options') {
     const { data: profile, error } = await createUserScopedClient(req).from('profiles').select('role').eq('id', user.id).maybeSingle();
     if (error) return res.status(503).json({ error: 'Instagram connection options could not be loaded.' });
     return res.status(200).json({ providers: {
       instagram_login: instagramLoginAvailable,
       facebook_login: profile?.role === 'admin' && facebookLoginConfigured,
-      facebook_page: profile?.role === 'admin' && facebookLoginConfigured,
+      facebook_page: profile?.role === 'admin' && facebookPageLoginConfigured,
     } });
   }
   if (requestedProvider && !['instagram_login', 'facebook_login', 'facebook_page'].includes(requestedProvider)) {
@@ -69,14 +71,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     || (!requestedProvider && instagramLoginAvailable);
   if (requestedProvider === 'facebook_page') {
     if (!await requireAdmin(req, res)) return;
-    if (!facebookLoginConfigured || !legacyAppId || !legacyRedirectUri) return res.status(503).json({ error: 'Facebook Page connection is not configured on the server.' });
-    const version = process.env.META_GRAPH_API_VERSION?.trim() || 'v27.0';
-    const url = new URL(`https://www.facebook.com/${version}/dialog/oauth`);
+    if (!facebookPageLoginConfigured || !legacyAppId || !legacyRedirectUri || !facebookPageLoginConfigId) return res.status(503).json({ error: 'Facebook Page connection is not configured on the server. Add META_FACEBOOK_PAGE_LOGIN_CONFIG_ID.' });
+    const url = new URL('https://www.facebook.com/dialog/oauth');
     url.searchParams.set('client_id', legacyAppId);
+    url.searchParams.set('config_id', facebookPageLoginConfigId);
     url.searchParams.set('redirect_uri', legacyRedirectUri);
     url.searchParams.set('response_type', 'code');
-    url.searchParams.set('scope', 'pages_show_list,pages_read_engagement,pages_manage_posts');
-    url.searchParams.set('auth_type', 'rerequest');
+    url.searchParams.set('override_default_response_type', 'true');
+    url.searchParams.set('display', 'popup');
     url.searchParams.set('state', createMetaState(user.id, 'facebook_page'));
     return res.status(200).json({ url: url.toString() });
   }
