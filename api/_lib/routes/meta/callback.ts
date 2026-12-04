@@ -36,6 +36,18 @@ type FacebookPage = {
   instagram_business_account?: InstagramRef;
   connected_instagram_account?: InstagramRef;
 };
+
+// Meta can report publishing access as MANAGE for a business-owned Page, and
+// PROFILE_PLUS_* tasks for Pages using the New Pages Experience. Accept those
+// equivalent publishing roles as well as the classic CREATE_CONTENT task.
+const canPublishToFacebookPage = (tasks: string[] | undefined) =>
+  Array.isArray(tasks) && tasks.some(task => [
+    'CREATE_CONTENT',
+    'MANAGE',
+    'PROFILE_PLUS_CREATE_CONTENT',
+    'PROFILE_PLUS_FULL_CONTROL',
+    'PROFILE_PLUS_MANAGE',
+  ].includes(task));
 type Permission = { permission?: string; status?: string };
 type PermissionResponse = { data?: Permission[] };
 
@@ -218,7 +230,7 @@ async function connectFacebookPages(res: VercelResponse, userId: string, code: s
       throw new Error('Facebook Page publishing permissions were not granted.');
     }
     const pageResponse = await graphGet<{ data?: FacebookPage[] }>('me/accounts?fields=id,name,access_token,tasks&limit=100', long.access_token);
-    const pages = (Array.isArray(pageResponse.data) ? pageResponse.data : []).filter(page => page.id && page.access_token && page.tasks?.includes('CREATE_CONTENT'));
+    const pages = (Array.isArray(pageResponse.data) ? pageResponse.data : []).filter(page => page.id && page.access_token && canPublishToFacebookPage(page.tasks));
     if (!pages.length) return redirectWith(res, 'no_facebook_pages');
     const expiresIn = Number.isFinite(Number(long.expires_in)) && Number(long.expires_in) > 0 ? Number(long.expires_in) : 60 * 24 * 60 * 60;
     const expiresAt = new Date(Date.now() + expiresIn * 1000).toISOString();
