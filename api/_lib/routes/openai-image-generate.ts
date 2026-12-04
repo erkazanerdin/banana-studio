@@ -8,7 +8,7 @@ import { getPersonId, cleanPersonName } from '../../../src/lib/references/person
 import { normalizePromptPreparation } from '../../../src/lib/prompts/promptPreparation.js';
 import { normalizeYouTubeSource } from '../../../src/lib/youtube/youtubeSource.js';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { applyCors, createUserScopedClient, requireUser, type AuthenticatedUser } from '../auth.js';
+import { applyCors, createServiceRoleClient, createUserScopedClient, requireUser, type AuthenticatedUser } from '../auth.js';
 import { calculateOpenAIImageCost, getOpenAIImageOptions, getOpenAIImageSize, SUNBURST_MODEL, validateOpenAIImageOptions, validateOpenAIImageSize } from '../../../src/lib/images/openaiImage.js';
 import { prepareSunburstGeneration, getSunburstEditIntent } from '../../../src/lib/images/imagePrompting.js';
 import { getImageFormatGuidance } from '../../../src/lib/images/imageFormat.js';
@@ -248,7 +248,7 @@ export async function executeOpenAIImage(req:VercelRequest,res:VercelResponse,co
     // Hermes transfer object; leave it behind on every earlier failure so the
     // Recover action can restore the billed image without regenerating it.
     if (hermesTransferPathToClean && new RegExp(`^${user.id}/hermes-transfer/${body.id}\\.(?:png|jpg|webp|avif|gif|tif|bmp)$`).test(hermesTransferPathToClean)) {
-      await db.storage.from('media').remove([hermesTransferPathToClean]).catch(() => {});
+      await createServiceRoleClient()?.storage.from('media').remove([hermesTransferPathToClean]).catch(() => {});
     }
     const url = await signedMediaUrl(db.storage.from('media'), storagePath);
     metadata.generationCompletedAt = Date.now();

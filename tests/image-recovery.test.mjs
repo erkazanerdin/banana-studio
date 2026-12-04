@@ -6,18 +6,25 @@ import { fileURLToPath } from 'node:url';
 // The row comes from a fake user-scoped client; an intact stored PNG exists at the pipeline path.
 const stubs = {
   'auth.js': `export const applyCors=()=>{};export const requireUser=async()=>({id:'u1'});
-    export const createUserScopedClient=()=>({from:()=>{const q={select:()=>q,eq:()=>q,maybeSingle:async()=>({data:globalThis.__row,error:null}),update:()=>q,then:(ok,fail)=>Promise.resolve({error:null}).then(ok,fail)};return q;},storage:{from:()=>({})}});`,
-  'imageStorage.js': `export const readStoredImage=async(_storage,path)=>path.endsWith('.png')?{size:'1024x1024',bytes:2048}:null;export const signedMediaUrl=async(_storage,path)=>'https://media.example/'+path;`,
+    const blob=()=>({download:async(path)=>({data:new Blob([new Uint8Array([1,2,3])]),error:null}),
+      upload:async(path)=>{globalThis.__saved.add(path);return{error:null}},remove:async(paths)=>{globalThis.__removed.push(...paths);return{error:null}}});
+    export const createUserScopedClient=()=>({from:()=>{const q={select:()=>q,eq:()=>q,maybeSingle:async()=>({data:globalThis.__row,error:null}),update:()=>q,then:(ok,fail)=>Promise.resolve({error:null}).then(ok,fail)};return q;},storage:{from:()=>({scope:'user',...blob()})}});
+    export const createServiceRoleClient=()=>({storage:{from:()=>({scope:'service',...blob()})}});`,
+  'imageStorage.js': `export const readStoredImage=async(storage,path)=>{
+    if(path.includes('/hermes-transfer/')) return storage.scope==='service'&&globalThis.__transferPaths.has(path)?{size:'1024x1024',bytes:2048}:null;
+    return path.endsWith('.png')&&(globalThis.__saved.has(path)||globalThis.__existing===path)?{size:'1024x1024',bytes:2048}:null;
+  };export const signedMediaUrl=async(_storage,path)=>'https://media.example/'+path;`,
 };
-const compiled = await build({entryPoints:['api/openai-image-recover.ts'],absWorkingDir:fileURLToPath(new URL('..',import.meta.url)),bundle:true,write:false,format:'esm',platform:'node',
+const compiled = await build({entryPoints:['api/_lib/routes/openai-image-recover.ts'],absWorkingDir:fileURLToPath(new URL('..',import.meta.url)),bundle:true,write:false,format:'esm',platform:'node',
   plugins:[{name:'stubs',setup(b){
-    b.onResolve({filter:/_lib\/(auth|imageStorage)\.js$/},args=>({path:args.path.split('/').pop(),namespace:'stub'}));
+    b.onResolve({filter:/(?:_lib\/)?(?:auth|imageStorage)\.js$/},args=>({path:args.path.split('/').pop(),namespace:'stub'}));
     b.onLoad({filter:/.*/,namespace:'stub'},args=>({contents:stubs[args.path],loader:'js'}));
     b.onResolve({filter:/^[^./]/},args=>({path:import.meta.resolve(args.path),external:true}));
   }}]});
 const { default: recover } = await import('data:text/javascript;base64,'+Buffer.from(compiled.outputFiles[0].text).toString('base64'));
 const recoverRow = async image_model => {
   globalThis.__row = { id: 'gen1', image_model, status: 'failed', metadata: { openaiImageOptions: { outputFormat: 'png' } } };
+  globalThis.__saved = new Set(); globalThis.__removed = []; globalThis.__transferPaths = new Set(); globalThis.__existing = 'openai/u1/gen1.png';
   let status = 0, body; const res = { setHeader() {}, status(value) { status = value; return this; }, json(value) { body = value; return this; }, end() { return this; } };
   await recover({ method: 'POST', headers: {}, body: { id: 'gen1' } }, res);
   return { status, body };
@@ -31,4 +38,17 @@ test('every model saved by the durable image pipeline can recover its stored fil
     assert.equal(result.body.storagePath, 'openai/u1/gen1.png', model);
   }
   assert.equal((await recoverRow('gemini-3.1-flash-image-preview')).status, 404);
+});
+
+test('Hermes transfer recovery uses privileged storage for unowned temporary objects, then copies into the user gallery', async () => {
+  globalThis.__row = { id: 'gen1', image_model: 'gpt-image-2.5-sunburst', status: 'failed', metadata: { openaiImageOptions: { outputFormat: 'png' } } };
+  globalThis.__saved = new Set(); globalThis.__removed = []; globalThis.__transferPaths = new Set(); globalThis.__existing = undefined;
+  globalThis.__transferPaths.add('u1/hermes-transfer/gen1.png');
+  let status = 0, body;
+  const res = { setHeader() {}, status(value) { status = value; return this; }, json(value) { body = value; return this; }, end() { return this; } };
+  await recover({ method: 'POST', headers: {}, body: { id: 'gen1' } }, res);
+  assert.equal(status, 200);
+  assert.equal(body.storagePath, 'openai/u1/gen1.png');
+  assert.deepEqual(globalThis.__removed, ['u1/hermes-transfer/gen1.png']);
+  assert.equal(globalThis.__saved.has('openai/u1/gen1.png'), true);
 });

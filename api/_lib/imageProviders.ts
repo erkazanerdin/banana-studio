@@ -5,6 +5,7 @@ import { requestCodexImage } from './codexImage.js';
 import { readHermesProviderSettings } from './hermesSettings.js';
 import { hermesTransferPath, type HermesImageExtension } from './hermesImageTransfer.js';
 import { findHermesImageCandidate, normalizeHermesRaster, parseHermesImageData, type HermesImageCandidate } from './hermesImage.js';
+import { createServiceRoleClient } from './auth.js';
 
 const MAX_HERMES_TOOL_OUTPUT_CHARS = 16 * 1024;
 
@@ -300,11 +301,17 @@ export async function requestImage(provider: AIProvider, model: string, input: R
       }
       let file: Blob | null = null;
       let error: any = null;
+      // Signed upload objects can have no end-user owner_id. Verify the
+      // server-owned, user-scoped transfer path with service role so Storage
+      // RLS does not mistake a successful Hermes upload for a missing object.
+      const transferDb = createServiceRoleClient();
+      if (!transferDb) return Response.json({ error: { message: 'Hermes uploaded an image, but secure storage verification is unavailable.', code: 'hermes_transfer_storage_unavailable' } }, { status: 503 });
+      const transferStorage = transferDb.storage.from('media');
       // Storage metadata can lag behind a successful write. Keep checking with
       // bounded backoff so a delayed object is not mistaken for a failed transfer.
       const verifyDelays = [250, 500, 1_000, 1_500, 2_000, 3_000, 4_000, 5_000, 5_000, 5_000];
       for (let attempt = 0; attempt <= verifyDelays.length; attempt++) {
-        const result = await db.storage.from('media').download(transfer.path);
+        const result = await transferStorage.download(transfer.path);
         file = result.data;
         error = result.error;
         if (file && !error) break;

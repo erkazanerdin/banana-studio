@@ -1,5 +1,5 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { applyCors, createUserScopedClient, requireUser } from '../auth.js';
+import { applyCors, createServiceRoleClient, createUserScopedClient, requireUser } from '../auth.js';
 import { readStoredImage, signedMediaUrl } from '../imageStorage.js';
 import { RECOVERABLE_IMAGE_MODELS } from '../../../src/lib/images/openaiImage.js';
 
@@ -30,6 +30,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const format = row.metadata?.openaiImageOptions?.outputFormat;
   const preferred = format === 'jpeg' ? 'jpg' : format === 'webp' ? 'webp' : 'png';
   const storage = db.storage.from('media');
+  let hermesTransferStorage: any = null;
   for (const extension of new Set([preferred, 'png', 'jpg', 'webp'])) {
     // Never trust a client or stored URL/path to choose another user's object.
     const path = `openai/${user.id}/${body.id}.${extension}`;
@@ -38,21 +39,24 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     catch { return res.status(503).json({ error: 'Storage could not be checked. Try recovery again shortly.' }); }
     if (!file) {
       // Hermes uploads its result to a short lived, user-scoped transfer path
-      // before the worker copies it into the normal gallery namespace. A
-      // worker may fail after that upload (for example when stdout is wrapped
-      // by a gateway), so recover the already-paid image without regenerating.
+      // before the worker copies it into the normal gallery namespace. Signed
+      // upload objects may not have an end-user owner_id, so this one temporary
+      // path is checked by service role after the generation row above proves
+      // the caller owns the generation. The provider is never called again.
+      if (!hermesTransferStorage) hermesTransferStorage = createServiceRoleClient()?.storage.from('media');
+      if (!hermesTransferStorage) return res.status(503).json({ error: 'Secure storage access is unavailable. Try recovery again shortly.' });
       let transferPath = `${user.id}/hermes-transfer/${body.id}.${extension}`;
       let transferred;
-      try { transferred = await readStoredImage(storage, transferPath, undefined, true); }
+      try { transferred = await readStoredImage(hermesTransferStorage, transferPath, undefined, true); }
       catch { return res.status(503).json({ error: 'Storage could not be checked. Try recovery again shortly.' }); }
       if (!transferred) {
         transferPath = `hermes-transfer/${user.id}/${body.id}.${extension}`;
-        try { transferred = await readStoredImage(storage, transferPath, undefined, true); }
+        try { transferred = await readStoredImage(hermesTransferStorage, transferPath, undefined, true); }
         catch { return res.status(503).json({ error: 'Storage could not be checked. Try recovery again shortly.' }); }
       }
       if (transferred) {
         let blob;
-        try { blob = await storage.download(transferPath); }
+        try { blob = await hermesTransferStorage.download(transferPath); }
         catch { return res.status(503).json({ error: 'The saved Hermes image could not be copied into the gallery.' }); }
         if (blob.error || !blob.data) return res.status(503).json({ error: 'The saved Hermes image could not be copied into the gallery.' });
         const contentType = extension === 'jpg' ? 'image/jpeg' : extension === 'webp' ? 'image/webp' : 'image/png';
@@ -60,7 +64,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         try { saved = await storage.upload(path, Buffer.from(await blob.data.arrayBuffer()), { contentType, upsert: true }); }
         catch { return res.status(503).json({ error: 'The saved Hermes image could not be copied into the gallery.' }); }
         if (saved.error) return res.status(503).json({ error: 'The saved Hermes image could not be copied into the gallery.' });
-        await storage.remove([transferPath]).catch(() => {});
+        await hermesTransferStorage.remove([transferPath]).catch(() => {});
         try { file = await readStoredImage(storage, path, undefined, true); }
         catch { return res.status(503).json({ error: 'The copied Hermes image could not be verified.' }); }
       }
