@@ -236,7 +236,10 @@ export async function requestImage(provider: AIProvider, model: string, input: R
     // Hermes exposes GPT-5.6 Luna through the Responses API image_generation
     // tool. Its gateway does not implement the standalone /images/generations
     // endpoint, even though the model supports image generation in Responses.
-    const format = ['png', 'jpeg', 'webp'].includes(String(input.output_format)) ? input.output_format : 'png';
+    // Hermes outputs are always normalized to PNG before entering the gallery.
+    // Ask for the same canonical format so the gateway never picks an output
+    // encoding the gallery pipeline does not expect.
+    const format = 'png';
     const referenceImages: Array<{ image_url: string }> = Array.isArray(input.images) ? input.images : [];
     const referenceNote = referenceImages.length
       ? `\n\nReference handling: use the first attached image as the image_url argument to image_generate${referenceImages.length > 1 ? ' and all remaining attached images as reference_image_urls' : ''}. Preserve the referenced product package, logo, label, colors and proportions. Do not invent health or medical claims.`
