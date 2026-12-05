@@ -116,6 +116,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
     }
     const supabaseUrl = getCloudWorkspaceConfig().supabaseUrl;
+    const inferredStoragePaths = (id: string, mediaType: 'image' | 'video') => {
+      const extensions = mediaType === 'video' ? ['mp4', 'mov'] : ['png', 'webp', 'jpg', 'jpeg'];
+      return extensions.flatMap(extension => [`${link.user_id}/${id}.${extension}`, `openai/${link.user_id}/${id}.${extension}`]);
+    };
     const galleryItems = (mediaRows || []).flatMap((row: any) => {
       if (row.status !== 'completed') return [];
       const owner = link.user_id;
@@ -123,9 +127,21 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const fullPath = row.storage_path || metadata.imageStoragePath || metadata.videoStoragePath || metadata.storagePath || extractStoragePathFromUrl(row.url, supabaseUrl) || `${owner}/${row.id}.${row.type === 'video' ? 'mp4' : 'png'}`;
       const thumbPath = row.thumbnail_path || extractStoragePathFromUrl(row.thumbnail_url, supabaseUrl);
       const valid = (path: unknown): path is string => typeof path === 'string' && (path.startsWith(`${owner}/`) || path.startsWith(`openai/${owner}/`)) && !path.includes('..');
-      const paths = [...new Set([row.type !== 'video' && valid(thumbPath) ? thumbPath : null, valid(fullPath) ? fullPath : null].filter((path): path is string => !!path))];
+      const mediaType = row.type === 'video' ? 'video' as const : 'image' as const;
+      const paths = [...new Set([row.type !== 'video' && valid(thumbPath) ? thumbPath : null, valid(fullPath) ? fullPath : null, ...inferredStoragePaths(row.id, mediaType)].filter((path): path is string => !!path))];
       return paths.length ? [{ id: row.id, paths, mediaType: row.type === 'video' ? 'video' as const : 'image' as const, aspectRatio: row.aspect_ratio || undefined }] : [];
     });
+    // Some gallery items are recoverable from Storage even when their
+    // generations row is missing or was saved before path metadata existed.
+    // The app's canonical upload path is derived from the generation id.
+    const knownMedia = new Set(galleryItems.map(item => item.id));
+    for (const item of planDays) {
+      const id = item?.previewMediaId;
+      if (typeof id !== 'string' || knownMedia.has(id)) continue;
+      const mediaType = item.format === 'reel' ? 'video' as const : 'image' as const;
+      galleryItems.push({ id, paths: inferredStoragePaths(id, mediaType), mediaType, aspectRatio: undefined });
+      knownMedia.add(id);
+    }
     // Signed media URLs must remain usable for the lifetime of the share link.
     // A 10 minute cap made images disappear from otherwise valid review links.
     const ttl = Math.floor((Date.parse(link.expires_at) - Date.now()) / 1000);
