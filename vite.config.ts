@@ -15,7 +15,7 @@ export default defineConfig(({ mode }) => {
   },
   plugins: [react(), clientSecretGuard(env), { name: 'bundled-license-inventory', generateBundle(_options, bundle) { const modules = Object.values(bundle).flatMap(output => output.type === 'chunk' ? Object.entries(output.modules).filter(([, info]) => info.renderedLength > 0).map(([file]) => file) : []); fs.mkdirSync('.build', { recursive: true }); fs.writeFileSync('.build/web-modules.json', JSON.stringify([...new Set(modules)])); } }],
   build: {
-    rollupOptions: { input: { app: path.resolve(__dirname, 'index.html'), share: path.resolve(__dirname, 'share.html') } },
+    rollupOptions: { input: { app: path.resolve(__dirname, 'index.html'), share: path.resolve(__dirname, 'share.html'), campaignReview: path.resolve(__dirname, 'campaign-review.html') } },
   },
   resolve: {
     alias: {

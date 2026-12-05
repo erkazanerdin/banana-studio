@@ -1,6 +1,8 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import anthropicTextGenerate from './_lib/routes/anthropic-text-generate.js';
 import campaignDrafts from './_lib/routes/campaign-drafts.js';
+import campaignReviewShare from './_lib/routes/campaign-review-share.js';
+import campaignReview from './_lib/routes/campaign-review.js';
 import evolinkGenerate from './_lib/routes/evolink-generate.js';
 import evolinkStatus from './_lib/routes/evolink-status.js';
 import falDebug from './_lib/routes/fal-debug.js';
@@ -43,6 +45,8 @@ type Handler = (req: VercelRequest, res: VercelResponse) => unknown;
 
 const handlers: Record<string, Handler> = {
   'campaign-drafts': campaignDrafts,
+  'campaign-review-share': campaignReviewShare,
+  'campaign-review': campaignReview,
   'anthropic-text-generate': anthropicTextGenerate,
   'evolink-generate': evolinkGenerate,
   'evolink-status': evolinkStatus,
