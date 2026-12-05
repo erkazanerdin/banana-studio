@@ -12,8 +12,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'POST') { res.setHeader('Allow', 'POST'); return res.status(405).json({ error: 'Method not allowed' }); }
   const { token, action, reviewerName, comment, day } = req.body || {};
   if (typeof token !== 'string' || !tokenPattern.test(token) || !['load', 'respond'].includes(action)) return res.status(404).json({ error: 'This campaign review link is unavailable or expired.' });
+  let phase = 'service';
   const db = createServiceRoleClient(); if (!db) return res.status(503).json({ error: 'Campaign review is temporarily unavailable.' });
   try {
+    phase = 'link';
     const hash = createHash('sha256').update(token).digest('hex');
     const { data: link, error } = await db.from('campaign_review_links').select('id,user_id,snapshot,expires_at,review_status,reviewer_name,review_comment,review_day').eq('token_hash', hash).maybeSingle();
     if (error) throw error;
@@ -32,6 +34,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(200).json({ ok: true, reviewStatus: req.body.decision, reviewerName: reviewerName.trim(), reviewComment: comment.trim(), reviewDay: day ?? null });
     }
     const snapshot = link.snapshot as any;
+    phase = 'media-list';
     const mediaIds = [...new Set((snapshot?.plan?.days || []).map((item: any) => item?.previewMediaId).filter((id: unknown): id is string => typeof id === 'string' && id.length <= 128))].slice(0, 14);
     const { data: mediaRows, error: mediaError } = mediaIds.length
       ? await db.from('generations').select('id,type,status,storage_path,thumbnail_path,metadata').eq('user_id', link.user_id).in('id', mediaIds)
@@ -48,14 +51,25 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return path ? [{ id: row.id, path, mediaType: row.type === 'video' ? 'video' : 'image' }] : [];
     });
     const ttl = Math.min(600, Math.floor((Date.parse(link.expires_at) - Date.now()) / 1000));
-    const signed = paths.length ? await db.storage.from('media').createSignedUrls([...new Set(paths.map(item => item.path))], ttl) : { data: [], error: null };
-    if (signed.error || signed.data?.some((item: any) => item.error || !item.signedUrl)) throw new Error('Campaign preview media unavailable');
-    const urls = new Map((signed.data || []).map((item: any) => [item.path, item.signedUrl]));
+    let signedItems: Array<{ path: string; signedUrl?: string; error?: unknown }> = [];
+    if (paths.length) {
+      phase = 'media-signing';
+      try {
+        const signed = await db.storage.from('media').createSignedUrls([...new Set(paths.map(item => item.path))], ttl);
+        if (signed.error) console.warn('Campaign review media signing failed; returning text without media.', signed.error.message);
+        else signedItems = (signed.data || []) as typeof signedItems;
+      } catch (error: any) {
+        console.warn('Campaign review media signing failed; returning text without media.', error?.message || 'unknown error');
+      }
+    }
+    const urls = new Map(signedItems.flatMap(item => item.signedUrl && !item.error ? [[item.path, item.signedUrl] as const] : []));
     const media = Object.fromEntries(paths.flatMap(item => urls.get(item.path) ? [[item.id, { url: urls.get(item.path), mediaType: item.mediaType }]] : []));
+    phase = 'comments';
     const { data: comments, error: commentsError } = await db.from('campaign_review_comments').select('id,reviewer_name,comment,day,decision,created_at').eq('link_id', link.id).order('created_at', { ascending: false }).limit(100);
     if (commentsError) throw commentsError;
     return res.status(200).json({ snapshot, expiresAt: link.expires_at, reviewStatus: link.review_status, reviewerName: link.reviewer_name, reviewComment: link.review_comment, reviewDay: link.review_day, comments: comments || [], media });
-  } catch {
+  } catch (error: any) {
+    console.error('Campaign review request failed.', { phase, code: error?.code || 'unknown', message: String(error?.message || 'unknown error').slice(0, 240) });
     return res.status(503).json({ error: 'Campaign review is temporarily unavailable. Please try again.' });
   }
 }
