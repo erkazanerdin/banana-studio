@@ -36,10 +36,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const snapshot = link.snapshot as any;
     phase = 'media-list';
     const mediaIds = [...new Set((snapshot?.plan?.days || []).map((item: any) => item?.previewMediaId).filter((id: unknown): id is string => typeof id === 'string' && id.length <= 128))].slice(0, 14);
-    const { data: mediaRows, error: mediaError } = mediaIds.length
-      ? await db.from('generations').select('id,type,status,storage_path,thumbnail_path,metadata').eq('user_id', link.user_id).in('id', mediaIds)
-      : { data: [], error: null };
-    if (mediaError) throw mediaError;
+    let mediaRows: any[] = [];
+    if (mediaIds.length) {
+      const { data, error } = await db.from('generations').select('id,type,status,storage_path,thumbnail_path,metadata').eq('user_id', link.user_id).in('id', mediaIds);
+      if (error) console.warn('Campaign review gallery lookup failed; returning text without media.', error.code || 'unknown');
+      else mediaRows = data || [];
+    }
     const paths = (mediaRows || []).flatMap((row: any) => {
       if (row.status !== 'completed') return [];
       const owner = link.user_id;
@@ -66,8 +68,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const media = Object.fromEntries(paths.flatMap(item => urls.get(item.path) ? [[item.id, { url: urls.get(item.path), mediaType: item.mediaType }]] : []));
     phase = 'comments';
     const { data: comments, error: commentsError } = await db.from('campaign_review_comments').select('id,reviewer_name,comment,day,decision,created_at').eq('link_id', link.id).order('created_at', { ascending: false }).limit(100);
-    if (commentsError) throw commentsError;
-    return res.status(200).json({ snapshot, expiresAt: link.expires_at, reviewStatus: link.review_status, reviewerName: link.reviewer_name, reviewComment: link.review_comment, reviewDay: link.review_day, comments: comments || [], media });
+    if (commentsError) console.warn('Campaign review comments could not be loaded.', commentsError.code || 'unknown');
+    return res.status(200).json({ snapshot, expiresAt: link.expires_at, reviewStatus: link.review_status, reviewerName: link.reviewer_name, reviewComment: link.review_comment, reviewDay: link.review_day, comments: commentsError ? [] : comments || [], media });
   } catch (error: any) {
     console.error('Campaign review request failed.', { phase, code: error?.code || 'unknown', message: String(error?.message || 'unknown error').slice(0, 240) });
     return res.status(503).json({ error: 'Campaign review is temporarily unavailable. Please try again.' });
