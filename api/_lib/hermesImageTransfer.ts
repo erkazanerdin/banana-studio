@@ -30,3 +30,12 @@ export const verifyHermesImageTransfer = (token: string): HermesImageTransfer | 
 // Keep temporary files beneath the owning user's storage prefix so RLS permits
 // a narrowly scoped signed upload URL, without granting access to other users.
 export const hermesTransferPath = (value: HermesImageTransfer) => `${value.userId}/hermes-transfer/${value.generationId}.${value.extension}`;
+
+/** Retry-safe signed upload for Hermes' one-generation temporary object. */
+export const createHermesTransferUploadUrl = async (storage: {
+  createSignedUploadUrl(path: string, options: { upsert: boolean }): Promise<{ data: { signedUrl?: string } | null; error: unknown }>;
+}, path: string) => {
+  const { data, error } = await storage.createSignedUploadUrl(path, { upsert: true });
+  if (error || !data?.signedUrl) throw new Error('The temporary image upload could not be prepared.');
+  return data;
+};
