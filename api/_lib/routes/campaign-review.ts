@@ -1,8 +1,21 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { createHash } from 'node:crypto';
 import { createServiceRoleClient } from '../auth.js';
+import { getCloudWorkspaceConfig } from '../workspaceConfig.js';
 
 const tokenPattern = /^[A-Za-z0-9_-]{43}$/;
+const extractStoragePathFromUrl = (value: unknown, supabaseUrl: string): string | null => {
+  if (typeof value !== 'string') return null;
+  try {
+    const url = new URL(value);
+    if (url.origin !== new URL(supabaseUrl).origin) return null;
+    const match = url.pathname.match(/^\/storage\/v1\/(?:object|render\/image)\/(?:public|sign|authenticated)\/media\/(.+)$/);
+    if (!match) return null;
+    const path = decodeURIComponent(match[1]);
+    return path.split('/').some(part => !part || part === '.' || part === '..') ? null : path;
+  } catch { return null; }
+};
+
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   res.setHeader('Cache-Control', 'private, no-store');
   res.setHeader('CDN-Cache-Control', 'no-store');
@@ -38,26 +51,28 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const mediaIds = [...new Set((snapshot?.plan?.days || []).map((item: any) => item?.previewMediaId).filter((id: unknown): id is string => typeof id === 'string' && id.length <= 128))].slice(0, 14);
     let mediaRows: any[] = [];
     if (mediaIds.length) {
-      const { data, error } = await db.from('generations').select('id,type,status,storage_path,thumbnail_path,metadata').eq('user_id', link.user_id).in('id', mediaIds);
+      const { data, error } = await db.from('generations').select('id,type,status,url,storage_path,thumbnail_url,thumbnail_path,aspect_ratio,metadata').eq('user_id', link.user_id).in('id', mediaIds);
       if (error) console.warn('Campaign review gallery lookup failed; returning text without media.', error.code || 'unknown');
       else mediaRows = data || [];
     }
-    const paths = (mediaRows || []).flatMap((row: any) => {
+    const supabaseUrl = getCloudWorkspaceConfig().supabaseUrl;
+    const galleryItems = (mediaRows || []).flatMap((row: any) => {
       if (row.status !== 'completed') return [];
       const owner = link.user_id;
       const metadata = row.metadata && typeof row.metadata === 'object' ? row.metadata : {};
-      const fullPath = row.storage_path || metadata.imageStoragePath || metadata.videoStoragePath || `${owner}/${row.id}.${row.type === 'video' ? 'mp4' : 'png'}`;
-      const thumbPath = row.thumbnail_path;
+      const fullPath = row.storage_path || metadata.imageStoragePath || metadata.videoStoragePath || metadata.storagePath || extractStoragePathFromUrl(row.url, supabaseUrl) || `${owner}/${row.id}.${row.type === 'video' ? 'mp4' : 'png'}`;
+      const thumbPath = row.thumbnail_path || extractStoragePathFromUrl(row.thumbnail_url, supabaseUrl);
       const valid = (path: unknown): path is string => typeof path === 'string' && (path.startsWith(`${owner}/`) || path.startsWith(`openai/${owner}/`)) && !path.includes('..');
-      const path = row.type !== 'video' && valid(thumbPath) ? thumbPath : valid(fullPath) ? fullPath : null;
-      return path ? [{ id: row.id, path, mediaType: row.type === 'video' ? 'video' : 'image' }] : [];
+      const paths = [...new Set([row.type !== 'video' && valid(thumbPath) ? thumbPath : null, valid(fullPath) ? fullPath : null].filter((path): path is string => !!path))];
+      return paths.length ? [{ id: row.id, paths, mediaType: row.type === 'video' ? 'video' as const : 'image' as const, aspectRatio: row.aspect_ratio || undefined }] : [];
     });
     const ttl = Math.min(600, Math.floor((Date.parse(link.expires_at) - Date.now()) / 1000));
     let signedItems: Array<{ path: string; signedUrl?: string; error?: unknown }> = [];
-    if (paths.length) {
+    const storagePaths = [...new Set(galleryItems.flatMap(item => item.paths))];
+    if (storagePaths.length) {
       phase = 'media-signing';
       try {
-        const signed = await db.storage.from('media').createSignedUrls([...new Set(paths.map(item => item.path))], ttl);
+        const signed = await db.storage.from('media').createSignedUrls(storagePaths, ttl);
         if (signed.error) console.warn('Campaign review media signing failed; returning text without media.', signed.error.message);
         else signedItems = (signed.data || []) as typeof signedItems;
       } catch (error: any) {
@@ -65,7 +80,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
     }
     const urls = new Map(signedItems.flatMap(item => item.signedUrl && !item.error ? [[item.path, item.signedUrl] as const] : []));
-    const media = Object.fromEntries(paths.flatMap(item => urls.get(item.path) ? [[item.id, { url: urls.get(item.path), mediaType: item.mediaType }]] : []));
+    const media = Object.fromEntries(galleryItems.flatMap(item => {
+      const url = item.paths.map(path => urls.get(path)).find(Boolean);
+      return url ? [[item.id, { url, mediaType: item.mediaType, aspectRatio: item.aspectRatio }]] : [];
+    }));
     phase = 'comments';
     const { data: comments, error: commentsError } = await db.from('campaign_review_comments').select('id,reviewer_name,comment,day,decision,created_at').eq('link_id', link.id).order('created_at', { ascending: false }).limit(100);
     if (commentsError) console.warn('Campaign review comments could not be loaded.', commentsError.code || 'unknown');
