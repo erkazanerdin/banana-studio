@@ -13,7 +13,8 @@ const stubs = {
   'imageStorage.js': `export const readStoredImage=async(storage,path)=>{
     if(path.includes('/hermes-transfer/')) return storage.scope==='service'&&globalThis.__transferPaths.has(path)?{size:'1024x1024',bytes:2048}:null;
     return path.endsWith('.png')&&(globalThis.__saved.has(path)||globalThis.__existing===path)?{size:'1024x1024',bytes:2048}:null;
-  };export const signedMediaUrl=async(_storage,path)=>'https://media.example/'+path;`,
+  };export const readStoredImageWithRetry=async(storage,path,hash)=>readStoredImage(storage,path,hash);
+    export const signedMediaUrl=async(_storage,path)=>'https://media.example/'+path;`,
 };
 const compiled = await build({entryPoints:['api/_lib/routes/openai-image-recover.ts'],absWorkingDir:fileURLToPath(new URL('..',import.meta.url)),bundle:true,write:false,format:'esm',platform:'node',
   plugins:[{name:'stubs',setup(b){

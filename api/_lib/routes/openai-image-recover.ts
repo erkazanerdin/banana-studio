@@ -1,6 +1,6 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { applyCors, createServiceRoleClient, createUserScopedClient, requireUser } from '../auth.js';
-import { readStoredImage, signedMediaUrl } from '../imageStorage.js';
+import { readStoredImageWithRetry, signedMediaUrl } from '../imageStorage.js';
 import { RECOVERABLE_IMAGE_MODELS } from '../../../src/lib/images/openaiImage.js';
 
 export const config = { maxDuration: 60 };
@@ -29,30 +29,44 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
   const format = row.metadata?.openaiImageOptions?.outputFormat;
   const preferred = format === 'jpeg' ? 'jpg' : format === 'webp' ? 'webp' : 'png';
-  const storage = db.storage.from('media');
-  let hermesTransferStorage: any = null;
+  // The generation row above proves the caller owns this exact user/id path.
+  // Use server storage for the resulting private object: Storage RLS may reject
+  // a caller-scoped read even when the object exists, which used to turn a
+  // recoverable image into a generic 503. The path is assembled only from the
+  // authenticated user and validated generation id.
+  const serviceDb = createServiceRoleClient();
+  if (!serviceDb) return res.status(503).json({ error: 'Secure storage access is unavailable. Try recovery again shortly.' });
+  const storage = serviceDb.storage.from('media');
+  const hermesTransferStorage = storage;
   for (const extension of new Set([preferred, 'png', 'jpg', 'webp'])) {
     // Never trust a client or stored URL/path to choose another user's object.
     const path = `openai/${user.id}/${body.id}.${extension}`;
     let file;
-    try { file = await readStoredImage(storage, path, row.metadata?.imageOutputSha256, true); }
-    catch { return res.status(503).json({ error: 'Storage could not be checked. Try recovery again shortly.' }); }
+    try { file = await readStoredImageWithRetry(storage, path, row.metadata?.imageOutputSha256); }
+    catch (error: any) {
+      console.warn('Image recovery storage read failed', { generationId: body.id, storageCode: error?.statusCode || error?.name || 'unknown' });
+      return res.status(503).json({ error: 'Storage could not be checked. Try recovery again shortly.' });
+    }
     if (!file) {
       // Hermes uploads its result to a short lived, user-scoped transfer path
       // before the worker copies it into the normal gallery namespace. Signed
       // upload objects may not have an end-user owner_id, so this one temporary
       // path is checked by service role after the generation row above proves
       // the caller owns the generation. The provider is never called again.
-      if (!hermesTransferStorage) hermesTransferStorage = createServiceRoleClient()?.storage.from('media');
-      if (!hermesTransferStorage) return res.status(503).json({ error: 'Secure storage access is unavailable. Try recovery again shortly.' });
       let transferPath = `${user.id}/hermes-transfer/${body.id}.${extension}`;
       let transferred;
-      try { transferred = await readStoredImage(hermesTransferStorage, transferPath, undefined, true); }
-      catch { return res.status(503).json({ error: 'Storage could not be checked. Try recovery again shortly.' }); }
+      try { transferred = await readStoredImageWithRetry(hermesTransferStorage, transferPath); }
+      catch (error: any) {
+        console.warn('Hermes recovery storage read failed', { generationId: body.id, storageCode: error?.statusCode || error?.name || 'unknown' });
+        return res.status(503).json({ error: 'Storage could not be checked. Try recovery again shortly.' });
+      }
       if (!transferred) {
         transferPath = `hermes-transfer/${user.id}/${body.id}.${extension}`;
-        try { transferred = await readStoredImage(hermesTransferStorage, transferPath, undefined, true); }
-        catch { return res.status(503).json({ error: 'Storage could not be checked. Try recovery again shortly.' }); }
+        try { transferred = await readStoredImageWithRetry(hermesTransferStorage, transferPath); }
+        catch (error: any) {
+          console.warn('Hermes recovery storage read failed', { generationId: body.id, storageCode: error?.statusCode || error?.name || 'unknown' });
+          return res.status(503).json({ error: 'Storage could not be checked. Try recovery again shortly.' });
+        }
       }
       if (transferred) {
         let blob;
@@ -65,7 +79,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         catch { return res.status(503).json({ error: 'The saved Hermes image could not be copied into the gallery.' }); }
         if (saved.error) return res.status(503).json({ error: 'The saved Hermes image could not be copied into the gallery.' });
         await hermesTransferStorage.remove([transferPath]).catch(() => {});
-        try { file = await readStoredImage(storage, path, undefined, true); }
+        try { file = await readStoredImageWithRetry(storage, path); }
         catch { return res.status(503).json({ error: 'The copied Hermes image could not be verified.' }); }
       }
     }
