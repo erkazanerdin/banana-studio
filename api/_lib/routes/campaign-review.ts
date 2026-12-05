@@ -16,6 +16,34 @@ const extractStoragePathFromUrl = (value: unknown, supabaseUrl: string): string 
   } catch { return null; }
 };
 
+const normalizePrompt = (value: unknown): string => typeof value === 'string'
+  ? value.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase().replace(/[^a-z0-9\u0131\u0600-\u06ff]+/g, ' ').trim().replace(/\s+/g, ' ')
+  : '';
+
+const promptMatchScore = (visualPrompt: unknown, row: any): number => {
+  const target = normalizePrompt(visualPrompt);
+  if (target.length < 24) return 0;
+  const metadata = row.metadata && typeof row.metadata === 'object' ? row.metadata : {};
+  const sources = [row.prompt, metadata.originalPrompt, metadata.imageGenerationPrompt]
+    .map(normalizePrompt).filter((value: string) => value.length >= 24);
+  let best = 0;
+  for (const source of sources) {
+    if (target === source) return 1;
+    if (target.includes(source) || source.includes(target)) {
+      best = Math.max(best, Math.min(target.length, source.length) / Math.max(target.length, source.length));
+      continue;
+    }
+    const left = new Set(target.split(' ').filter((word: string) => word.length > 2));
+    const right = new Set(source.split(' ').filter((word: string) => word.length > 2));
+    const shared = [...left].filter(word => right.has(word)).length;
+    const smaller = Math.min(left.size, right.size);
+    const dice = left.size + right.size ? (2 * shared) / (left.size + right.size) : 0;
+    const containment = smaller ? shared / smaller : 0;
+    best = Math.max(best, dice, containment * 0.8);
+  }
+  return best;
+};
+
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   res.setHeader('Cache-Control', 'private, no-store');
   res.setHeader('CDN-Cache-Control', 'no-store');
@@ -48,18 +76,44 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
     const snapshot = link.snapshot as any;
     phase = 'media-list';
-    const mediaIds = [...new Set((snapshot?.plan?.days || []).map((item: any) => item?.previewMediaId).filter((id: unknown): id is string => typeof id === 'string' && id.length <= 128))].slice(0, 14);
+    const planDays = Array.isArray(snapshot?.plan?.days) ? snapshot.plan.days : [];
+    const mediaIds: string[] = [...new Set<string>(planDays.map((item: any) => item?.previewMediaId).filter((id: unknown): id is string => typeof id === 'string' && id.length <= 128))].slice(0, 14);
     let mediaRows: any[] = [];
+    const mediaColumns = 'id,type,status,url,storage_path,thumbnail_url,thumbnail_path,aspect_ratio,metadata,prompt,created_at';
+    const legacyMediaColumns = 'id,type,status,url,thumbnail_url,aspect_ratio,metadata,prompt,created_at';
+    const lookup = async (columns: string, ids: string[]): Promise<any> => await db.from('generations').select(columns).eq('user_id', link.user_id).in('id', ids);
     if (mediaIds.length) {
-      const lookup = (columns: string) => db.from('generations').select(columns).eq('user_id', link.user_id).in('id', mediaIds);
-      let result = await lookup('id,type,status,url,storage_path,thumbnail_url,thumbnail_path,aspect_ratio,metadata');
+      let result = await lookup(mediaColumns, mediaIds);
       // Older workspaces may not have the optional storage path columns yet.
       // A missing column must not turn the whole review into a text-only page.
       if (result.error?.code === '42703') {
-        result = await lookup('id,type,status,url,thumbnail_url,aspect_ratio,metadata');
+        result = await lookup(legacyMediaColumns, mediaIds);
       }
       if (result.error) console.warn('Campaign review gallery lookup failed; returning text without media.', result.error.code || 'unknown');
       else mediaRows = result.data || [];
+    }
+    const unlinkedDays = planDays.filter((item: any) => typeof item?.visualPrompt === 'string'
+      && (!item?.previewMediaId || !mediaRows.some(row => row.id === item.previewMediaId)));
+    if (unlinkedDays.length) {
+      let recent: any = await db.from('generations').select(mediaColumns).eq('user_id', link.user_id).eq('status', 'completed').order('created_at', { ascending: false }).limit(250);
+      if (recent.error?.code === '42703') {
+        recent = await db.from('generations').select(legacyMediaColumns).eq('user_id', link.user_id).eq('status', 'completed').order('created_at', { ascending: false }).limit(250);
+      }
+      if (recent.error) console.warn('Campaign review could not search for unlinked gallery images.', recent.error.code || 'unknown');
+      else {
+        const candidates = (recent.data || []).filter((row: any) => row.type === 'image' && !mediaRows.some(existing => existing.id === row.id));
+        const assignedIds = new Set<string>();
+        for (const item of unlinkedDays) {
+          const matches = candidates.map((row: any) => ({ row, score: promptMatchScore(item.visualPrompt, row) }))
+            .filter((entry: any) => entry.score >= 0.5 && !assignedIds.has(entry.row.id))
+            .sort((a: any, b: any) => b.score - a.score);
+          const match = matches[0];
+          if (!match || (match.score < 1 && matches[1] && match.score - matches[1].score < 0.06)) continue;
+          item.previewMediaId = match.row.id;
+          assignedIds.add(match.row.id);
+          mediaRows.push(match.row);
+        }
+      }
     }
     const supabaseUrl = getCloudWorkspaceConfig().supabaseUrl;
     const galleryItems = (mediaRows || []).flatMap((row: any) => {
