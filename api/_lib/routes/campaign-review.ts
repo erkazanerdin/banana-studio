@@ -51,9 +51,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const mediaIds = [...new Set((snapshot?.plan?.days || []).map((item: any) => item?.previewMediaId).filter((id: unknown): id is string => typeof id === 'string' && id.length <= 128))].slice(0, 14);
     let mediaRows: any[] = [];
     if (mediaIds.length) {
-      const { data, error } = await db.from('generations').select('id,type,status,url,storage_path,thumbnail_url,thumbnail_path,aspect_ratio,metadata').eq('user_id', link.user_id).in('id', mediaIds);
-      if (error) console.warn('Campaign review gallery lookup failed; returning text without media.', error.code || 'unknown');
-      else mediaRows = data || [];
+      const lookup = (columns: string) => db.from('generations').select(columns).eq('user_id', link.user_id).in('id', mediaIds);
+      let result = await lookup('id,type,status,url,storage_path,thumbnail_url,thumbnail_path,aspect_ratio,metadata');
+      // Older workspaces may not have the optional storage path columns yet.
+      // A missing column must not turn the whole review into a text-only page.
+      if (result.error?.code === '42703') {
+        result = await lookup('id,type,status,url,thumbnail_url,aspect_ratio,metadata');
+      }
+      if (result.error) console.warn('Campaign review gallery lookup failed; returning text without media.', result.error.code || 'unknown');
+      else mediaRows = result.data || [];
     }
     const supabaseUrl = getCloudWorkspaceConfig().supabaseUrl;
     const galleryItems = (mediaRows || []).flatMap((row: any) => {
@@ -66,7 +72,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const paths = [...new Set([row.type !== 'video' && valid(thumbPath) ? thumbPath : null, valid(fullPath) ? fullPath : null].filter((path): path is string => !!path))];
       return paths.length ? [{ id: row.id, paths, mediaType: row.type === 'video' ? 'video' as const : 'image' as const, aspectRatio: row.aspect_ratio || undefined }] : [];
     });
-    const ttl = Math.min(600, Math.floor((Date.parse(link.expires_at) - Date.now()) / 1000));
+    // Signed media URLs must remain usable for the lifetime of the share link.
+    // A 10 minute cap made images disappear from otherwise valid review links.
+    const ttl = Math.floor((Date.parse(link.expires_at) - Date.now()) / 1000);
     let signedItems: Array<{ path: string; signedUrl?: string; error?: unknown }> = [];
     const storagePaths = [...new Set(galleryItems.flatMap(item => item.paths))];
     if (storagePaths.length) {
