@@ -4,6 +4,20 @@ import { signMediaUrl } from '../../src/lib/references/mediaAccess.js';
 
 type StorageError = { message?: string; status?: number | string; statusCode?: number | string };
 
+/** Keep upstream Storage status metadata so recovery can distinguish a missing
+ * object from a project/quota/network failure without logging credentials or paths. */
+export class ImageStorageReadError extends Error {
+  readonly statusCode?: number;
+  readonly storageErrorName?: string;
+  constructor(error: StorageError & { name?: string }) {
+    const statusCode = Number(error.statusCode || error.status);
+    super(`Storage could not be checked${Number.isFinite(statusCode) && statusCode > 0 ? ` (HTTP ${statusCode})` : ''}. Try recovery again shortly.`);
+    this.name = 'ImageStorageReadError';
+    this.statusCode = Number.isFinite(statusCode) && statusCode > 0 ? statusCode : undefined;
+    this.storageErrorName = error.name?.slice(0, 60);
+  }
+}
+
 export const imageSha256 = (bytes: Buffer): string => createHash('sha256').update(bytes).digest('hex');
 
 /** The bucket is private; issue a bounded bearer URL only after route authorization. */
@@ -29,7 +43,7 @@ export const readStoredImage = async (storage: any, path: string, expectedHash?:
     const { data, error } = await storage.download(path);
     if (error) {
       if (Number(error.statusCode || error.status) === 404 || /not.?found|does not exist/i.test(error.message || '')) return null;
-      throw new Error('Storage could not be checked. Try recovery again shortly.');
+      throw new ImageStorageReadError(error);
     }
     if (!data) return null;
     const bytes = Buffer.from(await data.arrayBuffer());

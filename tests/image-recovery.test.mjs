@@ -11,6 +11,8 @@ const stubs = {
     export const createUserScopedClient=()=>({from:()=>{const q={select:()=>q,eq:()=>q,maybeSingle:async()=>({data:globalThis.__row,error:null}),update:()=>q,then:(ok,fail)=>Promise.resolve({error:null}).then(ok,fail)};return q;},storage:{from:()=>({scope:'user',...blob()})}});
     export const createServiceRoleClient=()=>({storage:{from:()=>({scope:'service',...blob()})}});`,
   'imageStorage.js': `export const readStoredImage=async(storage,path)=>{
+    if(globalThis.__storageError) throw Object.assign(new Error('Storage could not be checked.'),{name:'ImageStorageReadError',statusCode:globalThis.__storageError});
+    if(globalThis.__storageErrorOnce && !globalThis.__storageErrorOnceUsed && path.startsWith('openai/')) { globalThis.__storageErrorOnceUsed=true; throw Object.assign(new Error('Storage could not be checked.'),{name:'ImageStorageReadError',statusCode:503}); }
     if(path.includes('/hermes-transfer/')) return storage.scope==='service'&&globalThis.__transferPaths.has(path)?{size:'1024x1024',bytes:2048}:null;
     return path.endsWith('.png')&&(globalThis.__saved.has(path)||globalThis.__existing===path)?{size:'1024x1024',bytes:2048}:null;
   };export const readStoredImageWithRetry=async(storage,path,hash)=>readStoredImage(storage,path,hash);
@@ -66,4 +68,30 @@ test('Hermes transfer recovery normalizes supported alternate file extensions to
   assert.equal(body.storagePath, 'openai/u1/gen1.png');
   assert.ok(globalThis.__saved.has('openai/u1/gen1.png'));
   assert.deepEqual(globalThis.__removed, ['u1/hermes-transfer/gen1.avif']);
+});
+
+test('storage failures report the upstream status and never imply regeneration', async () => {
+  globalThis.__row = { id: 'gen1', image_model: 'gpt-image-2.5-sunburst', status: 'failed', metadata: { openaiImageOptions: { outputFormat: 'png' } } };
+  globalThis.__saved = new Set(); globalThis.__removed = []; globalThis.__transferPaths = new Set(); globalThis.__existing = undefined;
+  globalThis.__storageError = 503;
+  let status = 0, body;
+  const res = { setHeader() {}, status(value) { status = value; return this; }, json(value) { body = value; return this; }, end() { return this; } };
+  await recover({ method: 'POST', headers: {}, body: { id: 'gen1' } }, res);
+  delete globalThis.__storageError;
+  assert.equal(status, 503);
+  assert.match(body.error, /Supabase Storage could not be checked \(HTTP 503\)/);
+  assert.match(body.error, /image was not regenerated/);
+});
+
+test('a failed gallery-path check still recovers an intact Hermes transfer object', async () => {
+  globalThis.__row = { id: 'gen1', image_model: 'gpt-image-2.5-sunburst', status: 'failed', metadata: { openaiImageOptions: { outputFormat: 'png' } } };
+  globalThis.__saved = new Set(); globalThis.__removed = []; globalThis.__transferPaths = new Set(['u1/hermes-transfer/gen1.png']); globalThis.__existing = undefined;
+  globalThis.__storageErrorOnce = true; globalThis.__storageErrorOnceUsed = false;
+  let status = 0, body;
+  const res = { setHeader() {}, status(value) { status = value; return this; }, json(value) { body = value; return this; }, end() { return this; } };
+  await recover({ method: 'POST', headers: {}, body: { id: 'gen1' } }, res);
+  delete globalThis.__storageErrorOnce; delete globalThis.__storageErrorOnceUsed;
+  assert.equal(status, 200);
+  assert.equal(body.storagePath, 'openai/u1/gen1.png');
+  assert.equal(globalThis.__saved.has('openai/u1/gen1.png'), true);
 });

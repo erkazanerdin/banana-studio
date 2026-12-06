@@ -13,6 +13,18 @@ const withinDeadline = async <T>(work: PromiseLike<T>, deadline: number): Promis
     return await Promise.race([work, new Promise<T>((_, reject) => { timer = setTimeout(() => reject(new Error('Image recovery timed out. Try again shortly.')), remaining); })]);
   } finally { if (timer) clearTimeout(timer); }
 };
+const storageFailure = (stage: string, generationId: string, error: any) => {
+  const status = Number(error?.statusCode || error?.status);
+  console.warn('Image recovery storage read failed', {
+    generationId,
+    stage,
+    storageStatus: Number.isFinite(status) && status > 0 ? status : null,
+    storageErrorName: typeof (error?.storageErrorName || error?.name) === 'string' ? String(error.storageErrorName || error.name).slice(0, 60) : 'unknown',
+  });
+  return status >= 400 && status <= 599
+    ? `Supabase Storage could not be checked (HTTP ${status}). The image was not regenerated; try recovery again shortly.`
+    : 'Supabase Storage could not be checked. The image was not regenerated; try recovery again shortly.';
+};
 
 /** Recover an existing object only. This endpoint never calls an image provider. */
 export default async function handler(req: VercelRequest, res: VercelResponse) {
@@ -49,14 +61,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const hermesTransferStorage = storage;
   const deadline = Date.now() + 45_000;
   let recoveredTransferPath: string | null = null;
+  let storageReadFailure: string | null = null;
   for (const extension of new Set([preferred, 'png', 'jpg', 'webp'])) {
     // Never trust a client or stored URL/path to choose another user's object.
     const path = `openai/${user.id}/${body.id}.${extension}`;
     let file;
     try { file = await withinDeadline(readStoredImageWithRetry(storage, path, row.metadata?.imageOutputSha256), deadline); }
     catch (error: any) {
-      console.warn('Image recovery storage read failed', { generationId: body.id, storageCode: error?.statusCode || error?.name || 'unknown' });
-      return res.status(503).json({ error: 'Storage could not be checked. Try recovery again shortly.' });
+      storageReadFailure ??= storageFailure('gallery', body.id, error);
+      file = null;
     }
     if (!file) {
       // Hermes uploads its result to a short lived, user-scoped transfer path
@@ -68,15 +81,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       let transferred;
       try { transferred = await withinDeadline(readStoredImageWithRetry(hermesTransferStorage, transferPath), deadline); }
       catch (error: any) {
-        console.warn('Hermes recovery storage read failed', { generationId: body.id, storageCode: error?.statusCode || error?.name || 'unknown' });
-        return res.status(503).json({ error: 'Storage could not be checked. Try recovery again shortly.' });
+        storageReadFailure ??= storageFailure('hermes-transfer-user-first', body.id, error);
+        transferred = null;
       }
       if (!transferred) {
         transferPath = `hermes-transfer/${user.id}/${body.id}.${extension}`;
         try { transferred = await withinDeadline(readStoredImageWithRetry(hermesTransferStorage, transferPath), deadline); }
         catch (error: any) {
-          console.warn('Hermes recovery storage read failed', { generationId: body.id, storageCode: error?.statusCode || error?.name || 'unknown' });
-          return res.status(503).json({ error: 'Storage could not be checked. Try recovery again shortly.' });
+          storageReadFailure ??= storageFailure('hermes-transfer-legacy', body.id, error);
+          transferred = null;
         }
       }
       if (transferred) {
@@ -106,6 +119,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (recoveredTransferPath) await withinDeadline(hermesTransferStorage.remove([recoveredTransferPath]), deadline).catch(() => {});
     return res.status(200).json({ id: body.id, url, storagePath: path, metadata });
   }
+  if (storageReadFailure) return res.status(503).json({ error: storageReadFailure });
   // Some Hermes tools save an accepted raster format that the gallery only
   // recognizes after normalization. Recover it as canonical PNG, still from
   // this user's exact transfer key and without calling the provider.
