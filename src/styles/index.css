@@ -338,9 +338,10 @@ textarea {
   }
 
   .campaign-phone-frame {
-    height: min(75dvh, 620px) !important;
     width: min(76vw, 280px, calc(75dvh * 0.5)) !important;
     max-width: 280px !important;
+    height: auto !important;
+    aspect-ratio: 9 / 19.5;
     min-height: 0 !important;
   }
 
