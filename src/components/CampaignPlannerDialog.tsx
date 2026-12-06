@@ -34,7 +34,7 @@ export function CampaignPlannerDialog({ open, onClose, onUseVisualPrompt, storag
   const [plan, setPlan] = useState<CampaignPlan | null>(null);
   const [campaignTitle, setCampaignTitle] = useState('');
   const [showMobileSetup, setShowMobileSetup] = useState(false);
-  const [showMobilePreview, setShowMobilePreview] = useState(false);
+  const [showMobilePreview, setShowMobilePreview] = useState(true);
   const [selectedDay, setSelectedDay] = useState(0);
   const [isGenerating, setIsGenerating] = useState(false);
   const [error, setError] = useState('');
