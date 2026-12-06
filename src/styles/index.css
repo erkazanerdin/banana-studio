@@ -1,3 +1,242 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* App-wide phone and small tablet layout. Keep the desktop sidebar intact. */
+:root {
+  --mobile-nav-height: calc(58px + env(safe-area-inset-bottom, 0px));
+}
+
+html,
+body,
+#root {
+  min-width: 320px;
+  min-height: 100%;
+}
+
+body {
+  overscroll-behavior-y: none;
+}
+
+button,
+a,
+select,
+input,
+textarea {
+  touch-action: manipulation;
+}
+
+@media (max-width: 767px) {
+  .workspace-shell {
+    height: 100dvh !important;
+    min-height: 100dvh;
+    flex-direction: column;
+  }
+
+  .workspace-sidebar {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 50;
+    display: flex;
+    width: 100% !important;
+    height: var(--mobile-nav-height);
+    min-height: 58px;
+    flex: 0 0 var(--mobile-nav-height);
+    flex-direction: row;
+    align-items: center;
+    gap: 4px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    border: 0;
+    border-top: 1px solid rgb(255 255 255 / 9%);
+    padding: 4px 6px max(4px, env(safe-area-inset-bottom, 0px));
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .workspace-sidebar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .workspace-brand,
+  .workspace-sidebar > .workspace-mobile-divider {
+    display: none !important;
+  }
+
+  .workspace-main-nav {
+    display: flex;
+    width: auto;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 2px;
+    margin: 0 !important;
+  }
+
+  .workspace-main-nav > *:not([hidden]) {
+    width: 38px;
+    min-width: 38px;
+    height: 44px;
+    min-height: 44px;
+    flex: 0 0 38px;
+    justify-content: center;
+    gap: 0;
+    padding: 0;
+    text-align: center;
+  }
+
+  .workspace-main-nav > *[aria-current="page"] {
+    display: flex;
+  }
+
+  .workspace-sidebar .workspace-main-nav span {
+    display: none !important;
+  }
+
+  .workspace-preferences {
+    display: flex;
+    width: auto;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 2px;
+    margin: 0 !important;
+    border: 0;
+    padding: 0;
+  }
+
+  .workspace-preferences > *:not([hidden]) {
+    margin: 0 !important;
+  }
+
+  .workspace-preferences > button {
+    display: inline-flex;
+    width: 38px;
+    min-width: 38px;
+    height: 44px;
+    min-height: 44px;
+    flex: 0 0 38px;
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+    padding: 0;
+  }
+
+  .workspace-preferences > button span {
+    display: none;
+  }
+
+  .workspace-locale-actions {
+    width: auto;
+    flex: 0 0 auto;
+    gap: 2px;
+    padding: 0;
+  }
+
+  .workspace-locale-actions select {
+    width: 46px;
+    min-width: 46px;
+    height: 40px;
+    padding: 0 4px;
+  }
+
+  .workspace-locale-actions button {
+    width: 38px;
+    min-width: 38px;
+    height: 40px;
+    min-height: 40px;
+    padding: 0;
+  }
+
+  .workspace-main {
+    width: 100%;
+    min-height: 0;
+    padding-bottom: var(--mobile-nav-height);
+  }
+
+  .gallery-scroll-area {
+    min-height: 100% !important;
+    scroll-padding-bottom: var(--generation-bar-safe-area, 12rem);
+  }
+
+  .gallery-empty-area {
+    min-height: 100% !important;
+  }
+
+  .generation-composer {
+    left: 50% !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    transform: translateX(-50%);
+  }
+
+  .generation-composer-collapsed {
+    bottom: calc(var(--mobile-nav-height) + 8px) !important;
+    width: calc(100% - 24px) !important;
+  }
+
+  .generation-composer-expanded {
+    bottom: var(--mobile-nav-height) !important;
+    max-height: calc(100dvh - var(--mobile-nav-height) - 10px);
+    padding: 0 6px;
+  }
+
+  .generation-composer-panel {
+    max-height: calc(100dvh - var(--mobile-nav-height) - 12px);
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-radius: 20px 20px 0 0;
+    border-bottom: 1px solid rgb(255 255 255 / 9%);
+    padding-bottom: max(10px, env(safe-area-inset-bottom, 0px));
+  }
+
+  .generation-composer-panel textarea {
+    max-height: 24dvh;
+    overflow-y: auto;
+  }
+
+  [role="dialog"],
+  dialog {
+    max-width: calc(100vw - 16px);
+    max-height: calc(100dvh - 16px);
+    overscroll-behavior: contain;
+  }
+
+  [role="dialog"] {
+    overflow-x: hidden;
+  }
+
+  form[role="dialog"],
+  section[role="dialog"] {
+    width: 100%;
+    max-height: calc(100dvh - 16px);
+  }
+
+  dialog {
+    width: calc(100vw - 16px);
+    margin: auto;
+  }
+
+  .custom-scrollbar {
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+@media (max-width: 390px) {
+  .workspace-sidebar {
+    gap: 1px;
+    padding-right: 3px;
+    padding-left: 3px;
+  }
+
+  .workspace-main-nav > *:not([hidden]),
+  .workspace-preferences > button {
+    width: 35px;
+    min-width: 35px;
+    flex-basis: 35px;
+  }
+
+  .workspace-locale-actions select {
+    width: 42px;
+    min-width: 42px;
+  }
+}

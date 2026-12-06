@@ -78,26 +78,26 @@ export function WorkspaceBar({ profile, onOpenAdmin, onSignOut, onOpenMedia, ima
 
   const navButton = 'group flex min-h-10 w-full items-center gap-3 rounded-xl px-3 text-left text-[13px] transition-colors';
   const inactive = 'text-slate-400 hover:bg-white/[0.055] hover:text-white';
-  const navLabel = 'hidden truncate md:inline';
+  const navLabel = 'hidden truncate lg:inline';
 
   return <>
-    <aside aria-label={t('Workspace navigation')} className="z-40 flex h-full w-[68px] shrink-0 flex-col border-r border-white/[0.07] bg-[#10151d] px-2 py-3 md:w-[232px] md:px-3 md:py-4">
-      <div className="flex min-h-12 items-center justify-center gap-3 px-1 md:justify-start md:px-2">
+    <aside aria-label={t('Workspace navigation')} className="workspace-sidebar z-40 flex h-full w-[68px] shrink-0 flex-col border-r border-white/[0.07] bg-[#10151d] px-2 py-3 lg:w-[232px] lg:px-3 lg:py-4">
+      <div className="workspace-brand flex min-h-12 items-center justify-center gap-3 px-1 lg:justify-start lg:px-2">
         <img src="/atomic-studio-icon-192.png" alt="" className="h-9 w-9 shrink-0 rounded-xl ring-1 ring-white/10" />
-        <div className="hidden min-w-0 md:block">
+        <div className="hidden min-w-0 lg:block">
           <div className="truncate text-sm font-semibold tracking-tight text-white">Atomic Studio</div>
           <div className="mt-0.5 truncate text-[10px] text-slate-500">{local ? t('Local workspace') : t('Creative workspace')}</div>
         </div>
       </div>
 
-      <div className="my-5 hidden rounded-xl border border-white/[0.07] bg-white/[0.025] px-3 py-2.5 md:block">
+      <div className="my-5 hidden rounded-xl border border-white/[0.07] bg-white/[0.025] px-3 py-2.5 lg:block">
         <div className="text-[9px] font-semibold uppercase tracking-[0.16em] text-slate-500">{t('Workspace')}</div>
         <div className="mt-1 truncate text-xs font-medium text-slate-200">{profile?.display_name || t('Your workspace')}</div>
       </div>
-      <div className="my-4 h-px bg-white/[0.07] md:hidden" />
+      <div className="workspace-mobile-divider my-4 h-px bg-white/[0.07] lg:hidden" />
 
-      <nav className="space-y-1" aria-label={t('Main menu')}>
-        <div className="mb-2 hidden px-3 pt-1 text-[9px] font-semibold uppercase tracking-[0.16em] text-slate-600 md:block">{t('Create and manage')}</div>
+      <nav className="workspace-main-nav space-y-1" aria-label={t('Main menu')}>
+        <div className="mb-2 hidden px-3 pt-1 text-[9px] font-semibold uppercase tracking-[0.16em] text-slate-600 lg:block">{t('Create and manage')}</div>
         <div aria-current="page" title={t('Studio')} className={`${navButton} bg-violet-500/[0.14] text-violet-200 ring-1 ring-inset ring-violet-400/20`}>
           <PanelsTopLeft size={17} className="shrink-0" /><span className={navLabel}>{t('Studio')}</span>
         </div>
@@ -115,8 +115,8 @@ export function WorkspaceBar({ profile, onOpenAdmin, onSignOut, onOpenMedia, ima
         </button>}
       </nav>
 
-      <div className="mt-auto space-y-1 border-t border-white/[0.07] pt-3">
-        <div className="mb-2 hidden px-3 pt-1 text-[9px] font-semibold uppercase tracking-[0.16em] text-slate-600 md:block">{t('Preferences')}</div>
+      <div className="workspace-preferences mt-auto space-y-1 border-t border-white/[0.07] pt-3">
+        <div className="mb-2 hidden px-3 pt-1 text-[9px] font-semibold uppercase tracking-[0.16em] text-slate-600 lg:block">{t('Preferences')}</div>
         <button type="button" onClick={() => openSettings()} title={t('AI settings')} className={`${navButton} ${inactive}`}>
           <Settings size={17} className="shrink-0" /><span className={navLabel}>{t('AI settings')}</span>
         </button>
@@ -126,7 +126,7 @@ export function WorkspaceBar({ profile, onOpenAdmin, onSignOut, onOpenMedia, ima
         {!local && profile?.role === 'admin' && <button type="button" onClick={onOpenAdmin} title={t('Workspace admin')} className={`${navButton} ${inactive}`}>
           <Shield size={17} className="shrink-0" /><span className={navLabel}>{t('Workspace admin')}</span>
         </button>}
-        <div className="flex items-center gap-2 px-1 pt-2 md:px-2">
+        <div className="workspace-locale-actions flex items-center gap-2 px-1 pt-2 lg:px-2">
           <label className="sr-only" htmlFor="interface-language">{t('Interface language')}</label>
           <select data-tour="language" id="interface-language" aria-label={t('Interface language')} value={language} onChange={event => setLanguage(event.target.value as 'tr' | 'en')} className="h-9 min-w-0 flex-1 rounded-lg border border-white/[0.08] bg-[#161b22] px-2 text-xs text-gray-300 outline-none focus:border-violet-400/50">
             <option value="tr">{t('Turkish')}</option><option value="en">{t('English')}</option>

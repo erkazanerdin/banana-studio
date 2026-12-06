@@ -2011,7 +2011,7 @@ export const Gallery: React.FC<GalleryProps> = ({
   if (isEmpty && !currentFolderId && !showFavoritesOnly) {
     return (
       <div
-        className="relative flex-1 flex min-h-screen flex-col overflow-y-auto custom-scrollbar bg-[#0d1117] text-gray-600"
+        className="gallery-empty-area relative flex-1 flex min-h-screen flex-col overflow-y-auto custom-scrollbar bg-[#0d1117] text-gray-600"
         style={isReadOnly ? undefined : { paddingBottom: 'var(--generation-bar-safe-area, 16rem)' }}
       >
         {searchDialog}
@@ -2101,7 +2101,7 @@ export const Gallery: React.FC<GalleryProps> = ({
   return (
     <div
       ref={scrollContainerRef}
-      className={`flex-1 overflow-y-auto overflow-x-clip bg-[#0d1117] relative min-h-screen custom-scrollbar ${isReadOnly ? 'pb-8' : ''} ${dragOverTarget === 'current-folder' ? 'ring-2 ring-inset ring-violet-400/60' : ''}`}
+      className={`gallery-scroll-area flex-1 overflow-y-auto overflow-x-clip bg-[#0d1117] relative min-h-screen custom-scrollbar ${isReadOnly ? 'pb-8' : ''} ${dragOverTarget === 'current-folder' ? 'ring-2 ring-inset ring-violet-400/60' : ''}`}
       style={isReadOnly ? undefined : { paddingBottom: 'var(--generation-bar-safe-area, 16rem)' }}
       onDragOver={isReadOnly ? undefined : (e) => handleFolderDragOver(e, currentFolderId, 'current-folder')}
       onDragLeave={handleFolderDragLeave}

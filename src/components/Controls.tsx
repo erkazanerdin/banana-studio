@@ -2117,7 +2117,7 @@ export const Controls: React.FC<ControlsProps> = ({
   if (isMinimized) {
     return (
       <>
-        <div ref={generationBarRef} className="fixed bottom-4 left-[calc(50%+34px)] z-[120] w-[calc(100%-100px)] max-w-[480px] -translate-x-1/2 sm:bottom-5 sm:w-auto md:left-[calc(50%+116px)]">
+        <div ref={generationBarRef} className="generation-composer generation-composer-collapsed fixed bottom-4 left-[calc(50%+34px)] z-[120] w-[calc(100%-100px)] max-w-[480px] -translate-x-1/2 sm:bottom-5 sm:w-auto lg:left-[calc(50%+116px)]">
             <button onClick={() => setIsMinimized(false)} className="group flex h-16 w-full min-w-0 items-center justify-between gap-3 rounded-[1.4rem] border border-white/[0.1] bg-[#121821]/95 py-2 pl-2.5 pr-3.5 shadow-[0_18px_64px_rgba(0,0,0,0.58),0_0_0_1px_rgba(139,92,246,0.04)] backdrop-blur-2xl transition-all hover:-translate-y-0.5 hover:border-violet-400/25 hover:bg-[#171e29] animate-in slide-in-from-bottom-2 sm:min-w-[380px] sm:px-3">
                 <div className="flex min-w-0 items-center gap-3">
                     <div className={`grid h-11 w-11 shrink-0 place-items-center rounded-2xl border ${activeRequests > 0 ? 'border-violet-400/25 bg-violet-500/15 text-violet-300' : 'border-lime-400/20 bg-lime-500/10 text-lime-300'}`}>
@@ -2218,7 +2218,7 @@ export const Controls: React.FC<ControlsProps> = ({
   return (
     <div 
         ref={generationBarRef}
-        className="fixed bottom-0 left-[calc(50%+34px)] z-[120] w-[calc(100%-84px)] max-w-[1400px] -translate-x-1/2 px-0 sm:bottom-4 sm:px-4 md:left-[calc(50%+116px)] md:w-[calc(100%-248px)]"
+        className="generation-composer generation-composer-expanded fixed bottom-0 left-[calc(50%+34px)] z-[120] w-[calc(100%-84px)] max-w-[1400px] -translate-x-1/2 px-0 sm:bottom-4 sm:px-4 lg:left-[calc(50%+116px)] lg:w-[calc(100%-248px)]"
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
@@ -2249,7 +2249,7 @@ export const Controls: React.FC<ControlsProps> = ({
           setGenerationError(null);
         }}
       />}
-      <div className={`${PROMPT_PANEL_CLASS} rounded-t-[1.6rem] rounded-b-none border border-x-0 border-b-0 pb-[max(0.625rem,env(safe-area-inset-bottom))] animate-in slide-in-from-bottom duration-300 sm:rounded-[1.6rem] sm:border ${
+      <div className={`generation-composer-panel ${PROMPT_PANEL_CLASS} rounded-t-[1.6rem] rounded-b-none border border-x-0 border-b-0 pb-[max(0.625rem,env(safe-area-inset-bottom))] animate-in slide-in-from-bottom duration-300 sm:rounded-[1.6rem] sm:border ${
           (isDragging || isDraggingSavedRef) ? 'border-violet-400/70 bg-violet-950/80' : 'border-white/[0.09]'
       }`}>
         
