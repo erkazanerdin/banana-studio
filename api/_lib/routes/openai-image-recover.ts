@@ -1,9 +1,18 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { applyCors, createServiceRoleClient, createUserScopedClient, requireUser } from '../auth.js';
 import { readStoredImageWithRetry, signedMediaUrl } from '../imageStorage.js';
+import { normalizeHermesRaster } from '../hermesImage.js';
 import { RECOVERABLE_IMAGE_MODELS } from '../../../src/lib/images/openaiImage.js';
 
 export const config = { maxDuration: 60 };
+const withinDeadline = async <T>(work: PromiseLike<T>, deadline: number): Promise<T> => {
+  const remaining = Math.min(10_000, deadline - Date.now());
+  if (remaining <= 0) throw new Error('Image recovery timed out. Try again shortly.');
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([work, new Promise<T>((_, reject) => { timer = setTimeout(() => reject(new Error('Image recovery timed out. Try again shortly.')), remaining); })]);
+  } finally { if (timer) clearTimeout(timer); }
+};
 
 /** Recover an existing object only. This endpoint never calls an image provider. */
 export default async function handler(req: VercelRequest, res: VercelResponse) {
@@ -38,11 +47,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (!serviceDb) return res.status(503).json({ error: 'Secure storage access is unavailable. Try recovery again shortly.' });
   const storage = serviceDb.storage.from('media');
   const hermesTransferStorage = storage;
+  const deadline = Date.now() + 45_000;
+  let recoveredTransferPath: string | null = null;
   for (const extension of new Set([preferred, 'png', 'jpg', 'webp'])) {
     // Never trust a client or stored URL/path to choose another user's object.
     const path = `openai/${user.id}/${body.id}.${extension}`;
     let file;
-    try { file = await readStoredImageWithRetry(storage, path, row.metadata?.imageOutputSha256); }
+    try { file = await withinDeadline(readStoredImageWithRetry(storage, path, row.metadata?.imageOutputSha256), deadline); }
     catch (error: any) {
       console.warn('Image recovery storage read failed', { generationId: body.id, storageCode: error?.statusCode || error?.name || 'unknown' });
       return res.status(503).json({ error: 'Storage could not be checked. Try recovery again shortly.' });
@@ -55,14 +66,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       // the caller owns the generation. The provider is never called again.
       let transferPath = `${user.id}/hermes-transfer/${body.id}.${extension}`;
       let transferred;
-      try { transferred = await readStoredImageWithRetry(hermesTransferStorage, transferPath); }
+      try { transferred = await withinDeadline(readStoredImageWithRetry(hermesTransferStorage, transferPath), deadline); }
       catch (error: any) {
         console.warn('Hermes recovery storage read failed', { generationId: body.id, storageCode: error?.statusCode || error?.name || 'unknown' });
         return res.status(503).json({ error: 'Storage could not be checked. Try recovery again shortly.' });
       }
       if (!transferred) {
         transferPath = `hermes-transfer/${user.id}/${body.id}.${extension}`;
-        try { transferred = await readStoredImageWithRetry(hermesTransferStorage, transferPath); }
+        try { transferred = await withinDeadline(readStoredImageWithRetry(hermesTransferStorage, transferPath), deadline); }
         catch (error: any) {
           console.warn('Hermes recovery storage read failed', { generationId: body.id, storageCode: error?.statusCode || error?.name || 'unknown' });
           return res.status(503).json({ error: 'Storage could not be checked. Try recovery again shortly.' });
@@ -70,29 +81,61 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
       if (transferred) {
         let blob;
-        try { blob = await hermesTransferStorage.download(transferPath); }
+        try { blob = await withinDeadline(hermesTransferStorage.download(transferPath), deadline); }
         catch { return res.status(503).json({ error: 'The saved Hermes image could not be copied into the gallery.' }); }
         if (blob.error || !blob.data) return res.status(503).json({ error: 'The saved Hermes image could not be copied into the gallery.' });
         const contentType = extension === 'jpg' ? 'image/jpeg' : extension === 'webp' ? 'image/webp' : 'image/png';
         let saved;
-        try { saved = await storage.upload(path, Buffer.from(await blob.data.arrayBuffer()), { contentType, upsert: true }); }
+        try { saved = await withinDeadline((async () => storage.upload(path, Buffer.from(await blob.data.arrayBuffer()), { contentType, upsert: true }))(), deadline); }
         catch { return res.status(503).json({ error: 'The saved Hermes image could not be copied into the gallery.' }); }
         if (saved.error) return res.status(503).json({ error: 'The saved Hermes image could not be copied into the gallery.' });
-        await hermesTransferStorage.remove([transferPath]).catch(() => {});
-        try { file = await readStoredImageWithRetry(storage, path); }
+        try { file = await withinDeadline(readStoredImageWithRetry(storage, path), deadline); }
         catch { return res.status(503).json({ error: 'The copied Hermes image could not be verified.' }); }
+        if (file) recoveredTransferPath = transferPath;
       }
     }
     if (!file) continue;
     let url: string;
-    try { url = await signedMediaUrl(storage, path); }
+    try { url = await withinDeadline(signedMediaUrl(storage, path), deadline); }
     catch { return res.status(503).json({ error: 'The image exists, but private access could not be created. Try recovery again shortly.' }); }
     const metadata = { ...row.metadata, imageOutputSize: file.size, imageOutputBytes: file.bytes, imageStoragePath: path, storageRecoveredAt: Date.now() };
     delete metadata.error;
-    const { error: saveError } = await db.from('generations').update({ status: 'completed', url: '', storage_path: path, metadata })
-      .eq('id', body.id).eq('user_id', user.id);
+    const { error: saveError } = await withinDeadline(db.from('generations').update({ status: 'completed', url: '', storage_path: path, metadata })
+      .eq('id', body.id).eq('user_id', user.id), deadline);
     if (saveError) return res.status(503).json({ error: 'The image exists, but its gallery record could not be restored. Try recovery again shortly.' });
+    if (recoveredTransferPath) await withinDeadline(hermesTransferStorage.remove([recoveredTransferPath]), deadline).catch(() => {});
     return res.status(200).json({ id: body.id, url, storagePath: path, metadata });
+  }
+  // Some Hermes tools save an accepted raster format that the gallery only
+  // recognizes after normalization. Recover it as canonical PNG, still from
+  // this user's exact transfer key and without calling the provider.
+  for (const extension of ['avif', 'gif', 'tif', 'bmp']) {
+    for (const transferPath of [`${user.id}/hermes-transfer/${body.id}.${extension}`, `hermes-transfer/${user.id}/${body.id}.${extension}`]) {
+      try {
+        const download = await withinDeadline(hermesTransferStorage.download(transferPath), deadline);
+        if (download.error || !download.data) continue;
+        const bytes = Buffer.from(await withinDeadline(download.data.arrayBuffer(), deadline));
+        const normalized = await withinDeadline(normalizeHermesRaster(bytes), deadline);
+        const path = `openai/${user.id}/${body.id}.png`;
+        const saved = await withinDeadline(storage.upload(path, normalized, { contentType: 'image/png', upsert: true }), deadline);
+        if (saved.error) continue;
+        const file = await withinDeadline(readStoredImageWithRetry(storage, path), deadline);
+        if (!file) continue;
+        const url = await withinDeadline(signedMediaUrl(storage, path), deadline);
+        const metadata = { ...row.metadata, imageOutputSize: file.size, imageOutputBytes: file.bytes, imageStoragePath: path, storageRecoveredAt: Date.now() };
+        delete metadata.error;
+        const { error: saveError } = await withinDeadline(db.from('generations').update({ status: 'completed', url: '', storage_path: path, metadata })
+          .eq('id', body.id).eq('user_id', user.id), deadline);
+        if (saveError) return res.status(503).json({ error: 'The image exists, but its gallery record could not be restored. Try recovery again shortly.' });
+        await withinDeadline(hermesTransferStorage.remove([transferPath]), deadline).catch(() => {});
+        return res.status(200).json({ id: body.id, url, storagePath: path, metadata });
+      } catch (error: any) {
+        if (Date.now() >= deadline) {
+          console.warn('Hermes image recovery exceeded its storage deadline', { generationId: body.id, storageCode: error?.statusCode || error?.name || 'timeout' });
+          return res.status(503).json({ error: 'Storage is responding too slowly to finish recovery. The saved image was not regenerated; try recovery again shortly.' });
+        }
+      }
+    }
   }
   return res.status(404).json({ error: 'No intact saved image file was found for this generation. Recovery did not generate another image or incur a new generation charge.' });
 }

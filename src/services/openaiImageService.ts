@@ -46,6 +46,7 @@ export const recoverOpenAIImage = async (media: GeneratedMedia): Promise<Generat
   const session = await getImageSession();
   const response = await fetch('/api/openai-image-recover', {
     method: 'POST', headers: { Authorization: `Bearer ${session.access_token}`, 'Content-Type': 'application/json' },
+    signal: AbortSignal.timeout(50_000),
     body: JSON.stringify({ id: media.id }),
   });
   const data = await response.json().catch(() => null);
