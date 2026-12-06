@@ -2266,7 +2266,7 @@ export const Controls: React.FC<ControlsProps> = ({
         )}
 
         {/* Minimize Tab */}
-        <div className="absolute left-1/2 top-px flex -translate-x-1/2 -translate-y-full items-end gap-1">
+        <div className="generation-composer-minimize-row absolute left-1/2 top-px flex -translate-x-1/2 -translate-y-full items-end gap-1">
             <button 
                 onClick={() => setIsMinimized(true)}
                 className="group flex h-7 items-center gap-1.5 rounded-t-xl border border-b-0 border-white/[0.09] bg-[#121821]/95 px-3 text-gray-500 shadow-[0_-8px_22px_rgba(0,0,0,0.2)] backdrop-blur-xl transition-colors hover:text-white"
