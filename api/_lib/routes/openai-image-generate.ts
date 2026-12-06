@@ -130,6 +130,7 @@ export async function executeOpenAIImage(req:VercelRequest,res:VercelResponse,co
   let providerStatus: number | undefined;
   let providerErrorCode: string | undefined;
   let outcome: 'completed' | 'failed' | 'rejected' = 'rejected';
+  let deferAuditFinalization = false;
   let storedPath: string | undefined;
   let hermesTransferPathToClean: string | null = null;
   // Keep references/settings and the result durable even if the browser closes.
@@ -274,6 +275,22 @@ export async function executeOpenAIImage(req:VercelRequest,res:VercelResponse,co
     const message = error?.name === 'TimeoutError' && provider !== 'codex'
       ? `${PROVIDER_LABELS[provider]} exceeded the request time limit. It may still have billed this request. Check usage before generating again.`
       : error instanceof SavedImageError ? error.message : provider === 'codex' ? String(error?.message || 'Codex could not finish the image.').slice(0, 600) : provider === 'openai' ? openAIErrorMessage(error?.status, providerErrorCode) : provider === 'hermes' ? hermesImageErrorMessage(error?.status ?? providerStatus, providerErrorCode) : `${PROVIDER_LABELS[provider]} could not finish the image. Check provider usage before submitting again.`;
+    const hermesOutcomeUnknown = provider === 'hermes' && (
+      [504, 524].includes(providerStatus || error?.status || 0)
+      || ['gateway_http_504', 'gateway_http_524', 'TimeoutError', 'AbortError'].includes(providerErrorCode || error?.name || '')
+    );
+    if (hermesOutcomeUnknown) {
+      // A gateway timeout only closes our connection; it cannot prove Hermes
+      // did not finish its transfer. Keep this same queue job dispatched and
+      // observed until the existing 330s lease expires. Never retry a paid call.
+      deferAuditFinalization = true;
+      metadata.hermesOutcomeUnknownAt = Date.now();
+      metadata.hermesTimeoutMessage = message;
+      metadata.openaiError = { status: providerStatus ?? error?.status ?? null, ...(providerErrorCode ? { code: providerErrorCode } : {}) };
+      await db.from('generations').update({ status: 'processing', metadata }).eq('id', body.id).eq('user_id', user.id);
+      console.warn('Hermes image outcome is unknown; keeping the dispatched job in storage reconciliation', { id: body.id, auditId: guard.id, status: providerStatus ?? error?.status ?? null, code: providerErrorCode ?? error?.name ?? null, elapsedMs: Date.now() - startedAt });
+      return res.status(202).json({ id: body.id, code: 'IMAGE_PROVIDER_OUTCOME_UNKNOWN' });
+    }
     console.warn('OpenAI image request failed', { id: body.id, auditId: guard.id, status: providerStatus ?? null,
       code: providerErrorCode ?? null, elapsedMs: Date.now() - startedAt });
     await db.from('generations').update({ status: 'failed', metadata: { ...metadata, error: message } }).eq('id', body.id).eq('user_id', user.id);
@@ -281,6 +298,6 @@ export async function executeOpenAIImage(req:VercelRequest,res:VercelResponse,co
     await guard.finish(outcome === 'rejected' ? 'rejected' : 'failed', typeof metadata.openaiRequestId === 'string' ? metadata.openaiRequestId : null, providerStatus);
     return res.status(error?.status >= 400 && error?.status <= 599 ? error.status : 502).json({ error: message });
   } finally {
-    await guard.finish(outcome, typeof metadata.openaiRequestId === 'string' ? metadata.openaiRequestId : null, providerStatus);
+    if (!deferAuditFinalization) await guard.finish(outcome, typeof metadata.openaiRequestId === 'string' ? metadata.openaiRequestId : null, providerStatus);
   }
 }

@@ -49,7 +49,35 @@ const observeDispatchedJob = async (db:any,job:ImageJobMessage,claim:any) => {
       return;
     }
   }
-  await finish(false,row?.metadata,undefined,row?.metadata?.error||'The image worker was interrupted. The saved job was retained and generation was not repeated. Check usage before creating another image.');
+  // Hermes may finish the image tool and upload its temporary object even when
+  // Cloudflare times out the long-lived Responses stream. Reconcile that
+  // user-scoped transfer before declaring the dispatched job failed.
+  for (const extension of ['png','jpg','webp','avif','gif','tif','bmp']) {
+    const transferPaths=[`${job.userId}/hermes-transfer/${job.id}.${extension}`,`hermes-transfer/${job.userId}/${job.id}.${extension}`];
+    for (const transferPath of transferPaths) {
+      const transfer=await readStoredImage(storage,transferPath,undefined,true);
+      if (!transfer) continue;
+      const downloaded=await storage.download(transferPath);
+      if (downloaded.error || !downloaded.data) throw new Error('Hermes transfer exists but could not be copied yet.');
+      const bytes=Buffer.from(await downloaded.data.arrayBuffer());
+      const target=`openai/${job.userId}/${job.id}.${extension}`;
+      const mime=({png:'image/png',jpg:'image/jpeg',webp:'image/webp',avif:'image/avif',gif:'image/gif',tif:'image/tiff',bmp:'image/bmp'} as const)[extension as 'png'|'jpg'|'webp'|'avif'|'gif'|'tif'|'bmp'];
+      const saved=await storage.upload(target,bytes,{contentType:mime,upsert:true});
+      if (saved.error) throw new Error('Hermes transfer exists but could not be copied into gallery storage.');
+      const verified=await readStoredImage(storage,target,undefined,true);
+      if (!verified) throw new Error('Copied Hermes image could not be verified.');
+      await storage.remove([transferPath]).catch(()=>{});
+      const metadata={...row?.metadata,imageOutputSize:verified.size,imageOutputBytes:verified.bytes,imageStoragePath:target,storageRecoveredAt:Date.now()};
+      delete metadata.hermesTimeoutMessage;
+      await finish(true,metadata,target);
+      if (claim.audit) await finishAudit(db,claim.audit).finish('completed',row?.metadata?.openaiRequestId,200);
+      return;
+    }
+  }
+  const terminalError=row?.metadata?.hermesOutcomeUnknownAt
+    ? 'Hermes timed out before Banana Studio could verify a saved image. The same paid request was never repeated. Use “Recover saved image” once more before starting a new generation, and check Hermes usage if the file is still missing.'
+    : row?.metadata?.error||'The image worker was interrupted. The saved job was retained and generation was not repeated. Check usage before creating another image.';
+  await finish(false,row?.metadata,undefined,terminalError);
   if (claim.audit) await finishAudit(db,claim.audit).finish('failed',row?.metadata?.openaiRequestId);
 };
 
@@ -94,6 +122,7 @@ export const runImageJob = async (db:any,job:ImageJobMessage) => {
         return deferred===true;
       },
     });
+    if (result?.code==='IMAGE_PROVIDER_OUTCOME_UNKNOWN') throw new ImageJobWait(30);
     if (rateLimitDelay || result?.code==='IMAGE_PROVIDER_RATE_STATE_UNKNOWN') throw new ImageJobWait(rateLimitDelay || Number(result.retryAfter) || 60);
     // The lease ended before dispatch, so no provider request was sent. Leave
     // the job unfinished: claim_image_job reclaims it on redelivery and bounds

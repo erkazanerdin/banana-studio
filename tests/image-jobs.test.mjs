@@ -88,6 +88,29 @@ const withJobs = async run => {
 };
 const expireLease=(store,id)=>{const job=store.job(id);job.claimedAt=0;job.retryAt=0;store.job(id,job);};
 
+test('a timed-out Hermes dispatch is observed once and a late transfer is recovered without another provider call',async()=>{
+  const directory=fs.mkdtempSync(path.join(os.tmpdir(),'banana-jobs-')),store=new LocalWorkspace(directory),oldUrl=process.env.SUPABASE_URL,oldEnv=process.env.VERCEL_ENV;
+  const png=Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010806000000001f15c4890000000d49444154789c6360000002000154a24f5d0000000049454e44ae426082','hex');
+  try{
+    store.origin='http://127.0.0.1:12345';process.env.SUPABASE_URL=store.origin;delete process.env.VERCEL_ENV;
+    const db=store.client(true),id='hermes-late';
+    store.workerRpc('enqueue_image_job',{p_id:id,p_metadata:{},p_payload:{id,model:'gpt-image-2.5-sunburst',provider:'hermes',prompt:'p',displayPrompt:'p',aspectRatio:'1:1',resolution:'1K',options:{},referenceImages:[],privateReferencePaths:[],folderId:null}});
+    const claim=store.workerRpc('claim_image_job',{p_id:id,p_claim:'claim-hermes'});
+    assert.equal(claim.action,'prepare');
+    assert.equal(store.workerRpc('dispatch_image_job',{p_id:id,p_claim:'claim-hermes',p_metadata:{hermesOutcomeUnknownAt:Date.now()}}),true);
+    const job=store.job(id);job.dispatchedAt=Date.now()-331_000;store.job(id,job);
+    await store.upload(`${store.user.id}/hermes-transfer/${id}.png`,png);
+    await runImageJob(db,{id,userId:store.user.id});
+    assert.equal(store.job(id).state,'completed');
+    assert.equal(store.get('generations',id).status,'completed');
+    assert.equal(store.get('generations',id).storage_path,`openai/${store.user.id}/${id}.png`);
+    assert.ok(await readStoredImageForTest(db.storage.from('media'),`openai/${store.user.id}/${id}.png`));
+    assert.deepEqual(store.db.prepare('SELECT payload FROM ledger').all().map(r=>JSON.parse(r.payload).state),['completed']);
+  }finally{store.close();fs.rmSync(directory,{recursive:true,force:true});if(oldUrl===undefined)delete process.env.SUPABASE_URL;else process.env.SUPABASE_URL=oldUrl;if(oldEnv!==undefined)process.env.VERCEL_ENV=oldEnv;}
+});
+
+const readStoredImageForTest=async(storage,path)=>{const {data,error}=await storage.download(path);return !error&&data?Buffer.from(await data.arrayBuffer()):null;};
+
 test('a claim lost during slow preparation is retried, not failed, and the retries are bounded',()=>withJobs(async({store,db,provider,enqueue,audits})=>{
   enqueue('slow');
   // The lease expired before dispatch, so dispatch_image_job refuses the claim.
