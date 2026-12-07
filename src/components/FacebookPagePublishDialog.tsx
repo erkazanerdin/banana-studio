@@ -157,7 +157,7 @@ export function FacebookPagePublishDialog({ media }: { media?: GeneratedMedia; k
     <button type="button" onClick={event => { event.stopPropagation(); openDialog(); }} className="w-full rounded-xl border border-blue-400/30 bg-blue-700/70 py-3 text-white hover:bg-blue-600 flex items-center justify-center gap-2 transition-colors font-medium">
       <Facebook size={16} />{t('Publish to Facebook')}
     </button>
-    {open && createPortal(<div className="fixed inset-0 z-[500] flex items-center justify-center overflow-hidden bg-black/75 p-4 backdrop-blur-sm" onMouseDown={event => { if (event.target === event.currentTarget) setOpen(false); }}>
+    {open && createPortal(<div className="facebook-publish-overlay fixed inset-0 z-[500] flex items-center justify-center overflow-hidden bg-black/75 p-4 backdrop-blur-sm" onMouseDown={event => { if (event.target === event.currentTarget) setOpen(false); }}>
       <section role="dialog" aria-modal="true" aria-labelledby="facebook-publish-title" className="my-auto grid h-[min(92dvh,900px)] max-h-[92dvh] w-full max-w-6xl grid-rows-[minmax(0,1fr)] grid-cols-1 overflow-hidden rounded-2xl border border-white/10 bg-[#141922] shadow-2xl md:grid-cols-[minmax(0,1fr)_320px]">
         <form onSubmit={submit} onChangeCapture={() => setDraftSaved(false)} className="flex min-h-0 flex-col overflow-hidden p-5 sm:p-6">
           <header className="mb-5 flex shrink-0 items-start justify-between gap-3">

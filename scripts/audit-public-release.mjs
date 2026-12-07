@@ -46,20 +46,43 @@ async function sourceFiles(root, relative = '') {
   return files;
 }
 
+function vercelIgnoreRules(contents) {
+  return contents.split(/\r?\n/).map(line => line.trim()).filter(line => line && !line.startsWith('#'));
+}
+
+function isVercelIgnored(name, rules) {
+  const normalized = name.replaceAll('\\', '/');
+  let ignored = false;
+  for (let rule of rules) {
+    const negate = rule.startsWith('!');
+    if (negate) rule = rule.slice(1);
+    const directory = rule.endsWith('/');
+    rule = rule.replace(/^\//, '').replace(/\/$/, '');
+    const escaped = rule.replace(/[.+^${}()|[\]\\]/g, '\\$&').replaceAll('**', '\u0000').replaceAll('*', '[^/]*').replaceAll('?', '[^/]').replaceAll('\u0000', '.*');
+    const regex = new RegExp(rule.includes('/') ? `^${escaped}(?:/.*)?$` : `(?:^|/)${escaped}$`);
+    if (regex.test(normalized) || (directory && normalized.startsWith(`${rule}/`))) ignored = !negate;
+  }
+  return ignored;
+}
+
 export async function auditPublicRelease(root, { history = false } = {}) {
   root = path.resolve(root);
   const findings = [];
   const discovered = await sourceFiles(root);
+  let vercelRules = [];
+  try { vercelRules = vercelIgnoreRules(await fs.readFile(path.join(root, '.vercelignore'), 'utf8')); } catch { /* A source copy may not use Vercel. */ }
   let tracked=[];
   try { tracked=execFileSync('git',['ls-files','-z'],{cwd:root,encoding:'utf8',stdio:['ignore','pipe','ignore']}).split('\0').filter(Boolean); } catch { /* A pre-Git source copy is still audited. */ }
-  const files=[...new Set([...discovered,...tracked])];
+  // Mirror Vercel's upload exclusions for untracked workspace artifacts, while
+  // always scanning Git-tracked files even if a broad ignore rule matches.
+  const files=[...new Set([...discovered.filter(name => !isVercelIgnored(name, vercelRules)),...tracked])];
   for (const name of files) {
     const stat = await fs.lstat(path.join(root, name));
     if (stat.isSymbolicLink()) { findings.push({ path: name, rule: 'unreviewed-symlink' }); continue; }
     findings.push(...inspectContent(name, await fs.readFile(path.join(root, name))));
   }
   const migrations = files.filter(name => name.startsWith('supabase/migrations/') && name.endsWith('.sql')).sort();
-  for (const guide of ['docs/en/deploy.md', 'docs/tr/deploy.md']) {
+  for (const guide of migrations.length ? ['docs/en/deploy.md', 'docs/tr/deploy.md'] : []) {
     const guidePath = path.join(root, guide);
     let contents;
     try { contents = await fs.readFile(guidePath, 'utf8'); }

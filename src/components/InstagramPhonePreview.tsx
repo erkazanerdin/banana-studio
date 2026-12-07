@@ -25,7 +25,7 @@ export function InstagramPhonePreview({ media, format, caption, username }: { me
   const description = <div className="px-3 pb-4 text-xs leading-relaxed break-words whitespace-pre-wrap"><strong>@{username}</strong>{' '}{expanded || caption.length <= 130 ? caption : caption.slice(0,130) + '…'}{caption.length > 130 && <button type="button" className="ml-1 text-gray-400 underline" onClick={() => setExpanded(!expanded)}>{t(expanded ? 'Show less' : 'Show more')}</button>}</div>;
   return <section className="min-w-0 space-y-3" aria-label={t('Instagram preview')}>
     <h3 className="text-sm font-semibold">{t('Instagram preview')} · {t('Live preview')}</h3>
-    <div className="mx-auto w-full max-w-[320px] rounded-[36px] border-[6px] border-gray-700 bg-black p-1 shadow-xl">
+    <div className="instagram-phone-preview-frame mx-auto w-full max-w-[320px] rounded-[36px] border-[6px] border-gray-700 bg-black p-1 shadow-xl">
       <div className="mx-auto my-1 h-3 w-20 rounded-full bg-gray-800" />
       <div className="h-[560px] max-h-[65vh] overflow-y-auto overscroll-contain rounded-[22px] bg-[#101318] text-white">
         <div className="flex items-center gap-2 p-3 text-xs"><div className="grid h-7 w-7 place-items-center rounded-full bg-gradient-to-br from-amber-400 to-fuchsia-600">{username.slice(0,1).toUpperCase()}</div><strong>@{username}</strong><span className="ml-auto">•••</span></div>

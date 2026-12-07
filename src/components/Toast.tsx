@@ -58,7 +58,7 @@ const ToastItem: React.FC<ToastItemProps> = ({ toast, onDismiss }) => {
 
   return (
     <div
-      className={`relative flex items-start gap-3 p-4 rounded-xl border backdrop-blur-md shadow-2xl transition-all duration-200 min-w-[320px] max-w-[400px] ${
+      className={`gallery-toast-item relative flex items-start gap-3 p-4 rounded-xl border backdrop-blur-md shadow-2xl transition-all duration-200 min-w-[320px] max-w-[400px] ${
         borderColors[toast.type]
       } ${bgColors[toast.type]} bg-[#161b22]/95 ${
         isExiting ? 'opacity-0 translate-x-4' : 'opacity-100 translate-x-0'
@@ -121,7 +121,7 @@ export const ToastContainer: React.FC<ToastContainerProps> = ({ toasts, onDismis
   const otherCount = toasts.length - loadingCount;
 
   return (
-    <div className="fixed top-4 right-4 z-[200] flex flex-col gap-2">
+    <div className="gallery-toast-container fixed top-4 right-4 z-[200] flex flex-col gap-2">
       {/* Header with minimize/dismiss all when multiple toasts */}
       {toasts.length > 1 && (
         <div className="flex items-center justify-between gap-2 px-3 py-2 bg-[#161b22]/95 backdrop-blur-md border border-gray-700/50 rounded-xl shadow-lg">
@@ -156,7 +156,7 @@ export const ToastContainer: React.FC<ToastContainerProps> = ({ toasts, onDismis
       
       {/* Toast list */}
       {!isMinimized && (
-        <div className="flex flex-col gap-2 max-h-[60vh] overflow-y-auto custom-scrollbar">
+        <div className="gallery-toast-list flex flex-col gap-2 max-h-[60vh] overflow-y-auto custom-scrollbar">
       {toasts.map((toast) => (
         <ToastItem key={toast.id} toast={toast} onDismiss={onDismiss} />
       ))}

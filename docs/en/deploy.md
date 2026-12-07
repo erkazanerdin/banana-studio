@@ -75,6 +75,9 @@ Use an empty project reserved for this application. The baseline creates tables 
 41. Run [`20261203170000_meta_publish_history_archive_claim_compat.sql`](../../supabase/migrations/20261203170000_meta_publish_history_archive_claim_compat.sql) so publication-history archive RPCs accept current service-role claims.
 42. Run [`20261203180000_meta_facebook_pages.sql`](../../supabase/migrations/20261203180000_meta_facebook_pages.sql) to store admin-connected Facebook Page credentials separately from Instagram accounts.
 43. Run [`20261204100000_meta_facebook_page_publish_jobs.sql`](../../supabase/migrations/20261204100000_meta_facebook_page_publish_jobs.sql) to create the Facebook Page text/image publishing queue, scheduling and history records.
+44. Run [`20261204120000_publication_history_snapshots.sql`](../../supabase/migrations/20261204120000_publication_history_snapshots.sql) to retain media and post details in publication-history snapshots.
+45. Run [`20261204153000_meta_facebook_page_post_drafts.sql`](../../supabase/migrations/20261204153000_meta_facebook_page_post_drafts.sql) to save and reopen Facebook Page post drafts for editing.
+46. Run [`20261205090000_campaign_reviews.sql`](../../supabase/migrations/20261205090000_campaign_reviews.sql) to securely store campaign review links and feedback.
 
 **Alternative: apply migrations with the Supabase CLI.** From the repository root, sign in, link the new empty project, and preview the migration list first:
 

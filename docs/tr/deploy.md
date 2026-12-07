@@ -75,6 +75,9 @@ Bu uygulamaya ayrılmış boş bir proje kullan. Başlangıç SQL'i sabit adlarl
 41. Yayın geçmişi arşivleme RPC'lerinin güncel servis rolü claim biçimiyle çalışması için [`20261203170000_meta_publish_history_archive_claim_compat.sql`](../../supabase/migrations/20261203170000_meta_publish_history_archive_claim_compat.sql) migration'ını çalıştır.
 42. Yöneticiye özel Facebook Sayfası kimlik bilgilerini Instagram hesaplarından ayrı şifreli saklamak için [`20261203180000_meta_facebook_pages.sql`](../../supabase/migrations/20261203180000_meta_facebook_pages.sql) migration'ını çalıştır.
 43. Facebook Sayfası metin/görsel yayın kuyruğunu, zamanlama ve geçmiş kayıtlarını oluşturmak için [`20261204100000_meta_facebook_page_publish_jobs.sql`](../../supabase/migrations/20261204100000_meta_facebook_page_publish_jobs.sql) migration'ını çalıştır.
+44. Yayın geçmişi kayıtlarında medya ve gönderi ayrıntılarının anlık görüntüsünü saklamak için [`20261204120000_publication_history_snapshots.sql`](../../supabase/migrations/20261204120000_publication_history_snapshots.sql) migration'ını çalıştır.
+45. Facebook Sayfası gönderi taslaklarını kaydedip yeniden düzenlemek için [`20261204153000_meta_facebook_page_post_drafts.sql`](../../supabase/migrations/20261204153000_meta_facebook_page_post_drafts.sql) migration'ını çalıştır.
+46. Kampanya inceleme bağlantılarının ve geri bildirimlerinin güvenli biçimde saklanması için [`20261205090000_campaign_reviews.sql`](../../supabase/migrations/20261205090000_campaign_reviews.sql) migration'ını çalıştır.
 
 **Alternatif: Supabase CLI ile migration'ları uygula.** Repo kökünde CLI oturumunu aç, yeni boş projeye bağlan ve uygulanacak listeyi önce ön izle:
 

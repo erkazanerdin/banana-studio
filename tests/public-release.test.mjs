@@ -22,10 +22,26 @@ test('fresh source scans reject unexpected private files and external symlinks',
     await fs.writeFile(path.join(root, 'source.ts'), 'export const name = "Banana Studio";');
     assert.equal((await auditPublicRelease(root)).ok, true);
     await fs.writeFile(path.join(root, '.env.local'), 'OPENAI_API_KEY=');
-    await fs.symlink(os.tmpdir(), path.join(root, 'external'),process.platform==='win32'?'junction':'dir');
+    let symlinkCreated = true;
+    try { await fs.symlink(os.tmpdir(), path.join(root, 'external'),process.platform==='win32'?'junction':'dir'); }
+    catch (error) { if (process.platform !== 'win32' || error.code !== 'EPERM') throw error; symlinkCreated = false; }
     const result = await auditPublicRelease(root);
     assert.equal(result.ok, false);
-    assert.deepEqual(result.findings.map(f => f.rule).sort(), ['private-file', 'unreviewed-symlink']);
+    assert.deepEqual(result.findings.map(f => f.rule).sort(), symlinkCreated ? ['private-file', 'unreviewed-symlink'] : ['private-file']);
+  } finally { await fs.rm(root, { recursive: true, force: true }); }
+});
+
+test('release audit respects Vercel exclusions for untracked workspace artifacts', async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'banana-vercel-ignore-audit-'));
+  try {
+    await fs.writeFile(path.join(root, 'source.ts'), 'export const name = "Atomic Studio";');
+    await fs.writeFile(path.join(root, '.vercelignore'), '.env.*\nwork/\n');
+    await fs.writeFile(path.join(root, '.env.local'), 'OPENAI_API_KEY=private');
+    await fs.mkdir(path.join(root, 'work'));
+    await fs.writeFile(path.join(root, 'work', 'run.log'), 'private runtime log');
+    const result = await auditPublicRelease(root);
+    assert.equal(result.ok, true);
+    assert.ok(!result.findings.some(f => f.path === '.env.local' || f.path === 'work/run.log'));
   } finally { await fs.rm(root, { recursive: true, force: true }); }
 });
 

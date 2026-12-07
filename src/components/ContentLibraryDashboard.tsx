@@ -65,7 +65,7 @@ export function ContentLibraryDashboard({ onClose, storageKey, images, onOpenIns
   const fieldClass = 'rounded-xl border border-white/[0.08] bg-white/[0.03]';
 
   return createPortal(<div role="presentation" onMouseDown={event => { if (event.target === event.currentTarget && !busyId) onClose(); }} className="fixed inset-0 z-[14000] flex items-center justify-center bg-black/75 p-3 backdrop-blur-sm sm:p-6">
-    <section role="dialog" aria-modal="true" aria-labelledby="content-library-title" className="flex max-h-[90dvh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#101720] text-white shadow-2xl">
+    <section role="dialog" aria-modal="true" aria-labelledby="content-library-title" className="mobile-fullscreen-dialog flex max-h-[90dvh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#101720] text-white shadow-2xl">
       <header className="flex items-center justify-between border-b border-white/[0.08] px-5 py-4">
         <div><h2 id="content-library-title" className="text-base font-semibold">{campaignOnly ? t('Campaign management') : t('Content library')}</h2><p className="mt-1 text-xs text-gray-400">{campaignOnly ? t('Create, find and edit your saved campaigns.') : t('Manage Instagram drafts and saved campaigns from one place.')}</p></div>
         <button type="button" onClick={onClose} aria-label={t('Close')} className="rounded-lg p-2 text-gray-400 hover:bg-white/5 hover:text-white"><X size={18} /></button>

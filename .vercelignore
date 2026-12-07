@@ -5,6 +5,9 @@
 .env.*
 !.env.example
 outputs/
+work/
+logs/
+*.log
 .venv/
 __pycache__/
 .cursor/
