@@ -4,6 +4,25 @@ import ReactDOM from 'react-dom/client';
 import { validateWorkspaceConfig } from './lib/config/runtimeConfig';
 import { getStoredLanguage, translateText } from './i18n/LocaleProvider';
 
+// A deployment can replace hashed lazy chunks while an existing tab still has
+// the previous entry bundle. Recover once by loading the current HTML instead
+// of leaving actions such as video generation stuck on a stale chunk URL.
+const PRELOAD_RECOVERY_KEY = 'atomic-studio:preload-recovery';
+window.addEventListener('vite:preloadError', (event) => {
+  event.preventDefault();
+  let alreadyReloaded = false;
+  try {
+    alreadyReloaded = sessionStorage.getItem(PRELOAD_RECOVERY_KEY) === '1';
+    if (!alreadyReloaded) sessionStorage.setItem(PRELOAD_RECOVERY_KEY, '1');
+  } catch {
+    // Storage can be disabled; the reload is still useful even without a loop guard.
+  }
+  if (!alreadyReloaded) window.location.reload();
+});
+window.setTimeout(() => {
+  try { sessionStorage.removeItem(PRELOAD_RECOVERY_KEY); } catch { /* Ignore unavailable storage. */ }
+}, 20_000);
+
 const rootElement = document.getElementById('root');
 if (!rootElement) {
   throw new Error("Could not find root element to mount to");
