@@ -33,7 +33,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         if (body[field] != null && (!Array.isArray(body[field]) || body[field].some((url: unknown) => !isReferenceUrl(url) && !(provider === 'openrouter' && typeof url === 'string' && /^data:image\/(?:png|jpeg|webp);base64,[a-zA-Z0-9+/=]+$/.test(url))))) return res.status(400).json({ error: 'Invalid reference media.' });
       }
       const registry = await prepareTaskRegistry(res); if (!registry) return;
-      if (body.generationId && !await requireSavedVideo(registry, res, body.generationId, user.id)) return;
+      if (body.generationId && !await requireSavedVideo(req, res, body.generationId, user.id)) return;
       guard = await startPaidRequest(req, res, user, 'image', provider === 'fal' ? 'fal.ai' : 'OpenRouter');
       if (!guard) return;
       const fal = falSeedanceInput(body);
@@ -49,7 +49,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const taskId = `bs_${provider}_${body.videoModel}_${id}`;
       acceptedTaskId = true;
       await registerProviderTask(registry, provider, taskId, user.id);
-      if (body.generationId && !await saveGenerationTask(registry, body.generationId, user.id, taskId)) {
+      if (body.generationId && !await saveGenerationTask(req, body.generationId, user.id, taskId)) {
         return res.status(503).json({ error: `Generation was submitted, but its saved video could not be updated (Task: ${taskId}). Do not submit again; check task history or contact an administrator.`, taskId });
       }
       return res.status(200).json({ taskId, provider, endpoint: provider === 'fal' ? fal.endpoint : `openrouter/bytedance/${body.videoModel}` });

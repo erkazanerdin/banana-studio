@@ -198,7 +198,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     const registry = await prepareTaskRegistry(res);
     if (!registry) return;
-    if (body.generationId && !await requireSavedVideo(registry, res, body.generationId, user.id)) return;
+    if (body.generationId && !await requireSavedVideo(req, res, body.generationId, user.id)) return;
     guard = await startPaidRequest(req, res, user, 'image', 'EvoLink');
     if (!guard) return;
 
@@ -230,7 +230,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     acceptedTaskId = data.id;
     await registerProviderTask(registry, 'evolink', data.id, user.id);
-    if (body.generationId && !await saveGenerationTask(registry, body.generationId, user.id, data.id)) {
+    if (body.generationId && !await saveGenerationTask(req, body.generationId, user.id, data.id)) {
       return res.status(503).json({ error: `Generation was submitted, but its saved video could not be updated (Task: ${data.id}). Do not submit again; check task history or contact an administrator.`, taskId: data.id });
     }
 
