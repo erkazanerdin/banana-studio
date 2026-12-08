@@ -406,6 +406,23 @@ const CustomVideoPlayer: React.FC<{
   const [videoAspectRatio, setVideoAspectRatio] = useState(16 / 9);
   const [playerSize, setPlayerSize] = useState<{ width: number; height: number } | null>(null);
   const controlsHideTimerRef = useRef<number | null>(null);
+  const metadataTimeoutRef = useRef<number | null>(null);
+  const onErrorRef = useRef(onError);
+  onErrorRef.current = onError;
+
+  // Some storage/proxy failures leave a <video> element black forever without
+  // firing `error`. Detect that case and expose the existing recovery action.
+  useEffect(() => {
+    if (metadataTimeoutRef.current !== null) window.clearTimeout(metadataTimeoutRef.current);
+    metadataTimeoutRef.current = window.setTimeout(() => {
+      const video = videoRef.current;
+      if (video && video.readyState < HTMLMediaElement.HAVE_METADATA) onErrorRef.current?.();
+    }, 30_000);
+    return () => {
+      if (metadataTimeoutRef.current !== null) window.clearTimeout(metadataTimeoutRef.current);
+      metadataTimeoutRef.current = null;
+    };
+  }, [src]);
 
   useEffect(() => {
     setIsPlaying(false);
@@ -672,6 +689,8 @@ const CustomVideoPlayer: React.FC<{
           if (!useNativeControls) void togglePlayback();
         }}
         onLoadedMetadata={(event) => {
+          if (metadataTimeoutRef.current !== null) window.clearTimeout(metadataTimeoutRef.current);
+          metadataTimeoutRef.current = null;
           if (event.currentTarget.videoWidth > 0 && event.currentTarget.videoHeight > 0) {
             setVideoAspectRatio(event.currentTarget.videoWidth / event.currentTarget.videoHeight);
           }
@@ -684,7 +703,11 @@ const CustomVideoPlayer: React.FC<{
         onPause={() => setIsPlaying(false)}
         onEnded={() => setIsPlaying(false)}
         onVolumeChange={(event) => setIsMuted(event.currentTarget.muted || event.currentTarget.volume === 0)}
-        onError={onError}
+        onError={() => {
+          if (metadataTimeoutRef.current !== null) window.clearTimeout(metadataTimeoutRef.current);
+          metadataTimeoutRef.current = null;
+          onError?.();
+        }}
       />
 
       {!useNativeControls && controlsVisible && (
@@ -942,11 +965,13 @@ export const Gallery: React.FC<GalleryProps> = ({
   const suppressViewerClickUntilRef = useRef(0);
   const [promptCopied, setPromptCopied] = useState(false);
   const [providerPromptCopied, setProviderPromptCopied] = useState(false);
+  const [taskIdCopied, setTaskIdCopied] = useState(false);
 
   // Clear "Copied" badge when the user navigates to a different detail item.
   useEffect(() => {
     setPromptCopied(false);
     setProviderPromptCopied(false);
+    setTaskIdCopied(false);
   }, [selectedImageId]);
 
   const handleCopyPrompt = useCallback(async (text: string) => {
@@ -3487,6 +3512,30 @@ export const Gallery: React.FC<GalleryProps> = ({
                             ? `${Math.floor(selectedMedia.generationTime / 60)}m ${selectedMedia.generationTime % 60}s`
                             : `${selectedMedia.generationTime}s`}
                       </span>
+                    </div>
+                  )}
+                  {selectedMedia.taskId && (
+                    <div className="col-span-2 bg-gray-800/30 rounded-lg p-3 border border-gray-700/30">
+                      <div className="flex items-center justify-between gap-3 mb-1">
+                        <span className="text-[10px] font-bold text-gray-500 uppercase">{__bsT("Provider task ID")}</span>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            try {
+                              await navigator.clipboard.writeText(selectedMedia.taskId || '');
+                              setTaskIdCopied(true);
+                              window.setTimeout(() => setTaskIdCopied(false), 1500);
+                            } catch (error) {
+                              console.warn('Copy provider task ID failed', error);
+                            }
+                          }}
+                          className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] text-gray-300 hover:bg-gray-700/60"
+                        >
+                          {taskIdCopied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+                          {taskIdCopied ? __bsT("Copied") : __bsT("Copy")}
+                        </button>
+                      </div>
+                      <code className="block break-all text-xs text-gray-300">{selectedMedia.taskId}</code>
                     </div>
                   )}
                 </div>

@@ -1451,6 +1451,19 @@ const saveVideoWithoutQueue = async (
           }
           videoBlob = await response.blob();
         }
+        if (videoBlob.size < 256) {
+          throw new Error('The video provider returned an empty or incomplete video file. The generation task is still available to retry.');
+        }
+        const headerBytes = new Uint8Array(await videoBlob.slice(0, 256).arrayBuffer());
+        const headerText = String.fromCharCode(...headerBytes);
+        const hasMp4Container = headerText.includes('ftyp');
+        const hasQuickTimeContainer = headerText.includes('qt  ');
+        const hasWebmContainer = headerBytes[0] === 0x1a && headerBytes[1] === 0x45 && headerBytes[2] === 0xdf && headerBytes[3] === 0xa3;
+        const hasMpegTransportStream = headerBytes[0] === 0x47 && (headerBytes[188] === 0x47 || headerBytes[192] === 0x47);
+        const declaredVideo = /^(?:video\/|application\/mp4)/i.test(videoBlob.type || responseType);
+        if (!hasMp4Container && !hasQuickTimeContainer && !hasWebmContainer && !hasMpegTransportStream && !declaredVideo) {
+          throw new Error('The provider response is not a recognized video file. It was not added to the gallery as a playable video.');
+        }
         storageSizeBytes = videoBlob.size;
         const containerBrand = videoBlob.size >= 12
           ? String.fromCharCode(...new Uint8Array(await videoBlob.slice(8, 12).arrayBuffer()))
