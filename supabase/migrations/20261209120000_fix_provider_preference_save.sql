@@ -4,8 +4,13 @@ AS $$
 DECLARE
   item record;
   preference_count integer;
+  v_role text;
 BEGIN
-  IF current_setting('request.jwt.claim.role', true) IS DISTINCT FROM 'service_role' THEN
+  v_role := COALESCE(
+    NULLIF(current_setting('request.jwt.claim.role', true), ''),
+    NULLIF(current_setting('request.jwt.claims', true), '')::jsonb ->> 'role'
+  );
+  IF v_role IS DISTINCT FROM 'service_role' THEN
     RAISE EXCEPTION 'service role required';
   END IF;
   IF jsonb_typeof(p_preferences) IS DISTINCT FROM 'object' THEN
