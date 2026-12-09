@@ -2961,12 +2961,16 @@ export const Gallery: React.FC<GalleryProps> = ({
                   aria-label={`${loadingTitle}${showLoadingProgress ? ` ${estimatedProgress ? 'estimated ' : ''}${pct}%` : ''}`}
                   title={estimatedProgress ? __bsT("Estimated progress. OpenAI does not report a completion percentage.") : undefined}
                 >
-                  {isVideoLoading && !isReadOnly && (
+                  {!isReadOnly && (
                     <button
                       onClick={(e) => { e.stopPropagation(); onDelete(media); }}
                       className="absolute top-1.5 right-1.5 z-10 w-6 h-6 rounded-full bg-black/60 hover:bg-red-500 text-white flex items-center justify-center transition-colors opacity-70 hover:opacity-100"
-                      title={__bsT("Cancel generation and remove")}
-                      aria-label={__bsT("Cancel generation")}
+                      title={isVideoLoading || isQueuedImage || isPreparingImage
+                        ? __bsT("Cancel generation and remove")
+                        : __bsT("Remove generation from gallery; provider request may continue")}
+                      aria-label={isVideoLoading || isQueuedImage || isPreparingImage
+                        ? __bsT("Cancel generation")
+                        : __bsT("Remove from gallery")}
                     >
                       <X className="w-3.5 h-3.5" />
                     </button>

@@ -317,7 +317,7 @@ const tr: Record<string, string> = {
   'Compare': 'Karşılaştır', 'Download selected media as ZIP, including a manifest with prompts and references': 'Seçili medyayı promptları ve referansları içeren manifest ile ZIP olarak indir',
   'Includes manifest.json with prompts, settings and reference names': 'Promptları, ayarları ve referans adlarını içeren manifest.json dosyası eklenir', 'Move': 'Taşı',
   'Delete selected media': 'Seçili medyayı sil', 'Exit selection mode': 'Seçim modundan çık', 'Exit selection': 'Seçimden çık', 'folder': 'klasör', 'Rename': 'Yeniden adlandır',
-  'Delete folder and contents': 'Klasörü ve içindekileri sil', 'Cancel generation and remove': 'Üretimi iptal et ve kaldır', 'Cancel generation': 'Üretimi iptal et',
+  'Delete folder and contents': 'Klasörü ve içindekileri sil', 'Cancel generation and remove': 'Üretimi iptal et ve kaldır', 'Cancel generation': 'Üretimi iptal et', 'Remove generation from gallery; provider request may continue': 'Üretim isteği sağlayıcıda devam edebilir; öğeyi galeriden kaldır',
   'Cancel brainstorm batch': 'Brainstorm grubunu iptal et', 'Cancel all images in this brainstorm batch before generation starts': 'Üretim başlamadan önce bu Brainstorm grubundaki tüm görselleri iptal et',
   'Remove': 'Kaldır', 'Delete broken media': 'Bozuk medyayı sil', 'Edit image': 'Görseli düzenle', 'Re-create': 'Yeniden oluştur', 'Use as Reference': 'Referans olarak kullan',
   'Reference photo preview': 'Referans fotoğrafı önizlemesi', 'Close reference preview': 'Referans önizlemesini kapat', 'Reference': 'Referans',
