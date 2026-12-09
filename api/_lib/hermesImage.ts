@@ -34,10 +34,13 @@ export const findHermesImageCandidate = (value: unknown, inheritedMediaType?: st
 
   const data = text.match(DATA_IMAGE);
   if (data) return { kind: 'data', mediaType: data[1].toLowerCase(), value: data[2].replace(/\s+/g, '').replace(/[),.;\]]+$/, '') };
-  const directPath = text.match(IMAGE_PATH)?.[0]?.replace(/[),.;\]]+$/, '');
-  if (directPath) return { kind: 'path', value: directPath };
+  // Check remote URLs before filesystem paths. The path pattern also sees the
+  // slash after an HTTPS host; doing it first misclassifies image URLs as local
+  // paths and routes them through Hermes terminal transfer instead of fetching.
   const directUrl = text.match(IMAGE_URL)?.[0]?.replace(/[),.;\]]+$/, '');
   if (directUrl) return { kind: 'url', value: directUrl };
+  const directPath = text.match(IMAGE_PATH)?.[0]?.replace(/[),.;\]]+$/, '');
+  if (directPath) return { kind: 'path', value: directPath };
   const labeledBase64 = text.match(/(?:base64|image\s+data)\s*[:=]\s*["'`]?([a-z0-9+/=_\s-]{256,})/i)?.[1];
   if (labeledBase64) return { kind: 'base64', mediaType: inheritedMediaType, value: labeledBase64.replace(/\s+/g, '').replace(/["'`),.;\]]+$/, '') };
   const base64 = text.replace(/\s+/g, '');

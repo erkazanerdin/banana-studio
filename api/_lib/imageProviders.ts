@@ -5,6 +5,7 @@ import { requestCodexImage } from './codexImage.js';
 import { readHermesProviderSettings } from './hermesSettings.js';
 import { createHermesTransferUploadUrl, hermesTransferPath, type HermesImageExtension } from './hermesImageTransfer.js';
 import { findHermesImageCandidate, normalizeHermesRaster, parseHermesImageData, type HermesImageCandidate } from './hermesImage.js';
+import { findHermesResponseImage } from './hermesResponse.js';
 import { createServiceRoleClient } from './auth.js';
 
 const MAX_HERMES_TOOL_OUTPUT_CHARS = 16 * 1024;
@@ -26,6 +27,7 @@ const readHermesResponse = async (response: Response) => {
   const callNames = new Map<string, string>();
   const diagnostics = new Set<string>();
   const toolOutputs: string[] = [];
+  let completedResponse: unknown = null;
   let streamError: { type: string; code: string } | null = null;
   const safeCodes = new Set(['AbortError', 'TimeoutError', 'TypeError', 'StreamReadError', 'gateway_auth_failed', 'rate_limit_exceeded', 'insufficient_quota']);
   const safeStreamError = (value: any) => {
@@ -37,12 +39,14 @@ const readHermesResponse = async (response: Response) => {
     if (!payload || payload === '[DONE]') return;
     let event: any;
     try { event = JSON.parse(payload); } catch { return; }
+    const item = event?.item || event?.output_item;
+    if (item?.type === 'function_call' && typeof item?.call_id === 'string' && typeof item?.name === 'string') {
+      callNames.set(item.call_id, item.name);
+    }
     if (diagnostics.size < 32) {
       const eventType = typeof event?.type === 'string' ? event.type.slice(0, 80) : 'untyped';
-      const item = event?.item || event?.output_item;
       const itemType = item?.type;
       const itemName = typeof item?.name === 'string' ? item.name.slice(0, 60) : '';
-      if (itemType === 'function_call' && typeof item?.call_id === 'string' && itemName) callNames.set(item.call_id, itemName);
       const itemFields = item && typeof item === 'object' ? Object.keys(item).slice(0, 12).join(',') : '';
       const outputTypes = Array.isArray(event?.response?.output) ? event.response.output.map((value: any) => `${value?.type || 'unknown'}${value?.name ? `:${String(value.name).slice(0, 40)}` : ''}[${value && typeof value === 'object' ? Object.keys(value).slice(0, 8).join(',') : ''}]`).slice(0, 8) : [];
       const outputValue = item?.output;
@@ -77,23 +81,14 @@ const readHermesResponse = async (response: Response) => {
     if (event?.type === 'error' || event?.type === 'response.failed') streamError = safeStreamError(event?.error || event?.response?.error || event);
     // Hermes follows the Responses API streaming contract: the completed image
     // result can arrive on its own terminal event instead of inside `item`.
-    if (event?.type === 'response.image_generation_call.completed') {
-      const candidate = findHermesImageCandidate(event.result);
-      if (candidate) result = { type: 'image_generation_call', candidate };
-    }
-    const item = event?.item || event?.output_item || event?.response?.output?.find((value: any) => value?.type === 'image_generation_call');
-    if (item?.type === 'image_generation_call') {
-      const candidate = findHermesImageCandidate(item);
-      if (candidate) result = { type: 'image_generation_call', candidate };
-    }
-    if (item?.type === 'function_call_output' && callNames.get(item.call_id) === 'image_generate') {
-      const candidate = findHermesImageCandidate(item.output);
-      if (candidate) result = { type: 'image_generation_call', candidate };
-    }
-    if (event?.type === 'response.completed' && event.response) {
-      const outputImage = event.response.output?.find((value: any) => value?.type === 'image_generation_call');
-      const candidate = outputImage ? findHermesImageCandidate(outputImage) : null;
-      if (candidate) result = { type: 'image_generation_call', candidate };
+    if (event?.type === 'response.completed' && event.response) completedResponse = event.response;
+    const eventImage = event?.type === 'response.image_generation_call.completed'
+      ? findHermesImageCandidate(event.result)
+      : findHermesResponseImage(event?.item || event?.output_item, callNames);
+    if (eventImage) result = { type: 'image_generation_call', candidate: eventImage };
+    if (!eventImage && event?.type === 'response.completed' && event.response) {
+      const responseImage = findHermesResponseImage(event.response, callNames);
+      if (responseImage) result = { type: 'image_generation_call', candidate: responseImage };
     }
   };
   try {
@@ -112,6 +107,10 @@ const readHermesResponse = async (response: Response) => {
     return { error: { type: 'gateway_stream_error', code: ['AbortError', 'TimeoutError', 'TypeError'].includes(name) ? name : 'StreamReadError' } };
   } finally { try { reader.releaseLock(); } catch { /* already released */ } }
   if (streamError) return { error: streamError };
+  if (!result && completedResponse) {
+    const candidate = findHermesResponseImage(completedResponse, callNames);
+    if (candidate) result = { type: 'image_generation_call', candidate };
+  }
   return { output: result ? [result] : [], usage: undefined, diagnostics: [...diagnostics], toolOutputs };
 };
 
@@ -287,7 +286,9 @@ export async function requestImage(provider: AIProvider, model: string, input: R
       ...(typeof data.error.code === 'string' && ['AbortError', 'TimeoutError', 'TypeError', 'StreamReadError', 'UpstreamError', 'gateway_auth_failed', 'rate_limit_exceeded', 'insufficient_quota', 'hermes_no_image_result', 'hermes_unsupported_image_format', 'hermes_transfer_failed', 'hermes_transfer_missing', 'hermes_transfer_storage_unavailable', 'gateway_http_400', 'gateway_http_401', 'gateway_http_403', 'gateway_http_404', 'gateway_http_408', 'gateway_http_413', 'gateway_http_422', 'gateway_http_429', 'gateway_http_500', 'gateway_http_502', 'gateway_http_503', 'gateway_http_504'].includes(data.error.code) ? { code: data.error.code } : {}),
     } }, { status: 502 });
     const image = Array.isArray(data?.output) ? data.output.find((item: any) => item?.type === 'image_generation_call') : null;
-    const candidate: HermesImageCandidate | null = image?.candidate || findHermesImageCandidate(image?.result);
+    const candidate: HermesImageCandidate | null = image?.candidate
+      || findHermesImageCandidate(image?.result)
+      || findHermesResponseImage(data);
     if (!candidate) {
       console.warn('Hermes image stream contained no recognized image result', { auditId, events: data?.diagnostics || [] });
       return Response.json({ error: { message: 'Hermes completed without returning an image.', type: 'gateway_error', code: 'hermes_no_image_result' } }, { status: 502 });
