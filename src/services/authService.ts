@@ -1,5 +1,6 @@
 import { createClient, Session, SupabaseClient } from '@supabase/supabase-js';
 import { getCloudPublicConfig, getWorkspaceConfig } from '../lib/config/runtimeConfig';
+import { getOAuthStartupSnapshot, clearOAuthStartupSnapshot } from '../lib/auth/oauthStartupSnapshot';
 import { supabaseCompatibleFetch } from '../lib/config/supabaseFetch';
 import { createLocalWorkspaceClient } from '../../desktop/shared/browserClient';
 import { createSessionReader, isTransientReadError, retryTransientRead } from '../lib/shared/transientRead';
@@ -100,10 +101,11 @@ const makeOAuthCallbackError = (diagnostic: OAuthCallbackDiagnostic) =>
 /** Complete OAuth callbacks explicitly so a missing PKCE verifier is visible instead of silently returning to login. */
 export const completeOAuthCallback = async (): Promise<Session | null> => {
   const url = new URL(window.location.href);
-  const code = url.searchParams.get('code');
-  const hasAuthError = ['error', 'error_code', 'error_description'].some(key => url.searchParams.has(key));
+  const startup = getOAuthStartupSnapshot();
+  const code = url.searchParams.get('code') || startup?.code || null;
+  const hasAuthError = ['error', 'error_code', 'error_description'].some(key => url.searchParams.has(key)) || !!startup?.hasAuthError;
   const fragment = new URLSearchParams(url.hash.slice(1));
-  const hasImplicitCallback = fragment.has('access_token') || fragment.has('error_description');
+  const hasImplicitCallback = fragment.has('access_token') || fragment.has('error_description') || !!startup?.hasImplicitCallback;
   const hasCallback = !!code || hasAuthError || hasImplicitCallback;
   const pendingSignIn = localStorage.getItem(OAUTH_PENDING_KEY) === '1';
   // Never read or expose the verifier itself; only record whether the browser
@@ -117,32 +119,25 @@ export const completeOAuthCallback = async (): Promise<Session | null> => {
   };
 
   const initialized = await supabase.auth.initialize();
-  if (initialized.error) {
-    if (!hasCallback && !pendingSignIn) throw initialized.error;
-    localStorage.removeItem(OAUTH_PENDING_KEY);
-    if (hasCallback) clearCallbackParams();
-    const missingVerifier = initialized.error.name === 'AuthPKCECodeVerifierMissingError';
-    throw makeOAuthCallbackError({
-      reason: missingVerifier ? 'missing-verifier' : 'auth-initialize-failed',
-      code: !!code,
-      verifier: hasVerifier,
-      pending: pendingSignIn,
-      authError: `${initialized.error.name}${'status' in initialized.error ? `/${initialized.error.status}` : ''}`,
-    });
+  if (initialized.error && !hasCallback && !pendingSignIn) throw initialized.error;
+
+  let session: Session | null = null;
+  if (!initialized.error) {
+    const current = await supabase.auth.getSession();
+    if (current.error) throw current.error;
+    session = current.data.session;
   }
 
-  let { data: { session }, error } = await supabase.auth.getSession();
-  if (error) throw error;
-
   // Recent Supabase clients detect this automatically. This fallback also
-  // covers deployments where callback detection ran before the verifier was
-  // available, while preserving PKCE validation in the Auth server.
+  // covers deployments where callback detection ran during startup, after the
+  // original URL was already inspected. The code is never persisted or logged.
   if (!session && code) {
     const exchanged = await supabase.auth.exchangeCodeForSession(code);
     if (exchanged.error) {
       clearCallbackParams();
       localStorage.removeItem(OAUTH_PENDING_KEY);
       const missingVerifier = exchanged.error.name === 'AuthPKCECodeVerifierMissingError';
+      clearOAuthStartupSnapshot();
       throw makeOAuthCallbackError({
         reason: missingVerifier ? 'missing-verifier' : 'code-exchange-failed',
         code: true,
@@ -154,10 +149,28 @@ export const completeOAuthCallback = async (): Promise<Session | null> => {
     session = exchanged.data.session;
   }
 
+  if (!session && initialized.error) {
+    localStorage.removeItem(OAUTH_PENDING_KEY);
+    if (hasCallback) clearCallbackParams();
+    clearOAuthStartupSnapshot();
+    const missingVerifier = initialized.error.name === 'AuthPKCECodeVerifierMissingError';
+    throw makeOAuthCallbackError({
+      reason: missingVerifier ? 'missing-verifier' : 'auth-initialize-failed',
+      code: !!code,
+      verifier: hasVerifier,
+      pending: pendingSignIn,
+      authError: `${initialized.error.name}${'status' in initialized.error ? `/${initialized.error.status}` : ''}`,
+    });
+  }
+
   if (hasCallback) clearCallbackParams();
-  if (session) localStorage.removeItem(OAUTH_PENDING_KEY);
+  if (session) {
+    localStorage.removeItem(OAUTH_PENDING_KEY);
+    clearOAuthStartupSnapshot();
+  }
   if (!session && !hasCallback && pendingSignIn) {
     localStorage.removeItem(OAUTH_PENDING_KEY);
+    clearOAuthStartupSnapshot();
     throw makeOAuthCallbackError({ reason: 'callback-not-returned', code: false, verifier: hasVerifier, pending: true });
   }
   return session;

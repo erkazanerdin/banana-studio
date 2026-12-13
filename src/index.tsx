@@ -3,6 +3,11 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { validateWorkspaceConfig } from './lib/config/runtimeConfig';
 import { getStoredLanguage, translateText } from './i18n/LocaleProvider';
+import { captureOAuthStartupSnapshot } from './lib/auth/oauthStartupSnapshot';
+
+// Preserve the OAuth return code in memory before the async workspace-config
+// bootstrap and Supabase client initialization can inspect or clean the URL.
+captureOAuthStartupSnapshot();
 
 // A deployment can replace hashed lazy chunks while an existing tab still has
 // the previous entry bundle. Recover once by loading the current HTML instead
