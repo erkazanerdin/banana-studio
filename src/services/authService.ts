@@ -18,7 +18,17 @@ const SUPABASE_ANON_KEY = workspaceConfig?.supabasePublishableKey;
 // Single shared Supabase client instance
 export const supabase: SupabaseClient = runtime.mode === 'local'
   ? createLocalWorkspaceClient(runtime) as unknown as SupabaseClient
-  : createClient(SUPABASE_URL, SUPABASE_ANON_KEY!, { auth: { storageKey: AUTH_STORAGE_KEY }, global: { fetch: supabaseCompatibleFetch(SUPABASE_ANON_KEY!) } });
+  : createClient(SUPABASE_URL, SUPABASE_ANON_KEY!, {
+    auth: {
+      storageKey: AUTH_STORAGE_KEY,
+      // The OAuth callback must return a one-time code to this app origin.
+      // The URL rewrite layer can then preserve that query during the final
+      // handoff; PKCE avoids relying on implicit tokens in a URL fragment.
+      flowType: 'pkce',
+      detectSessionInUrl: true,
+    },
+    global: { fetch: supabaseCompatibleFetch(SUPABASE_ANON_KEY!) },
+  });
 
 // --- Auth Methods ---
 
