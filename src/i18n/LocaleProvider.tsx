@@ -97,6 +97,8 @@ const tr: Record<string, string> = {
   'Your workspace is closed, but the server did not confirm the sign-out. Reload to continue.': 'Çalışma alanınız kapatıldı ancak sunucu çıkışı doğrulamadı. Devam etmek için sayfayı yenileyin.',
   'Reload': 'Sayfayı yenile', 'Your gallery is accessible only to you and authorized admins': 'Galerinizi yalnızca siz ve yetkili yöneticiler görebilir.',
   'Sign-in failed. Please try again.': 'Giriş yapılamadı. Lütfen tekrar deneyin.',
+  'Google sign-in did not finish': 'Google ile giriş tamamlanamadı',
+  'The secure sign-in callback could not be verified. Start Google sign-in again in this same tab. If it happens again, contact an administrator with this message.': 'Güvenli giriş dönüşü doğrulanamadı. Aynı sekmede Google ile yeniden giriş yapın. Tekrarlanırsa bu mesajla yöneticinize başvurun.',
   'Generation prompt': 'Üretim promptu', 'Resize prompt field': 'Prompt alanını yeniden boyutlandır',
   'Schedule Instagram': 'Instagram gönderisini zamanla', 'Schedule selected day': 'Seçili günü zamanla', 'Schedule this day': 'Bu günü zamanla', 'Choose an individual date and time for this day.': 'Bu gün için ayrı bir tarih ve saat seçin.', 'Publish date': 'Paylaşım tarihi', 'Individual publish time': 'Bu günün paylaşım saati', 'Queued': 'Kuyrukta',
   'Choose a publish time at least ten minutes from now.': 'Paylaşım saatini şu andan en az on dakika sonrasına ayarlayın.', 'Select a generated image or video for this day before scheduling.': 'Zamanlamadan önce bu gün için galeriden oluşturulmuş bir görsel veya video seçin.', 'This day is already in the publishing queue.': 'Bu gün zaten paylaşım kuyruğunda.', 'All campaign days are already in the publishing queue.': 'Kampanyanın tüm günleri zaten paylaşım kuyruğunda.',

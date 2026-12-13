@@ -2,7 +2,7 @@ import { useLocale } from '../i18n/LocaleProvider';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import type { UserProfile } from '../types';
-import { checkUserAuthorization, getProfile, getSession, onAuthStateChange, signOut } from '../services/authService';
+import { checkUserAuthorization, completeOAuthCallback, getProfile, getSession, onAuthStateChange, signOut } from '../services/authService';
 import { clearLocalMediaCache } from '../services/storageService';
 import { isTransientReadError } from '../lib/shared/transientRead';
 import { LoginScreen, LoginNotice } from './LoginScreen';
@@ -24,6 +24,7 @@ export function AuthBoundary({ children }: {
   const revision = useRef(0);
   const signingOut = useRef(false);
   const cacheCleanup = useRef<Promise<void>>(Promise.resolve());
+  const initialVerification = useRef(true);
 
   const forgetIdentity = useCallback(() => {
     const previousId = identity.current;
@@ -57,10 +58,14 @@ export function AuthBoundary({ children }: {
 
     const verify = async (providedSession?: Session | null) => {
       if (signingOut.current) return;
+      const isInitialVerification = initialVerification.current && providedSession === undefined;
+      if (isInitialVerification) initialVerification.current = false;
       const check = ++revision.current;
       checking = true;
       try {
-        const session = providedSession === undefined ? await getSession() : providedSession;
+        const session = providedSession === undefined
+          ? isInitialVerification ? await completeOAuthCallback() : await getSession()
+          : providedSession;
         if (!isCurrent(check)) return;
         const userId = session?.user.id || null;
         if (userId !== identity.current) {
@@ -112,7 +117,7 @@ export function AuthBoundary({ children }: {
         const transient = isTransientReadError(error);
         if (transient && verified.current && verified.current === identity.current) return;
         forgetIdentity();
-        setNotice(transient ? 'unavailable' : 'unauthorized');
+        setNotice((error as { name?: string })?.name === 'OAuthCallbackError' ? 'callback-failed' : transient ? 'unavailable' : 'unauthorized');
         setLoading(false);
       } finally {
         if (revision.current === check) checking = false;

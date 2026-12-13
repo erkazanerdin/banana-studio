@@ -74,6 +74,53 @@ export const getSession = createSessionReader(async (): Promise<Session | null> 
   return session;
 });
 
+/** Complete OAuth callbacks explicitly so a missing PKCE verifier is visible instead of silently returning to login. */
+export const completeOAuthCallback = async (): Promise<Session | null> => {
+  const url = new URL(window.location.href);
+  const code = url.searchParams.get('code');
+  const hasAuthError = ['error', 'error_code', 'error_description'].some(key => url.searchParams.has(key));
+  const fragment = new URLSearchParams(url.hash.slice(1));
+  const hasImplicitCallback = fragment.has('access_token') || fragment.has('error_description');
+  const hasCallback = !!code || hasAuthError || hasImplicitCallback;
+
+  const clearCallbackParams = () => {
+    ['code', 'state', 'error', 'error_code', 'error_description'].forEach(key => url.searchParams.delete(key));
+    if (hasImplicitCallback) url.hash = '';
+    window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
+  };
+
+  const initialized = await supabase.auth.initialize();
+  if (initialized.error) {
+    if (!hasCallback) throw initialized.error;
+    if (hasCallback) clearCallbackParams();
+    const missingVerifier = initialized.error.name === 'AuthPKCECodeVerifierMissingError';
+    throw Object.assign(new Error(missingVerifier
+      ? 'Google returned, but this browser no longer has the secure sign-in verifier. Start Google sign-in again in this same tab.'
+      : 'Google returned, but the sign-in callback could not be completed. Please try again.'), { name: 'OAuthCallbackError' });
+  }
+
+  let { data: { session }, error } = await supabase.auth.getSession();
+  if (error) throw error;
+
+  // Recent Supabase clients detect this automatically. This fallback also
+  // covers deployments where callback detection ran before the verifier was
+  // available, while preserving PKCE validation in the Auth server.
+  if (!session && code) {
+    const exchanged = await supabase.auth.exchangeCodeForSession(code);
+    if (exchanged.error) {
+      clearCallbackParams();
+      const missingVerifier = exchanged.error.name === 'AuthPKCECodeVerifierMissingError';
+      throw Object.assign(new Error(missingVerifier
+        ? 'Google returned, but this browser no longer has the secure sign-in verifier. Start Google sign-in again in this same tab.'
+        : 'Google returned, but the sign-in code could not be verified. Please try again.'), { name: 'OAuthCallbackError' });
+    }
+    session = exchanged.data.session;
+  }
+
+  if (hasCallback) clearCallbackParams();
+  return session;
+};
+
 export const getCurrentUserId = async (): Promise<string | null> => {
   const { data: { user } } = await retryTransientRead(async () => {
     const result = await supabase.auth.getUser();

@@ -3,7 +3,7 @@ import { Loader2, ShieldAlert, WifiOff } from 'lucide-react';
 import { signInWithGoogle } from '../services/authService';
 import { useLocale } from '../i18n/LocaleProvider';
 
-export type LoginNotice = 'unauthorized' | 'unavailable' | 'signout-failed';
+export type LoginNotice = 'unauthorized' | 'unavailable' | 'signout-failed' | 'callback-failed';
 
 interface LoginScreenProps {
   notice?: LoginNotice | null;
@@ -113,6 +113,13 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ notice = null, onRetry
                   </button>
                 )}
               </div>
+            </div>
+          )}
+
+          {notice === 'callback-failed' && !error && (
+            <div role="alert" className="mt-4 p-4 bg-amber-500/10 border border-amber-500/20 rounded-lg">
+              <p className="text-sm font-medium text-amber-300">{t('Google sign-in did not finish')}</p>
+              <p className="mt-1 text-xs text-amber-300/80">{t('The secure sign-in callback could not be verified. Start Google sign-in again in this same tab. If it happens again, contact an administrator with this message.')}</p>
             </div>
           )}
 

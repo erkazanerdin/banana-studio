@@ -78,6 +78,7 @@ Use an empty project reserved for this application. The baseline creates tables 
 44. Run [`20261204120000_publication_history_snapshots.sql`](../../supabase/migrations/20261204120000_publication_history_snapshots.sql) to retain media and post details in publication-history snapshots.
 45. Run [`20261204153000_meta_facebook_page_post_drafts.sql`](../../supabase/migrations/20261204153000_meta_facebook_page_post_drafts.sql) to save and reopen Facebook Page post drafts for editing.
 46. Run [`20261205090000_campaign_reviews.sql`](../../supabase/migrations/20261205090000_campaign_reviews.sql) to securely store campaign review links and feedback.
+47. Run [`20261209120000_fix_provider_preference_save.sql`](../../supabase/migrations/20261209120000_fix_provider_preference_save.sql) to validate and save user model-provider preferences through the service-role RPC.
 
 **Alternative: apply migrations with the Supabase CLI.** From the repository root, sign in, link the new empty project, and preview the migration list first:
 

@@ -78,6 +78,7 @@ Bu uygulamaya ayrılmış boş bir proje kullan. Başlangıç SQL'i sabit adlarl
 44. Yayın geçmişi kayıtlarında medya ve gönderi ayrıntılarının anlık görüntüsünü saklamak için [`20261204120000_publication_history_snapshots.sql`](../../supabase/migrations/20261204120000_publication_history_snapshots.sql) migration'ını çalıştır.
 45. Facebook Sayfası gönderi taslaklarını kaydedip yeniden düzenlemek için [`20261204153000_meta_facebook_page_post_drafts.sql`](../../supabase/migrations/20261204153000_meta_facebook_page_post_drafts.sql) migration'ını çalıştır.
 46. Kampanya inceleme bağlantılarının ve geri bildirimlerinin güvenli biçimde saklanması için [`20261205090000_campaign_reviews.sql`](../../supabase/migrations/20261205090000_campaign_reviews.sql) migration'ını çalıştır.
+47. Kullanıcı model-sağlayıcı tercihlerini servis rolü RPC'si üzerinden doğrulayıp kaydetmek için [`20261209120000_fix_provider_preference_save.sql`](../../supabase/migrations/20261209120000_fix_provider_preference_save.sql) migration'ını çalıştır.
 
 **Alternatif: Supabase CLI ile migration'ları uygula.** Repo kökünde CLI oturumunu aç, yeni boş projeye bağlan ve uygulanacak listeyi önce ön izle:
 
