@@ -21,42 +21,13 @@ export const supabase: SupabaseClient = runtime.mode === 'local'
   : createClient(SUPABASE_URL, SUPABASE_ANON_KEY!, {
     auth: {
       storageKey: AUTH_STORAGE_KEY,
-      // The OAuth callback must return a one-time code to this app origin.
-      // The URL rewrite layer can then preserve that query during the final
-      // handoff; PKCE avoids relying on implicit tokens in a URL fragment.
+      // Let Supabase process the complete OAuth callback before session reads.
+      // This handles both PKCE query codes and token-fragment callbacks.
       flowType: 'pkce',
-      // Exchange the callback code below, before AuthBoundary checks the session.
-      detectSessionInUrl: false,
+      detectSessionInUrl: true,
     },
     global: { fetch: supabaseCompatibleFetch(SUPABASE_ANON_KEY!) },
   });
-
-// Complete the PKCE callback explicitly before the workspace reads auth state.
-// This avoids a login-screen loop if URL auto-detection runs before the app's
-// auth boundary has subscribed to session changes.
-let oauthCallbackError: Error | null = null;
-const callbackCode = runtime.mode === 'cloud'
-  ? new URLSearchParams(window.location.search).get('code')
-  : null;
-const authInitialization: Promise<void> = callbackCode
-  ? (async () => {
-      try {
-        // A stale local session can exist even when it is no longer usable.
-        // A fresh OAuth callback code is authoritative, so always exchange it
-        // instead of letting an old session suppress the PKCE exchange.
-        const { error } = await supabase.auth.exchangeCodeForSession(callbackCode);
-        if (error) throw error;
-      } catch (error) {
-        oauthCallbackError = error instanceof Error ? error : new Error('Google sign-in could not be completed.');
-      } finally {
-        // OAuth codes are one-use values. Remove them after the exchange attempt
-        // so a refresh cannot replay a consumed code.
-        const callbackUrl = new URL(window.location.href);
-        callbackUrl.searchParams.delete('code');
-        window.history.replaceState(window.history.state, '', callbackUrl);
-      }
-    })()
-  : Promise.resolve();
 
 // --- Auth Methods ---
 
@@ -98,8 +69,6 @@ export const signOut = async () => {
 };
 
 export const getSession = createSessionReader(async (): Promise<Session | null> => {
-  await authInitialization;
-  if (oauthCallbackError) throw oauthCallbackError;
   const { data: { session }, error } = await supabase.auth.getSession();
   if (error) throw error;
   return session;
