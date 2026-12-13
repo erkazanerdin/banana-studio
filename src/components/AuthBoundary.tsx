@@ -2,7 +2,7 @@ import { useLocale } from '../i18n/LocaleProvider';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import type { UserProfile } from '../types';
-import { checkUserAuthorization, completeOAuthCallback, getProfile, getSession, onAuthStateChange, signOut } from '../services/authService';
+import { checkUserAuthorization, completeOAuthCallback, getProfile, getSession, hasPendingGoogleSignIn, onAuthStateChange, signOut } from '../services/authService';
 import { clearLocalMediaCache } from '../services/storageService';
 import { isTransientReadError } from '../lib/shared/transientRead';
 import { LoginScreen, LoginNotice } from './LoginScreen';
@@ -64,7 +64,7 @@ export function AuthBoundary({ children }: {
       checking = true;
       try {
         const session = providedSession === undefined
-          ? isInitialVerification ? await completeOAuthCallback() : await getSession()
+          ? isInitialVerification || hasPendingGoogleSignIn() ? await completeOAuthCallback() : await getSession()
           : providedSession;
         if (!isCurrent(check)) return;
         const userId = session?.user.id || null;

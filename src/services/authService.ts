@@ -13,6 +13,7 @@ const runtime = getWorkspaceConfig();
 const workspaceConfig = runtime.mode === 'cloud' ? getCloudPublicConfig() : null;
 export const SUPABASE_URL = workspaceConfig?.supabaseUrl || window.location.origin;
 const AUTH_STORAGE_KEY = `banana-studio:${new URL(SUPABASE_URL).host}:auth`;
+const OAUTH_PENDING_KEY = `${AUTH_STORAGE_KEY}:google-oauth-pending`;
 const SUPABASE_ANON_KEY = workspaceConfig?.supabasePublishableKey;
 
 // Single shared Supabase client instance
@@ -36,19 +37,25 @@ export const signInWithGoogle = async () => {
   // hard-coded Vercel alias can strand that verifier on the origin where login
   // started, so always return to the exact origin that initiated OAuth.
   const redirectUrl = window.location.origin;
-
-  const { error } = await supabase.auth.signInWithOAuth({
-    provider: 'google',
-    options: {
-      redirectTo: redirectUrl,
-      // Without this Google reuses the signed-in account, so a wrong account could not be swapped.
-      queryParams: { prompt: 'select_account' },
-    }
-  });
-  if (error) throw error;
+  localStorage.setItem(OAUTH_PENDING_KEY, '1');
+  try {
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo: redirectUrl,
+        // Without this Google reuses the signed-in account, so a wrong account could not be swapped.
+        queryParams: { prompt: 'select_account' },
+      }
+    });
+    if (error) throw error;
+  } catch (error) {
+    localStorage.removeItem(OAUTH_PENDING_KEY);
+    throw error;
+  }
 };
 
 export const signOut = async () => {
+  localStorage.removeItem(OAUTH_PENDING_KEY);
   const { data: { session: startingSession } } = await supabase.auth.getSession();
   const { error } = await supabase.auth.signOut();
   if (!error) return;
@@ -74,6 +81,8 @@ export const getSession = createSessionReader(async (): Promise<Session | null> 
   return session;
 });
 
+export const hasPendingGoogleSignIn = () => localStorage.getItem(OAUTH_PENDING_KEY) === '1';
+
 /** Complete OAuth callbacks explicitly so a missing PKCE verifier is visible instead of silently returning to login. */
 export const completeOAuthCallback = async (): Promise<Session | null> => {
   const url = new URL(window.location.href);
@@ -82,6 +91,7 @@ export const completeOAuthCallback = async (): Promise<Session | null> => {
   const fragment = new URLSearchParams(url.hash.slice(1));
   const hasImplicitCallback = fragment.has('access_token') || fragment.has('error_description');
   const hasCallback = !!code || hasAuthError || hasImplicitCallback;
+  const pendingSignIn = localStorage.getItem(OAUTH_PENDING_KEY) === '1';
 
   const clearCallbackParams = () => {
     ['code', 'state', 'error', 'error_code', 'error_description'].forEach(key => url.searchParams.delete(key));
@@ -91,7 +101,8 @@ export const completeOAuthCallback = async (): Promise<Session | null> => {
 
   const initialized = await supabase.auth.initialize();
   if (initialized.error) {
-    if (!hasCallback) throw initialized.error;
+    if (!hasCallback && !pendingSignIn) throw initialized.error;
+    localStorage.removeItem(OAUTH_PENDING_KEY);
     if (hasCallback) clearCallbackParams();
     const missingVerifier = initialized.error.name === 'AuthPKCECodeVerifierMissingError';
     throw Object.assign(new Error(missingVerifier
@@ -109,6 +120,7 @@ export const completeOAuthCallback = async (): Promise<Session | null> => {
     const exchanged = await supabase.auth.exchangeCodeForSession(code);
     if (exchanged.error) {
       clearCallbackParams();
+      localStorage.removeItem(OAUTH_PENDING_KEY);
       const missingVerifier = exchanged.error.name === 'AuthPKCECodeVerifierMissingError';
       throw Object.assign(new Error(missingVerifier
         ? 'Google returned, but this browser no longer has the secure sign-in verifier. Start Google sign-in again in this same tab.'
@@ -118,6 +130,11 @@ export const completeOAuthCallback = async (): Promise<Session | null> => {
   }
 
   if (hasCallback) clearCallbackParams();
+  if (session) localStorage.removeItem(OAUTH_PENDING_KEY);
+  if (!session && !hasCallback && pendingSignIn) {
+    localStorage.removeItem(OAUTH_PENDING_KEY);
+    throw Object.assign(new Error('Google returned without a usable sign-in callback. Please try again.'), { name: 'OAuthCallbackError' });
+  }
   return session;
 };
 
