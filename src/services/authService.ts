@@ -41,12 +41,11 @@ const callbackCode = runtime.mode === 'cloud'
 const authInitialization: Promise<void> = callbackCode
   ? (async () => {
       try {
-        const { data: { session }, error: sessionError } = await supabase.auth.getSession();
-        if (sessionError) throw sessionError;
-        if (!session) {
-          const { error } = await supabase.auth.exchangeCodeForSession(callbackCode);
-          if (error) throw error;
-        }
+        // A stale local session can exist even when it is no longer usable.
+        // A fresh OAuth callback code is authoritative, so always exchange it
+        // instead of letting an old session suppress the PKCE exchange.
+        const { error } = await supabase.auth.exchangeCodeForSession(callbackCode);
+        if (error) throw error;
       } catch (error) {
         oauthCallbackError = error instanceof Error ? error : new Error('Google sign-in could not be completed.');
       } finally {
