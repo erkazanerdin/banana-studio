@@ -25,10 +25,39 @@ export const supabase: SupabaseClient = runtime.mode === 'local'
       // The URL rewrite layer can then preserve that query during the final
       // handoff; PKCE avoids relying on implicit tokens in a URL fragment.
       flowType: 'pkce',
-      detectSessionInUrl: true,
+      // Exchange the callback code below, before AuthBoundary checks the session.
+      detectSessionInUrl: false,
     },
     global: { fetch: supabaseCompatibleFetch(SUPABASE_ANON_KEY!) },
   });
+
+// Complete the PKCE callback explicitly before the workspace reads auth state.
+// This avoids a login-screen loop if URL auto-detection runs before the app's
+// auth boundary has subscribed to session changes.
+let oauthCallbackError: Error | null = null;
+const callbackCode = runtime.mode === 'cloud'
+  ? new URLSearchParams(window.location.search).get('code')
+  : null;
+const authInitialization: Promise<void> = callbackCode
+  ? (async () => {
+      try {
+        const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+        if (sessionError) throw sessionError;
+        if (!session) {
+          const { error } = await supabase.auth.exchangeCodeForSession(callbackCode);
+          if (error) throw error;
+        }
+      } catch (error) {
+        oauthCallbackError = error instanceof Error ? error : new Error('Google sign-in could not be completed.');
+      } finally {
+        // OAuth codes are one-use values. Remove them after the exchange attempt
+        // so a refresh cannot replay a consumed code.
+        const callbackUrl = new URL(window.location.href);
+        callbackUrl.searchParams.delete('code');
+        window.history.replaceState(window.history.state, '', callbackUrl);
+      }
+    })()
+  : Promise.resolve();
 
 // --- Auth Methods ---
 
@@ -68,6 +97,8 @@ export const signOut = async () => {
 };
 
 export const getSession = createSessionReader(async (): Promise<Session | null> => {
+  await authInitialization;
+  if (oauthCallbackError) throw oauthCallbackError;
   const { data: { session }, error } = await supabase.auth.getSession();
   if (error) throw error;
   return session;
