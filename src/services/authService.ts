@@ -61,8 +61,10 @@ const authInitialization: Promise<void> = callbackCode
 // --- Auth Methods ---
 
 export const signInWithGoogle = async () => {
-  // If we are on the custom domain or localhost, use that. Otherwise fallback to the origin.
-  const redirectUrl = (import.meta as any).env.VITE_REDIRECT_URL || window.location.origin;
+  // PKCE stores its verifier in this origin's browser storage. Returning to a
+  // hard-coded Vercel alias can strand that verifier on the origin where login
+  // started, so always return to the exact origin that initiated OAuth.
+  const redirectUrl = window.location.origin;
 
   const { error } = await supabase.auth.signInWithOAuth({
     provider: 'google',
