@@ -1,16 +1,18 @@
 import React, { useState } from 'react';
 import { Loader2, ShieldAlert, WifiOff } from 'lucide-react';
 import { signInWithGoogle } from '../services/authService';
+import type { OAuthCallbackDiagnostic } from '../services/authService';
 import { useLocale } from '../i18n/LocaleProvider';
 
 export type LoginNotice = 'unauthorized' | 'unavailable' | 'signout-failed' | 'callback-failed';
 
 interface LoginScreenProps {
   notice?: LoginNotice | null;
+  callbackDiagnostic?: OAuthCallbackDiagnostic | null;
   onRetry?: () => void;
 }
 
-export const LoginScreen: React.FC<LoginScreenProps> = ({ notice = null, onRetry }) => {
+export const LoginScreen: React.FC<LoginScreenProps> = ({ notice = null, callbackDiagnostic = null, onRetry }) => {
   const { t: __bsT } = useLocale();
   const { t } = useLocale();
   const [isLoading, setIsLoading] = useState(false);
@@ -119,7 +121,12 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ notice = null, onRetry
           {notice === 'callback-failed' && !error && (
             <div role="alert" className="mt-4 p-4 bg-amber-500/10 border border-amber-500/20 rounded-lg">
               <p className="text-sm font-medium text-amber-300">{t('Google sign-in did not finish')}</p>
-              <p className="mt-1 text-xs text-amber-300/80">{t('The secure sign-in callback could not be verified. Start Google sign-in again in this same tab. If it happens again, contact an administrator with this message.')}</p>
+              <p className="mt-1 text-xs text-amber-300/80">{t('The secure sign-in callback could not be verified. The safe diagnosis below identifies which part failed; it contains no sign-in code or token.')}</p>
+              {callbackDiagnostic && (
+                <p className="mt-2 text-[11px] leading-relaxed text-amber-200/80">
+                  {t('OAuth diagnosis')}: {t(`OAuth reason: ${callbackDiagnostic.reason}`)} · {t(`Return code: ${callbackDiagnostic.code ? 'present' : 'missing'}`)} · {t(`PKCE verifier: ${callbackDiagnostic.verifier ? 'present' : 'missing'}`)} · {t(`Pending marker: ${callbackDiagnostic.pending ? 'present' : 'missing'}`)}{callbackDiagnostic.authError ? ` · ${t('Auth error')}: ${callbackDiagnostic.authError}` : ''}
+                </p>
+              )}
             </div>
           )}
 

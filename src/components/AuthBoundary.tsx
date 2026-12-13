@@ -2,7 +2,7 @@ import { useLocale } from '../i18n/LocaleProvider';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import type { UserProfile } from '../types';
-import { checkUserAuthorization, completeOAuthCallback, getProfile, getSession, hasPendingGoogleSignIn, onAuthStateChange, signOut } from '../services/authService';
+import { checkUserAuthorization, completeOAuthCallback, getProfile, getSession, hasPendingGoogleSignIn, onAuthStateChange, signOut, type OAuthCallbackDiagnostic } from '../services/authService';
 import { clearLocalMediaCache } from '../services/storageService';
 import { isTransientReadError } from '../lib/shared/transientRead';
 import { LoginScreen, LoginNotice } from './LoginScreen';
@@ -17,6 +17,7 @@ export function AuthBoundary({ children }: {
   const [access, setAccess] = useState<Access | null>(null);
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState<LoginNotice | null>(null);
+  const [callbackDiagnostic, setCallbackDiagnostic] = useState<OAuthCallbackDiagnostic | null>(null);
   const identity = useRef<string | null>(null);
   // The user whose workspace is currently open, if any.
   const verified = useRef<string | null>(null);
@@ -117,7 +118,13 @@ export function AuthBoundary({ children }: {
         const transient = isTransientReadError(error);
         if (transient && verified.current && verified.current === identity.current) return;
         forgetIdentity();
-        setNotice((error as { name?: string })?.name === 'OAuthCallbackError' ? 'callback-failed' : transient ? 'unavailable' : 'unauthorized');
+        if ((error as { name?: string })?.name === 'OAuthCallbackError') {
+          setCallbackDiagnostic((error as { diagnostic?: OAuthCallbackDiagnostic }).diagnostic || null);
+          setNotice('callback-failed');
+        } else {
+          setCallbackDiagnostic(null);
+          setNotice(transient ? 'unavailable' : 'unauthorized');
+        }
         setLoading(false);
       } finally {
         if (revision.current === check) checking = false;
@@ -163,6 +170,6 @@ export function AuthBoundary({ children }: {
   }, [forgetIdentity]);
 
   if (loading) return <div className="h-screen w-screen bg-[#0d1117] flex items-center justify-center"><div className="w-8 h-8 border-2 border-violet-500 border-t-transparent rounded-full animate-spin" /></div>;
-  if (!access) return <LoginScreen notice={notice} onRetry={() => retry.current()} />;
+  if (!access) return <LoginScreen notice={notice} callbackDiagnostic={callbackDiagnostic} onRetry={() => retry.current()} />;
   return <>{children(access, handleSignOut)}</>;
 }

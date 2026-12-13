@@ -83,6 +83,20 @@ export const getSession = createSessionReader(async (): Promise<Session | null> 
 
 export const hasPendingGoogleSignIn = () => localStorage.getItem(OAUTH_PENDING_KEY) === '1';
 
+export type OAuthCallbackDiagnostic = {
+  reason: 'missing-verifier' | 'auth-initialize-failed' | 'code-exchange-failed' | 'callback-not-returned';
+  code: boolean;
+  verifier: boolean;
+  pending: boolean;
+  authError?: string;
+};
+
+const makeOAuthCallbackError = (diagnostic: OAuthCallbackDiagnostic) =>
+  Object.assign(new Error('Google sign-in callback could not be completed.'), {
+    name: 'OAuthCallbackError',
+    diagnostic,
+  });
+
 /** Complete OAuth callbacks explicitly so a missing PKCE verifier is visible instead of silently returning to login. */
 export const completeOAuthCallback = async (): Promise<Session | null> => {
   const url = new URL(window.location.href);
@@ -92,6 +106,9 @@ export const completeOAuthCallback = async (): Promise<Session | null> => {
   const hasImplicitCallback = fragment.has('access_token') || fragment.has('error_description');
   const hasCallback = !!code || hasAuthError || hasImplicitCallback;
   const pendingSignIn = localStorage.getItem(OAUTH_PENDING_KEY) === '1';
+  // Never read or expose the verifier itself; only record whether the browser
+  // still has the PKCE value associated with this Supabase client.
+  const hasVerifier = !!localStorage.getItem(`${AUTH_STORAGE_KEY}-code-verifier`);
 
   const clearCallbackParams = () => {
     ['code', 'state', 'error', 'error_code', 'error_description'].forEach(key => url.searchParams.delete(key));
@@ -105,9 +122,13 @@ export const completeOAuthCallback = async (): Promise<Session | null> => {
     localStorage.removeItem(OAUTH_PENDING_KEY);
     if (hasCallback) clearCallbackParams();
     const missingVerifier = initialized.error.name === 'AuthPKCECodeVerifierMissingError';
-    throw Object.assign(new Error(missingVerifier
-      ? 'Google returned, but this browser no longer has the secure sign-in verifier. Start Google sign-in again in this same tab.'
-      : 'Google returned, but the sign-in callback could not be completed. Please try again.'), { name: 'OAuthCallbackError' });
+    throw makeOAuthCallbackError({
+      reason: missingVerifier ? 'missing-verifier' : 'auth-initialize-failed',
+      code: !!code,
+      verifier: hasVerifier,
+      pending: pendingSignIn,
+      authError: `${initialized.error.name}${'status' in initialized.error ? `/${initialized.error.status}` : ''}`,
+    });
   }
 
   let { data: { session }, error } = await supabase.auth.getSession();
@@ -122,9 +143,13 @@ export const completeOAuthCallback = async (): Promise<Session | null> => {
       clearCallbackParams();
       localStorage.removeItem(OAUTH_PENDING_KEY);
       const missingVerifier = exchanged.error.name === 'AuthPKCECodeVerifierMissingError';
-      throw Object.assign(new Error(missingVerifier
-        ? 'Google returned, but this browser no longer has the secure sign-in verifier. Start Google sign-in again in this same tab.'
-        : 'Google returned, but the sign-in code could not be verified. Please try again.'), { name: 'OAuthCallbackError' });
+      throw makeOAuthCallbackError({
+        reason: missingVerifier ? 'missing-verifier' : 'code-exchange-failed',
+        code: true,
+        verifier: hasVerifier,
+        pending: pendingSignIn,
+        authError: `${exchanged.error.name}${'status' in exchanged.error ? `/${exchanged.error.status}` : ''}`,
+      });
     }
     session = exchanged.data.session;
   }
@@ -133,7 +158,7 @@ export const completeOAuthCallback = async (): Promise<Session | null> => {
   if (session) localStorage.removeItem(OAUTH_PENDING_KEY);
   if (!session && !hasCallback && pendingSignIn) {
     localStorage.removeItem(OAUTH_PENDING_KEY);
-    throw Object.assign(new Error('Google returned without a usable sign-in callback. Please try again.'), { name: 'OAuthCallbackError' });
+    throw makeOAuthCallbackError({ reason: 'callback-not-returned', code: false, verifier: hasVerifier, pending: true });
   }
   return session;
 };
