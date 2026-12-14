@@ -47,7 +47,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const db = createServiceRoleClient();
   if (!db) return res.status(503).json({ error: 'Image storage is unavailable.' });
   const path = hermesTransferPath(transfer);
-  const { error } = await db.storage.from('media').upload(path, bytes, { contentType: expectedType, upsert: false });
+  const { error } = await db.storage.from('media').upload(path, bytes, { contentType: expectedType, upsert: true });
   if (error) {
     if (/already exists|duplicate/i.test(error.message || '')) {
       console.warn('Hermes image upload conflicted', { reason: 'duplicate_transfer', extension: transfer.extension, size: bytes.length });

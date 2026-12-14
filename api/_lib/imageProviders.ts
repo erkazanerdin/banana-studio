@@ -3,7 +3,7 @@ import { OPENROUTER_MODELS, type AIProvider } from '../../src/lib/providers.js';
 import { providerImageData } from './providerMedia.js';
 import { requestCodexImage } from './codexImage.js';
 import { readHermesProviderSettings } from './hermesSettings.js';
-import { createHermesTransferUploadUrl, hermesTransferPath, type HermesImageExtension } from './hermesImageTransfer.js';
+import { issueHermesImageTransfer, hermesTransferPath, type HermesImageExtension } from './hermesImageTransfer.js';
 import { findHermesImageCandidate, normalizeHermesRaster, parseHermesImageData, type HermesImageCandidate } from './hermesImage.js';
 import { findHermesResponseImage } from './hermesResponse.js';
 import { createServiceRoleClient } from './auth.js';
@@ -116,6 +116,15 @@ const readHermesResponse = async (response: Response) => {
 
 const shellQuote = (value: string) => `'${value.replace(/'/g, `'"'"'`)}'`;
 const powershellQuote = (value: string) => `'${value.replace(/'/g, `''`)}'`;
+const hermesUploadUrl = () => {
+  const configured = process.env.APP_URL || process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL || 'https://atomic-studio-kappa.vercel.app';
+  const normalized = /^https?:\/\//i.test(configured) ? configured : `https://${configured}`;
+  const origin = new URL(normalized);
+  if (origin.protocol !== 'https:' && origin.hostname !== 'localhost' && origin.hostname !== '127.0.0.1') {
+    throw new Error('Hermes image transfer requires a secure application URL.');
+  }
+  return new URL('/api/hermes-image-upload', origin).toString();
+};
 const readBoundedResponse = async (response: Response, limit: number) => {
   if (!response.body) throw new Error('Image response is empty.');
   const reader = response.body.getReader();
@@ -136,25 +145,21 @@ const readBoundedResponse = async (response: Response, limit: number) => {
 
 const transferHermesImage = async (settings: { baseUrl: string; apiKey: string; model: string }, path: string, extension: HermesImageExtension, input: Record<string, any>, auditId: string) => {
   const transferPath = hermesTransferPath({ userId: input.user, generationId: input.id, extension, expiresAt: 0 });
-  // The temporary name is unique to this user's generation. Sign the URL with
-  // the server client so storage ownership/RLS differences cannot block the
-  // upload. Permit overwrite because curl retries transient network failures;
-  // a retry after a lost 2xx response must be idempotent, not fail with
-  // "Asset Already Exists" and leave the gallery job marked failed.
-  const transferDb = createServiceRoleClient();
-  if (!transferDb) throw new Error('Secure temporary image storage is unavailable.');
-  const signedUpload = await createHermesTransferUploadUrl(transferDb.storage.from('media'), transferPath);
-  const url = signedUpload.signedUrl;
+  // Storage signed-upload URLs are rejected by some self-hosted Supabase JWT
+  // configurations. Use a short-lived, single-object HMAC capability instead;
+  // the app endpoint validates it and stores the bytes with its service role.
+  const expiresAt = Date.now() + 5 * 60_000;
+  const transferToken = issueHermesImageTransfer({ userId: input.user, generationId: input.id, extension, expiresAt });
+  const url = hermesUploadUrl();
   const mediaType = ({ jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', avif: 'image/avif', gif: 'image/gif', tif: 'image/tiff', bmp: 'image/bmp' } as const)[extension];
   const windowsPath = /^[a-zA-Z]:\\/.test(path);
   // Keep the command below short and declarative. Hermes' terminal command
-  // parser rejects compound/encoded scripts before execution. curl uploads the
-  // exact returned file to a one-object Supabase signed URL; storage is then
-  // checked server-side before we return the image to the app.
+  // parser rejects compound/encoded scripts before execution. The upload
+  // endpoint returns a JSON receipt and storage is verified server-side.
   const command = windowsPath
-    ? `curl.exe --retry 3 --retry-all-errors --retry-delay 1 --max-time 120 -sSfT ${powershellQuote(path)} -H ${powershellQuote(`Content-Type: ${mediaType}`)} ${powershellQuote(url)}`
+    ? `curl.exe --retry 3 --retry-all-errors --retry-delay 1 --max-time 120 -sSf -X POST --data-binary ${powershellQuote(`@${path}`)} -H ${powershellQuote(`Content-Type: ${mediaType}`)} -H ${powershellQuote(`Authorization: Bearer ${transferToken}`)} ${powershellQuote(url)}`
     : (() => {
-      return `curl --retry 3 --retry-all-errors --retry-delay 1 --max-time 120 -sSfT ${shellQuote(path)} -H ${shellQuote(`Content-Type: ${mediaType}`)} ${shellQuote(url)}`;
+      return `curl --retry 3 --retry-all-errors --retry-delay 1 --max-time 120 -sSf -X POST --data-binary ${shellQuote(`@${path}`)} -H ${shellQuote(`Content-Type: ${mediaType}`)} -H ${shellQuote(`Authorization: Bearer ${transferToken}`)} ${shellQuote(url)}`;
     })();
   const response = await fetch(`${settings.baseUrl.replace(/\/+$/, '')}/responses`, { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(150_000),
     headers: { Authorization: `Bearer ${settings.apiKey}`, 'Content-Type': 'application/json', 'X-Client-Request-Id': auditId },
