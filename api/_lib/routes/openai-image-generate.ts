@@ -28,7 +28,7 @@ const hermesImageErrorMessage = (status?: number, code?: string): string => {
   if (code === 'hermes_transfer_failed') return 'Hermes created an image but did not confirm that it reached Banana Studio. The image tool’s transfer output needs attention.';
   if (code === 'hermes_transfer_missing') return 'Hermes reported an image transfer, but Banana Studio could not find that file in storage.';
   if (code === 'hermes_transfer_storage_unavailable') return 'Hermes transferred the image, but Banana Studio could not verify storage access after repeated checks. The generated file was kept for recovery if it reached storage.';
-  if (code === 'hermes_unsupported_image_format') return 'Hermes response could not be decoded as a complete raster image. The app normalizes supported image formats automatically; check the Hermes model response and server logs.';
+  if (code === 'hermes_unsupported_image_format') return 'Hermes was asked for a PNG, but its response was not a complete, readable image. The gallery did not save this output.';
   if (code === 'gateway_http_400' || code === 'gateway_http_404' || code === 'gateway_http_422') return `Hermes rejected the image request (HTTP ${status || code.slice(-3)}). Check the configured model and image_generation tool support.`;
   if (status && status >= 500) return `Hermes image service failed (HTTP ${status}). Check Hermes server logs and provider usage before retrying.`;
   return `Hermes could not finish the image${status ? ` (HTTP ${status})` : ''}. Check provider usage before retrying.`;

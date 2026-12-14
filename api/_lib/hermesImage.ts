@@ -8,6 +8,16 @@ const MAX_IMAGE_BYTES = 50 * 1024 * 1024;
 
 export type HermesImageCandidate = { kind: 'data' | 'path' | 'url' | 'base64'; value: string; mediaType?: string };
 
+/** Request only the raster format the gallery can decode and normalize. */
+export const hermesImageGenerationTool = (isEdit: boolean, options: { size?: unknown; quality?: unknown; background?: unknown } = {}) => ({
+  type: 'image_generation',
+  action: isEdit ? 'edit' : 'generate',
+  output_format: 'png',
+  ...(typeof options.size === 'string' && options.size !== 'auto' ? { size: options.size } : {}),
+  ...(typeof options.quality === 'string' ? { quality: options.quality } : {}),
+  ...(typeof options.background === 'string' ? { background: options.background } : {}),
+});
+
 /** Normalize common Responses API and tool-output envelopes into a safe image candidate. */
 export const findHermesImageCandidate = (value: unknown, inheritedMediaType?: string, depth = 0): HermesImageCandidate | null => {
   if (depth > 8 || value == null) return null;

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 import { fileURLToPath } from 'node:url';
+import { hermesImageGenerationTool } from '../api/_lib/hermesImage.ts';
 
 const compiled = await build({
   entryPoints: ['api/_lib/hermesResponse.ts'], absWorkingDir: fileURLToPath(new URL('..', import.meta.url)),
@@ -49,4 +50,19 @@ test('does not mistake ordinary product links in response text for generated ima
     output: [{ type: 'message', content: [{ type: 'output_text', text: 'I used https://www.novaglutensiz.com/product/ for context.' }] }],
   });
   assert.equal(result, null);
+});
+
+test('requests a complete PNG using the Responses API output_format field', () => {
+  const tool = hermesImageGenerationTool(false, { size: '1024x1536', quality: 'high', background: 'opaque' });
+  assert.equal(tool.action, 'generate');
+  assert.equal(tool.output_format, 'png');
+  assert.equal('format' in tool, false);
+  assert.equal(tool.size, '1024x1536');
+});
+
+test('reference edits also force PNG and omit unsupported automatic size', () => {
+  const tool = hermesImageGenerationTool(true, { size: 'auto' });
+  assert.equal(tool.action, 'edit');
+  assert.equal(tool.output_format, 'png');
+  assert.equal('size' in tool, false);
 });

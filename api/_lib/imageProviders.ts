@@ -4,7 +4,7 @@ import { providerImageData } from './providerMedia.js';
 import { requestCodexImage } from './codexImage.js';
 import { readHermesProviderSettings } from './hermesSettings.js';
 import { issueHermesImageTransfer, hermesTransferPath, type HermesImageExtension } from './hermesImageTransfer.js';
-import { findHermesImageCandidate, normalizeHermesRaster, parseHermesImageData, type HermesImageCandidate } from './hermesImage.js';
+import { findHermesImageCandidate, hermesImageGenerationTool, normalizeHermesRaster, parseHermesImageData, type HermesImageCandidate } from './hermesImage.js';
 import { findHermesResponseImage } from './hermesResponse.js';
 import { createServiceRoleClient } from './auth.js';
 
@@ -248,7 +248,6 @@ export async function requestImage(provider: AIProvider, model: string, input: R
     // Hermes outputs are always normalized to PNG before entering the gallery.
     // Ask for the same canonical format so the gateway never picks an output
     // encoding the gallery pipeline does not expect.
-    const format = 'png';
     const referenceImages: Array<{ image_url: string }> = Array.isArray(input.images) ? input.images : [];
     const referenceNote = referenceImages.length
       ? `\n\nReference handling: use the first attached image as the image_url argument to image_generate${referenceImages.length > 1 ? ' and all remaining attached images as reference_image_urls' : ''}. Preserve the referenced product package, logo, label, colors and proportions. Do not invent health or medical claims.`
@@ -265,12 +264,9 @@ export async function requestImage(provider: AIProvider, model: string, input: R
       headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', 'X-Client-Request-Id': auditId },
       body: JSON.stringify({ model: settings.model, input: requestInput, stream: true,
         instructions: referenceImages.length
-          ? 'Generate one image with the image_generate tool. The user message contains attached product reference image(s) and their source URL(s). Pass the first source URL as image_url and the rest as reference_image_urls. Preserve the exact identity and packaging of the product. Use only factual claims supplied by the user; do not add health or medical claims.'
-          : 'Generate one image with the image_generation tool in the requested raster format. Return the image tool result without prose or Markdown.',
-        tools: [{ type: 'image_generation', action: referenceImages.length ? 'edit' : 'generate', format,
-          ...(typeof input.size === 'string' && input.size !== 'auto' ? { size: input.size } : {}),
-          ...(input.quality ? { quality: input.quality } : {}),
-          ...(input.background ? { background: input.background } : {}) }],
+          ? 'Generate exactly one complete PNG raster image with the image_generation tool. The tool output_format is PNG and must be honored. Do not return SVG, HTML, Markdown, a URL, or a description instead of image bytes. The user message contains attached product reference image(s) and their source URL(s). Pass the first source URL as image_url and the rest as reference_image_urls. Preserve the exact identity and packaging of the product. Use only factual claims supplied by the user; do not add health or medical claims.'
+          : 'Generate exactly one complete PNG raster image with the image_generation tool. The tool output_format is PNG and must be honored. Do not return SVG, HTML, Markdown, a URL, or a description instead of image bytes.',
+        tools: [hermesImageGenerationTool(referenceImages.length > 0, input)],
         tool_choice: { type: 'image_generation' }, user: input.user }),
     });
     if (!response.ok) {
